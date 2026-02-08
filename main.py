@@ -1,4 +1,6 @@
+import http
 import json
+import logging
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -33,8 +35,8 @@ class MarketDataType(Enum):
 
 
 class Symbol(Enum):
-    BTC = "BTCUSDT"
-    ETH = "ETHUSDT"
+    BTC = "BTCUSDC"
+    ETH = "ETHUSDC"
 
 
 SYMBOLS = [Symbol.BTC.value, Symbol.ETH.value]
@@ -129,7 +131,14 @@ def main():
                     Timeframe.H1,
                     TimeInterval(year, month),
                 )
-                fetch_market_data(datachunk)
+                try:
+                    fetch_market_data(datachunk)
+                except requests.HTTPError as e:
+                    status = getattr(e.response, "status_code", None)
+                    if status == http.HTTPStatus.NOT_FOUND:
+                        logging.warning(f"Not found:{str(datachunk)}")
+                        continue
+                    raise
 
     # TODO: use reat api to join new market data
     payload = {
