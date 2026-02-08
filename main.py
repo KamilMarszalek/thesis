@@ -131,16 +131,17 @@ def main():
                 )
                 fetch_market_data(datachunk)
 
-    # payload = {
-    #     "symbols": json.dumps(SYMBOLS, separators=(",", ":")),
-    #     "type": TYPE,
-    # }
-    # resp = requests.get(
-    #     "https://api.binance.com/api/v3/ticker",
-    #     params=payload,
-    # )
-    # data = json.loads(resp.content)
-    # print(data)
+    # TODO: use reat api to join new market data
+    payload = {
+        "symbols": json.dumps(SYMBOLS, separators=(",", ":")),
+        "type": TYPE,
+    }
+    resp = requests.get(
+        "https://api.binance.com/api/v3/ticker",
+        params=payload,
+    )
+    data = json.loads(resp.content)
+    print(data)
 
 
 if __name__ == "__main__":
