@@ -4,9 +4,9 @@ from enum import Enum
 
 import requests  # pyright: ignore[reportMissingModuleSource]
 
-SYMBOLS = '["BTCUSDC","ETHUSDC"]'
+SYMBOLS = ["BTCUSDC", "ETHUSDC"]
 TYPE = "MINI"
-DOMAIN = "https://data.binance.vision/?prefix=data"
+DOMAIN = "https://data.binance.vision/data"
 
 MIN_YEAR = 2019
 MAX_YEAR = 2025
@@ -79,29 +79,32 @@ class TimeInterval:
 
     def __str__(self) -> str:
         return (
-            f"{self.year}-{self.month}"
+            f"{self.year}-{self.month:02d}"
             if self.day is None
-            else f"{self.year}-{self.month}-{self.day}"
+            else f"{self.year}-{self.month:02d}-{self.day:02d}"
         )
 
 
 @dataclass
 class DataChunk:
-    domain: str = DOMAIN
     symbol: Symbol
     market_type: MarketType
     time_agg: TimeAgg
     market_data_type: MarketDataType
     timeframe: Timeframe
     time_interval: TimeInterval
+    domain: str = DOMAIN
 
     def __str__(self) -> str:
-        file_name = f"{self.time_interval}.zip"
-        return f"{self.domain}/{self.market_type}/{self.time_agg}/{self.market_data_type}/{self.symbol}/{file_name}"
+        file_name = f"{self.symbol}-{self.timeframe}-{self.time_interval}.zip"
+        return f"{self.domain}/{self.market_type}/{self.time_agg}/{self.market_data_type}/{self.symbol}/{self.timeframe}/{file_name}"
 
 
 def main():
-    payload = {"symbols": SYMBOLS, "type": TYPE}
+    payload = {
+        "symbols": json.dumps(SYMBOLS, separators=(",", ":")),
+        "type": TYPE,
+    }
     resp = requests.get(
         "https://api.binance.com/api/v3/ticker",
         params=payload,
