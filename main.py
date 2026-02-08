@@ -2,7 +2,7 @@ import json
 from dataclasses import dataclass
 from enum import Enum
 
-import requests
+import requests  # pyright: ignore[reportMissingModuleSource]
 
 SYMBOLS = '["BTCUSDC","ETHUSDC"]'
 TYPE = "MINI"
@@ -73,7 +73,9 @@ class TimeInterval:
             raise ValueError(f"year must be between {MIN_YEAR} and {MAX_YEAR}")
 
         if not is_in_valid_range(self.month, MIN_MONTH, MAX_MONTH):
-            raise ValueError(f"month must be between {MIN_MONTH} and {MAX_MONTH}")
+            raise ValueError(
+                f"month must be between {MIN_MONTH} and {MAX_MONTH}",
+            )
 
 
 @dataclass
@@ -89,7 +91,10 @@ class DataChunk:
 
 def main():
     payload = {"symbols": SYMBOLS, "type": TYPE}
-    resp = requests.get("https://api.binance.com/api/v3/ticker", params=payload)
+    resp = requests.get(
+        "https://api.binance.com/api/v3/ticker",
+        params=payload,
+    )
     data = json.loads(resp.content)
     print(data)
 
