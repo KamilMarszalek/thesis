@@ -140,7 +140,7 @@ def main():
                         continue
                     raise
 
-    # TODO: use reat api to join new market data
+    # TODO: use reat api to join new (missing) market data
     payload = {
         "symbols": json.dumps(SYMBOLS, separators=(",", ":")),
         "type": TYPE,
