@@ -6,7 +6,7 @@ import requests  # pyright: ignore[reportMissingModuleSource]
 
 SYMBOLS = '["BTCUSDC","ETHUSDC"]'
 TYPE = "MINI"
-DOMAIN = "https://data.binance.vision/"
+DOMAIN = "https://data.binance.vision/?prefix=data"
 
 MIN_YEAR = 2019
 MAX_YEAR = 2025
@@ -66,7 +66,7 @@ def is_in_valid_range(curr_val: int, min_val: int, max_val: int) -> bool:
 class TimeInterval:
     year: int
     month: int
-    day: int
+    day: int | None
 
     def __post_init__(self) -> None:
         if not is_in_valid_range(self.year, MIN_YEAR, MAX_YEAR):
@@ -76,6 +76,13 @@ class TimeInterval:
             raise ValueError(
                 f"month must be between {MIN_MONTH} and {MAX_MONTH}",
             )
+
+    def __str__(self) -> str:
+        return (
+            f"{self.year}-{self.month}"
+            if self.day is None
+            else f"{self.year}-{self.month}-{self.day}"
+        )
 
 
 @dataclass
@@ -87,6 +94,10 @@ class DataChunk:
     market_data_type: MarketDataType
     timeframe: Timeframe
     time_interval: TimeInterval
+
+    def __str__(self) -> str:
+        file_name = f"{self.time_interval}.zip"
+        return f"{self.domain}/{self.market_type}/{self.time_agg}/{self.market_data_type}/{self.symbol}/{file_name}"
 
 
 def main():
