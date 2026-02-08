@@ -1,10 +1,10 @@
 import json
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
 
-import requests  # pyright: ignore[reportMissingModuleSource]
+import requests
 
-SYMBOLS = ["BTCUSDC", "ETHUSDC"]
 TYPE = "MINI"
 DOMAIN = "https://data.binance.vision/data"
 
@@ -33,8 +33,11 @@ class MarketDataType(Enum):
 
 
 class Symbol(Enum):
-    BTC = "BTCUSDC"
-    ETH = "ETHUSDC"
+    BTC = "BTCUSDT"
+    ETH = "ETHUSDT"
+
+
+SYMBOLS = [Symbol.BTC.value, Symbol.ETH.value]
 
 
 class Timeframe(Enum):
@@ -66,7 +69,7 @@ def is_in_valid_range(curr_val: int, min_val: int, max_val: int) -> bool:
 class TimeInterval:
     year: int
     month: int
-    day: int | None
+    day: int | None = None
 
     def __post_init__(self) -> None:
         if not is_in_valid_range(self.year, MIN_YEAR, MAX_YEAR):
@@ -87,7 +90,7 @@ class TimeInterval:
 
 @dataclass
 class DataChunk:
-    symbol: Symbol
+    symbol: str
     market_type: MarketType
     time_agg: TimeAgg
     market_data_type: MarketDataType
@@ -95,22 +98,49 @@ class DataChunk:
     time_interval: TimeInterval
     domain: str = DOMAIN
 
+    @property
+    def file_name(self):
+        return f"{self.symbol}-{self.timeframe.value}-{self.time_interval}.zip"
+
     def __str__(self) -> str:
-        file_name = f"{self.symbol}-{self.timeframe}-{self.time_interval}.zip"
-        return f"{self.domain}/{self.market_type}/{self.time_agg}/{self.market_data_type}/{self.symbol}/{self.timeframe}/{file_name}"
+        return f"{self.domain}/{self.market_type.value}/{self.time_agg.value}/{self.market_data_type.value}/{self.symbol}/{self.timeframe.value}/{self.file_name}"
+
+
+def fetch_market_data(datachunk: DataChunk) -> requests.Response:
+    out_path = Path("raw", datachunk.file_name)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with requests.get(str(datachunk), stream=True) as r:
+        r.raise_for_status()
+        with out_path.open("wb") as file_handle:
+            for chunk in r.iter_content(chunk_size=1024 * 1024):
+                if chunk:
+                    file_handle.write(chunk)
 
 
 def main():
-    payload = {
-        "symbols": json.dumps(SYMBOLS, separators=(",", ":")),
-        "type": TYPE,
-    }
-    resp = requests.get(
-        "https://api.binance.com/api/v3/ticker",
-        params=payload,
-    )
-    data = json.loads(resp.content)
-    print(data)
+    for year in range(MIN_YEAR, MAX_YEAR + 1):
+        for month in range(MIN_MONTH, MAX_MONTH + 1):
+            for symbol in SYMBOLS:
+                datachunk = DataChunk(
+                    symbol,
+                    MarketType.SPOT,
+                    TimeAgg.MONTHLY,
+                    MarketDataType.KLINES,
+                    Timeframe.H1,
+                    TimeInterval(year, month),
+                )
+                fetch_market_data(datachunk)
+
+    # payload = {
+    #     "symbols": json.dumps(SYMBOLS, separators=(",", ":")),
+    #     "type": TYPE,
+    # }
+    # resp = requests.get(
+    #     "https://api.binance.com/api/v3/ticker",
+    #     params=payload,
+    # )
+    # data = json.loads(resp.content)
+    # print(data)
 
 
 if __name__ == "__main__":
