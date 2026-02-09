@@ -1,3 +1,4 @@
+import hashlib
 import http
 import json
 import logging
@@ -35,8 +36,8 @@ class MarketDataType(Enum):
 
 
 class Symbol(Enum):
-    BTC = "BTCUSDC"
-    ETH = "ETHUSDC"
+    BTC = "BTCUSDT"
+    ETH = "ETHUSDT"
 
 
 SYMBOLS = [Symbol.BTC.value, Symbol.ETH.value]
@@ -101,22 +102,37 @@ class DataChunk:
     domain: str = DOMAIN
 
     @property
-    def file_name(self):
+    def file_name(self) -> str:
         return f"{self.symbol}-{self.timeframe.value}-{self.time_interval}.zip"
 
     def __str__(self) -> str:
         return f"{self.domain}/{self.market_type.value}/{self.time_agg.value}/{self.market_data_type.value}/{self.symbol}/{self.timeframe.value}/{self.file_name}"
 
+    @property
+    def checksum_url(self) -> str:
+        return f"{str(self)}.CHECKSUM"
 
-def fetch_market_data(datachunk: DataChunk) -> requests.Response:
+
+def fetch_market_data(datachunk: DataChunk) -> None:
     out_path = Path("raw", datachunk.file_name)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    computed_hash = hashlib.sha256()
     with requests.get(str(datachunk), stream=True) as r:
         r.raise_for_status()
         with out_path.open("wb") as file_handle:
             for chunk in r.iter_content(chunk_size=1024 * 1024):
                 if chunk:
                     file_handle.write(chunk)
+                    computed_hash.update(chunk)
+        if not verify_checksum(computed_hash.hexdigest(), datachunk):
+            logging.warning("Invalid checksum - skipping this file")
+            out_path.unlink()
+
+
+def verify_checksum(computed_hash: str, datachunk: DataChunk) -> bool:
+    resp = requests.get(datachunk.checksum_url)
+    valid_checksum = resp.text.split()[0]
+    return valid_checksum == computed_hash
 
 
 def fetch_data():
