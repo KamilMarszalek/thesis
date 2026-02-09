@@ -119,7 +119,7 @@ def fetch_market_data(datachunk: DataChunk) -> requests.Response:
                     file_handle.write(chunk)
 
 
-def main():
+def fetch_data():
     for year in range(MIN_YEAR, MAX_YEAR + 1):
         for month in range(MIN_MONTH, MAX_MONTH + 1):
             for symbol in SYMBOLS:
@@ -154,4 +154,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    fetch_data()
