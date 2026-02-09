@@ -149,7 +149,7 @@ def main():
         "https://api.binance.com/api/v3/ticker",
         params=payload,
     )
-    data = json.loads(resp.content)
+    data = resp.json()
     print(data)
 
 
