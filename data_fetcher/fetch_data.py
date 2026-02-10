@@ -2,6 +2,7 @@ import hashlib
 import http
 import json
 import logging
+import re
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -16,6 +17,12 @@ MAX_YEAR = 2025
 
 MIN_MONTH = 1
 MAX_MONTH = 12
+
+HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def is_sha256_hex(s: str) -> bool:
+    return bool(HEX_RE.fullmatch(s))
 
 
 class MarketType(Enum):
@@ -126,12 +133,15 @@ def fetch_market_data(datachunk: DataChunk) -> None:
                     computed_hash.update(chunk)
         if not verify_checksum(computed_hash.hexdigest(), datachunk):
             logging.warning("Invalid checksum - skipping this file")
-            out_path.unlink()
+            out_path.unlink(missing_ok=True)
 
 
 def verify_checksum(computed_hash: str, datachunk: DataChunk) -> bool:
     resp = requests.get(datachunk.checksum_url)
-    valid_checksum = resp.text.split()[0]
+    resp.raise_for_status()
+    valid_checksum = resp.text.split()[0].strip()
+    if not is_sha256_hex(valid_checksum):
+        raise ValueError("Retrieved checksum is not valid HEX format")
     return valid_checksum == computed_hash
 
 
