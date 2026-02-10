@@ -145,7 +145,7 @@ def verify_checksum(computed_hash: str, datachunk: DataChunk) -> bool:
     return valid_checksum == computed_hash
 
 
-def fetch_data():
+def fetch_data() -> None:
     for year in range(MIN_YEAR, MAX_YEAR + 1):
         for month in range(MIN_MONTH, MAX_MONTH + 1):
             for symbol in SYMBOLS:
