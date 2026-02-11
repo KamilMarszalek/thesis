@@ -121,7 +121,7 @@ class DataChunk:
 
 
 def fetch_market_data(datachunk: DataChunk) -> None:
-    out_path = Path("raw", datachunk.file_name)
+    out_path = Path("raw", f"{datachunk.file_name}.part")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     computed_hash = hashlib.sha256()
     with requests.get(str(datachunk), stream=True) as r:
@@ -131,7 +131,9 @@ def fetch_market_data(datachunk: DataChunk) -> None:
                 if chunk:
                     file_handle.write(chunk)
                     computed_hash.update(chunk)
-        if not verify_checksum(computed_hash.hexdigest(), datachunk):
+        if verify_checksum(computed_hash.hexdigest(), datachunk):
+            out_path.rename(f"raw/{datachunk.file_name}")
+        else:
             logging.warning("Invalid checksum - skipping this file")
             out_path.unlink(missing_ok=True)
 
