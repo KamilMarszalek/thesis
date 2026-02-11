@@ -120,7 +120,7 @@ class DataChunk:
         return f"{str(self)}.CHECKSUM"
 
 
-def fetch_market_data(datachunk: DataChunk) -> None:
+def download_raw(datachunk: DataChunk) -> None:
     out_path = Path("raw", f"{datachunk.file_name}.part")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     computed_hash = hashlib.sha256()
@@ -160,7 +160,7 @@ def fetch_data() -> None:
                     TimeInterval(year, month),
                 )
                 try:
-                    fetch_market_data(datachunk)
+                    download_raw(datachunk)
                 except requests.HTTPError as e:
                     status = getattr(e.response, "status_code", None)
                     if status == http.HTTPStatus.NOT_FOUND:
