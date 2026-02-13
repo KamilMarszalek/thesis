@@ -147,6 +147,23 @@ def verify_checksum(computed_hash: str, datachunk: DataChunk) -> bool:
     return valid_checksum == computed_hash
 
 
+def calc_hash(datachunk: DataChunk) -> str:
+    computed_hash = hashlib.sha256()
+    path = Path(f"raw/{datachunk.file_name}")
+    with path.open("rb") as file_handle:
+        for chunk in iter(lambda: file_handle.read(1024 * 1024), b""):
+            computed_hash.update(chunk)
+    return computed_hash.hexdigest()
+
+
+def file_already_downloaded_and_proper(datachunk: DataChunk) -> bool:
+    dest_path = Path(f"raw/{datachunk.file_name}")
+    if not dest_path.exists():
+        return False
+    computed_hash = calc_hash(datachunk)
+    return verify_checksum(computed_hash, datachunk)
+
+
 def fetch_data() -> None:
     for year in range(MIN_YEAR, MAX_YEAR + 1):
         for month in range(MIN_MONTH, MAX_MONTH + 1):
@@ -160,7 +177,8 @@ def fetch_data() -> None:
                     TimeInterval(year, month),
                 )
                 try:
-                    download_raw(datachunk)
+                    if not file_already_downloaded_and_proper(datachunk):
+                        download_raw(datachunk)
                 except requests.HTTPError as e:
                     status = getattr(e.response, "status_code", None)
                     if status == http.HTTPStatus.NOT_FOUND:
