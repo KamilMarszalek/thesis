@@ -5,6 +5,7 @@ import logging
 import re
 from dataclasses import dataclass
 from enum import Enum
+from functools import partial
 from pathlib import Path
 
 import requests
@@ -147,12 +148,18 @@ def verify_checksum(computed_hash: str, datachunk: DataChunk) -> bool:
     return valid_checksum == computed_hash
 
 
-def calc_hash(datachunk: DataChunk) -> str:
+def calc_hash(
+    datachunk: DataChunk,
+    chunk_size: int = 1024 * 1024,
+    base_directory: Path = Path("raw"),
+) -> str:
     computed_hash = hashlib.sha256()
-    path = Path(f"raw/{datachunk.file_name}")
+    path = base_directory / datachunk.file_name
+
     with path.open("rb") as file_handle:
-        for chunk in iter(lambda: file_handle.read(1024 * 1024), b""):
+        for chunk in iter(partial(file_handle.read, chunk_size), b""):
             computed_hash.update(chunk)
+
     return computed_hash.hexdigest()
 
 
