@@ -193,18 +193,6 @@ def fetch_data() -> None:
                         continue
                     raise
 
-    # TODO: use reat api to join new (missing) market data
-    payload = {
-        "symbols": json.dumps(SYMBOLS, separators=(",", ":")),
-        "type": TYPE,
-    }
-    resp = requests.get(
-        "https://api.binance.com/api/v3/ticker",
-        params=payload,
-    )
-    data = resp.json()
-    print(data)
-
 
 if __name__ == "__main__":
     fetch_data()
