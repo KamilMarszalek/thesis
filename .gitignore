@@ -1,2 +1,6 @@
 raw/
 */__pycache__/
+*.pkl
+*.joblib
+*.parquet
+.flake8
