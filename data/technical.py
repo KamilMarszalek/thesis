@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import ta
 
@@ -33,7 +34,8 @@ def enrich_technical_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df["atr"] = ta.volatility.AverageTrueRange(
         df["high"], df["low"], df["close"], window=14
     ).average_true_range()
-    df["taker_buy_ratio"] = df["taker_buy_quote_vol"] / df["quote_volume"]
+    df["taker_buy_ratio"] = df["taker_buy_quote_vol"] / df["quote_volume"].replace(0, np.nan)
+    df["taker_buy_ratio"] = df["taker_buy_ratio"].clip(0, 1)
     result = df.dropna()
     logging.info(f"Rows after dropna: {len(result)} (dropped {len(df) - len(result)})")
     return result
