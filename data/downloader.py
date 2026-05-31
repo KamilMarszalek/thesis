@@ -2,14 +2,19 @@ import hashlib
 import http
 import logging
 import re
-from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from enum import Enum
 from functools import partial
 from pathlib import Path
 
 import requests
 
-TYPE = "MINI"
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s  %(levelname)s  %(message)s",
+)
+
 DOMAIN = "https://data.binance.vision/data"
 
 MIN_YEAR = 2019
@@ -17,6 +22,8 @@ MAX_YEAR = 2025
 
 MIN_MONTH = 1
 MAX_MONTH = 12
+
+MAX_WORKERS = 8
 
 HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
@@ -106,14 +113,18 @@ class DataChunk:
     market_data_type: MarketDataType
     timeframe: Timeframe
     time_interval: TimeInterval
-    domain: str = DOMAIN
+    domain: str = field(default=DOMAIN)
 
     @property
     def file_name(self) -> str:
         return f"{self.symbol}-{self.timeframe.value}-{self.time_interval}.zip"
 
     def __str__(self) -> str:
-        return f"{self.domain}/{self.market_type.value}/{self.time_agg.value}/{self.market_data_type.value}/{self.symbol}/{self.timeframe.value}/{self.file_name}"
+        return (
+            f"{self.domain}/{self.market_type.value}/{self.time_agg.value}"
+            f"/{self.market_data_type.value}/{self.symbol}"
+            f"/{self.timeframe.value}/{self.file_name}"
+        )
 
     @property
     def checksum_url(self) -> str:
@@ -132,9 +143,10 @@ def download_raw(datachunk: DataChunk) -> None:
                     file_handle.write(chunk)
                     computed_hash.update(chunk)
         if verify_checksum(computed_hash.hexdigest(), datachunk):
-            out_path.rename(f"raw/{datachunk.file_name}")
+            out_path.rename(Path("raw") / datachunk.file_name)
+            logging.info(f"Downloaded: {datachunk.file_name}")
         else:
-            logging.warning("Invalid checksum - skipping this file")
+            logging.warning(f"Invalid checksum - skip: {datachunk.file_name}")
             out_path.unlink(missing_ok=True)
 
 
@@ -170,27 +182,45 @@ def file_already_downloaded_and_proper(datachunk: DataChunk) -> bool:
     return verify_checksum(computed_hash, datachunk)
 
 
+def _fetch_one(datachunk: DataChunk) -> None:
+    try:
+        if file_already_downloaded_and_proper(datachunk):
+            logging.info(
+                f"Already downloaded and proper: {datachunk.file_name}",
+            )
+            return
+        download_raw(datachunk)
+    except requests.HTTPError as e:
+        status = getattr(e.response, "status_code", None)
+        if status == http.HTTPStatus.NOT_FOUND:
+            logging.warning(f"Not found:{str(datachunk)}")
+        else:
+            logging.error(f"Error downloading {datachunk.file_name}: {e}")
+    except Exception as e:
+        logging.error(f"Unexpected error for {datachunk.file_name}: {e}")
+
+
 def fetch_data() -> None:
-    for year in range(MIN_YEAR, MAX_YEAR + 1):
-        for month in range(MIN_MONTH, MAX_MONTH + 1):
-            for symbol in SYMBOLS:
-                datachunk = DataChunk(
-                    symbol,
-                    MarketType.SPOT,
-                    TimeAgg.MONTHLY,
-                    MarketDataType.KLINES,
-                    Timeframe.H1,
-                    TimeInterval(year, month),
-                )
-                try:
-                    if not file_already_downloaded_and_proper(datachunk):
-                        download_raw(datachunk)
-                except requests.HTTPError as e:
-                    status = getattr(e.response, "status_code", None)
-                    if status == http.HTTPStatus.NOT_FOUND:
-                        logging.warning(f"Not found:{str(datachunk)}")
-                        continue
-                    raise
+    chunks = [
+        DataChunk(
+            symbol,
+            MarketType.SPOT,
+            TimeAgg.MONTHLY,
+            MarketDataType.KLINES,
+            Timeframe.H1,
+            TimeInterval(year, month),
+        )
+        for year in range(MIN_YEAR, MAX_YEAR + 1)
+        for month in range(MIN_MONTH, MAX_MONTH + 1)
+        for symbol in SYMBOLS
+    ]
+
+    logging.info(
+        f"Fetching {len(chunks)} data chunks with {MAX_WORKERS} workers",
+    )
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+        list(executor.map(_fetch_one, chunks))
+    logging.info("Done")
 
 
 if __name__ == "__main__":
