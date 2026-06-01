@@ -7,16 +7,15 @@ import torch
 from sklearn.preprocessing import StandardScaler
 from torch.utils.data import Dataset
 
-FEATURES_DATA_DIR = Path("features")
+LABELED_DATA_DIR = Path("data/labeled")
 TEST_START_DATE = "2024-01-01"
 VAL_START_DATE = "2023-01-01"
 
 SEQUENCE_LENGTH = 168
-HORIZON = 1
 
 
-def load_dataframes(features_data_dir: Path) -> dict[str, pd.DataFrame]:
-    return {file.stem: pd.read_parquet(file) for file in features_data_dir.glob("*.parquet")}
+def load_dataframes(labeled_data_dir: Path) -> dict[str, pd.DataFrame]:
+    return {file.stem: pd.read_parquet(file) for file in labeled_data_dir.glob("*.parquet")}
 
 
 def split_data(
@@ -31,50 +30,80 @@ def split_data(
     return train_df, val_df, test_df
 
 
+TARGET_COL = "target"
+NON_FEATURE_COLS = ["future_return", "target"]
+SCALERS_DIR = Path("artifacts/scalers")
+
+
+def get_feature_columns(df: pd.DataFrame) -> list[str]:
+    return [col for col in df.columns if col not in NON_FEATURE_COLS]
+
+
 def normalize_data(
-    train_df: pd.DataFrame, val_df: pd.DataFrame, test_df: pd.DataFrame
+    train_df: pd.DataFrame,
+    val_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    feature_cols: list[str],
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, StandardScaler]:
     scaler = StandardScaler()
-    train_scaled = scaler.fit_transform(train_df)
-    val_scaled = scaler.transform(val_df)
-    test_scaled = scaler.transform(test_df)
+    train_scaled = scaler.fit_transform(train_df[feature_cols])
+    val_scaled = scaler.transform(val_df[feature_cols])
+    test_scaled = scaler.transform(test_df[feature_cols])
     return train_scaled, val_scaled, test_scaled, scaler
 
 
 class CryptoDataset(Dataset):
-    def __init__(self, data: np.ndarray, seq_length: int, horizon: int):
-        self.data = torch.from_numpy(data).float()
+    def __init__(self, features: np.ndarray, targets: np.ndarray, seq_length: int):
+        if len(features) != len(targets):
+            raise ValueError(
+                f"features and targets must have the same length: {len(features)} != {len(targets)}"
+            )
+
+        if len(features) < seq_length:
+            raise ValueError(
+                f"Dataset too short: got {len(features)} rows, seq_length={seq_length}"
+            )
+        self.features = torch.from_numpy(features).float()
+        self.targets = torch.from_numpy(targets).float()
         self.seq_length = seq_length
-        self.horizon = horizon
 
     def __len__(self) -> int:
-        return len(self.data) - self.seq_length - self.horizon + 1
+        return len(self.features) - self.seq_length + 1
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor]:
-        x = self.data[idx : idx + self.seq_length]
-        curr_close = self.data[idx + self.seq_length - 1, 3]
-        future_close = self.data[idx + self.seq_length + self.horizon - 1, 3]
-        y = torch.tensor(1.0 if future_close > curr_close else 0.0)
+        x = self.features[idx : idx + self.seq_length]
+        y = self.targets[idx + self.seq_length - 1]
         return x, y
 
 
-def create_datasets(seq_length: int, horizon: int) -> dict[str, dict[str, CryptoDataset]]:
-    dataframes = load_dataframes(FEATURES_DATA_DIR)
+def create_datasets(seq_length: int) -> dict[str, dict[str, CryptoDataset]]:
+    dataframes = load_dataframes(LABELED_DATA_DIR)
+    if not dataframes:
+        raise ValueError(f"No labeled Parquet files found in {LABELED_DATA_DIR}")
     datasets = {}
+    SCALERS_DIR.mkdir(parents=True, exist_ok=True)
     for symbol, df in dataframes.items():
         train_df, val_df, test_df = split_data(df, VAL_START_DATE, TEST_START_DATE)
-        train_scaled, val_scaled, test_scaled, scaler = normalize_data(train_df, val_df, test_df)
+        feature_cols = get_feature_columns(train_df)
+        train_scaled, val_scaled, test_scaled, scaler = normalize_data(
+            train_df, val_df, test_df, feature_cols
+        )
         datasets[symbol] = {
-            "train": CryptoDataset(train_scaled, seq_length, horizon),
-            "val": CryptoDataset(val_scaled, seq_length, horizon),
-            "test": CryptoDataset(test_scaled, seq_length, horizon),
+            "train": CryptoDataset(
+                train_scaled, train_df[TARGET_COL].to_numpy(dtype=np.float32), seq_length
+            ),
+            "val": CryptoDataset(
+                val_scaled, val_df[TARGET_COL].to_numpy(dtype=np.float32), seq_length
+            ),
+            "test": CryptoDataset(
+                test_scaled, test_df[TARGET_COL].to_numpy(dtype=np.float32), seq_length
+            ),
         }
-        joblib.dump(scaler, f"{symbol}_scaler.joblib")
+        joblib.dump(
+            {
+                "scaler": scaler,
+                "feature_cols": feature_cols,
+            },
+            SCALERS_DIR / f"{symbol}_scaler.joblib",
+        )
     return datasets
-
-
-if __name__ == "__main__":
-    datasets = create_datasets(seq_length=SEQUENCE_LENGTH, horizon=HORIZON)
-    for symbol, splits in datasets.items():
-        for split, ds in splits.items():
-            print(f"{symbol} {split}: {len(ds)} samples")
