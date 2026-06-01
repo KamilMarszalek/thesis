@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pandas as pd
 
-RAW_DATA_DIR = Path("raw")
-PROCESSED_DATA_DIR = Path("processed")
+logger = logging.getLogger(__name__)
+RAW_DATA_DIR = Path("data/raw")
+PROCESSED_DATA_DIR = Path("data/processed")
 
 KLINES_COLUMNS = [
     "open_time",
@@ -22,17 +23,17 @@ KLINES_COLUMNS = [
     "ignore",
 ]
 
-NUMERIC_COLS = [
-    "open",
-    "high",
-    "low",
-    "close",
+PRICE_COLS = ["open", "high", "low", "close"]
+
+VOLUME_COLS = [
     "volume",
     "quote_volume",
     "trades_count",
     "taker_buy_base_vol",
     "taker_buy_quote_vol",
 ]
+
+NUMERIC_COLS = PRICE_COLS + VOLUME_COLS
 
 
 def get_symbol_from_filename(filename: str) -> str:
@@ -87,28 +88,39 @@ def preprocess(df: pd.DataFrame) -> pd.DataFrame:
     df = df.set_index("open_time")
     df = df.sort_index()
     expected_frequency = "1h"
+
     df = df.resample(expected_frequency).asfreq()
+    missing_mask = df["close"].isna()
+    df["is_missing_candle"] = missing_mask
     gap_count = df["close"].isna().sum()
+
     if gap_count > 0:
-        logging.warning(
-            f"Data has {gap_count} missing rows after resampling. Filling gaps with forward fill."
+        logger.warning(
+            "Data has %d missing rows after resampling. Filling price gaps with forward fill "
+            "and volume gaps with zeros.",
+            gap_count,
         )
-        df = df.ffill()
+
+        df[PRICE_COLS] = df[PRICE_COLS].ffill()
+        df[VOLUME_COLS] = df[VOLUME_COLS].fillna(0)
+    nan_counts = df.isna().sum()
+    if nan_counts.any():
+        logger.warning("NaN values remain after preprocessing:\n%s", nan_counts[nan_counts > 0])
     return df
 
 
-def main() -> None:
+def preprocess_data() -> None:
     symbol_to_dfs = load_dataframes(RAW_DATA_DIR)
+    if not symbol_to_dfs:
+        logger.warning("No raw ZIP files found in %s", RAW_DATA_DIR)
+        return
+
     for symbol, dfs in symbol_to_dfs.items():
         combined_df = pd.concat(dfs)
-        combined_df = combined_df.drop_duplicates()
+        combined_df = combined_df.sort_values("open_time")
+        combined_df = combined_df.drop_duplicates(subset=["open_time"], keep="last")
         processed_df = preprocess(combined_df)
         out_path = PROCESSED_DATA_DIR / f"{symbol}.parquet"
         out_path.parent.mkdir(parents=True, exist_ok=True)
         processed_df.to_parquet(out_path)
-        logging.info(f"Processed and saved: {out_path}")
-
-
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s  %(levelname)s  %(message)s")
-    main()
+        logger.info("Processed and saved: %s", out_path)
