@@ -14,6 +14,7 @@ def train_model(
     num_epochs: int,
     learning_rate: float,
     patience: int = 10,
+    min_delta: float = 1e-4,
 ) -> nn.Module:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
@@ -46,17 +47,12 @@ def train_model(
                 val_loss += loss.item() * features.size(0)
 
         avg_val_loss = val_loss / len(val_loader.dataset)
-        if avg_val_loss < best_val_loss:
+        if avg_val_loss < best_val_loss - min_delta:
             best_val_loss = avg_val_loss
             best_model_dict = copy.deepcopy(model.state_dict())
             epochs_without_improvement = 0
         else:
             epochs_without_improvement += 1
-
-        if epochs_without_improvement >= patience:
-            logger.info("Early stopping triggered after %d epochs without improvement.", patience)
-            logger.info("Best Val Loss: %.4f", best_val_loss)
-            break
 
         logger.info(
             "Epoch %d/%d, Train Loss: %.4f, Val Loss: %.4f, Best Val Loss: %.4f",
@@ -66,6 +62,11 @@ def train_model(
             avg_val_loss,
             best_val_loss,
         )
+
+        if epochs_without_improvement >= patience:
+            logger.info("Early stopping triggered after %d epochs without improvement.", patience)
+            logger.info("Best Val Loss: %.4f", best_val_loss)
+            break
 
     model.load_state_dict(best_model_dict)
     return model
