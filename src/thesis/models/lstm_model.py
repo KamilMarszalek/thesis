@@ -16,7 +16,7 @@ class LSTMModel(nn.Module):
         dropout: float,
         output_size: int,
     ):
-        super(LSTMModel, self).__init__()
+        super().__init__()
         self.lstm = nn.LSTM(input_size, hidden_size, num_layers, batch_first=True, dropout=dropout)
         self.fc = nn.Linear(hidden_size, output_size)
 
