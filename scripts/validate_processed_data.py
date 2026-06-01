@@ -11,6 +11,10 @@ if __name__ == "__main__":
         format="%(asctime)s  %(levelname)s  %(name)s  %(message)s",
     )
 
-    for path in sorted(PROCESSED_DATA_DIR.glob("*.parquet")):
+    paths = sorted(PROCESSED_DATA_DIR.glob("*.parquet"))
+    if not paths:
+        logging.warning("No processed Parquet files found in %s", PROCESSED_DATA_DIR)
+
+    for path in paths:
         validate_processed_file(path)
         logging.info("Validated: %s", path)
