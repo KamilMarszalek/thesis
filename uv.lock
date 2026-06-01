@@ -457,7 +457,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/e0/9a/37d92a6b470dc9088
 [[package]]
 name = "thesis"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "pandas" },
     { name = "pyarrow" },
