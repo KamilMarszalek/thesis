@@ -1,6 +1,7 @@
 raw/
-*/__pycache__/
+**/__pycache__/
 *.pkl
 *.joblib
 *.parquet
 .flake8
+src/thesis.egg-info/*
