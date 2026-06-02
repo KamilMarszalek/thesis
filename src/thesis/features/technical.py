@@ -12,9 +12,30 @@ def load_dataframes(processed_data_dir: Path) -> dict[str, pd.DataFrame]:
     return {file.stem: pd.read_parquet(file) for file in processed_data_dir.glob("*.parquet")}
 
 
-def enrich_technical_indicators(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.copy()
-    df["rsi"] = ta.momentum.RSIIndicator(df["close"], window=14).rsi()
+def add_return_features(df: pd.DataFrame) -> pd.DataFrame:
+    for window in [1, 3, 6, 12, 24, 168]:
+        df[f"log_return_{window}h"] = np.log(df["close"] / df["close"].shift(window))
+    return df
+
+
+def add_candle_features(df: pd.DataFrame) -> pd.DataFrame:
+    candle_body_max = df[["open", "close"]].max(axis=1)
+    candle_body_min = df[["open", "close"]].min(axis=1)
+
+    df["hl_range"] = (df["high"] - df["low"]) / df["close"]
+    df["oc_return"] = (df["close"] - df["open"]) / df["open"]
+    df["upper_shadow"] = (df["high"] - candle_body_max) / df["close"]
+    df["lower_shadow"] = (candle_body_min - df["low"]) / df["close"]
+    return df
+
+
+def add_volatility_features(df: pd.DataFrame) -> pd.DataFrame:
+    df["volatility_24h"] = df["log_return_1h"].rolling(24).std()
+    df["volatility_168h"] = df["log_return_1h"].rolling(168).std()
+    return df
+
+
+def add_macd_features(df: pd.DataFrame) -> pd.DataFrame:
     macd = ta.trend.MACD(
         df["close"],
         window_slow=26,
@@ -24,17 +45,55 @@ def enrich_technical_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df["macd"] = macd.macd()
     df["macd_signal"] = macd.macd_signal()
     df["macd_hist"] = macd.macd_diff()
+    df["macd_pct"] = df["macd"] / df["close"]
+    df["macd_signal_pct"] = df["macd_signal"] / df["close"]
+    df["macd_hist_pct"] = df["macd_hist"] / df["close"]
+    return df
 
+
+def add_rsi_features(df: pd.DataFrame) -> pd.DataFrame:
+    df["rsi"] = ta.momentum.RSIIndicator(df["close"], window=14).rsi()
+    return df
+
+
+def add_bollinger_bands_features(df: pd.DataFrame) -> pd.DataFrame:
     bb = ta.volatility.BollingerBands(df["close"], window=20, window_dev=2)
     df["bb_upper"] = bb.bollinger_hband()
     df["bb_mid"] = bb.bollinger_mavg()
     df["bb_lower"] = bb.bollinger_lband()
+    df["bb_width"] = (df["bb_upper"] - df["bb_lower"]) / df["bb_mid"]
+    df["bb_position"] = (df["close"] - df["bb_lower"]) / (df["bb_upper"] - df["bb_lower"])
+    return df
 
+
+def add_atr_features(df: pd.DataFrame) -> pd.DataFrame:
     df["atr"] = ta.volatility.AverageTrueRange(
         df["high"], df["low"], df["close"], window=14
     ).average_true_range()
+    df["atr_pct"] = df["atr"] / df["close"]
+    return df
+
+
+def add_taker_buy_ratio(df: pd.DataFrame) -> pd.DataFrame:
     df["taker_buy_ratio"] = df["taker_buy_quote_vol"] / df["quote_volume"].replace(0, np.nan)
     df["taker_buy_ratio"] = df["taker_buy_ratio"].clip(0, 1)
+
+    return df
+
+
+def enrich_technical_indicators(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    df = add_return_features(df)
+    df = add_candle_features(df)
+    df = add_volatility_features(df)
+    df = add_macd_features(df)
+    df = add_rsi_features(df)
+
+    df = add_bollinger_bands_features(df)
+
+    df = add_atr_features(df)
+    df = add_taker_buy_ratio(df)
+
     result = df.dropna()
     logger.info("Rows after dropna: %d (dropped %d)", len(result), len(df) - len(result))
     return result

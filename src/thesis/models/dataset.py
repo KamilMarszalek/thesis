@@ -31,7 +31,29 @@ def split_data(
 
 
 TARGET_COL = "target"
-NON_FEATURE_COLS = ["future_return", "target"]
+NON_FEATURE_COLS = [
+    "future_return",
+    "target",
+    # raw price levels
+    "open",
+    "high",
+    "low",
+    "close",
+    # raw volume / activity levels
+    "volume",
+    "quote_volume",
+    "trades_count",
+    "taker_buy_base_vol",
+    "taker_buy_quote_vol",
+    # absolute technical indicators
+    "macd",
+    "macd_signal",
+    "macd_hist",
+    "bb_upper",
+    "bb_mid",
+    "bb_lower",
+    "atr",
+]
 SCALERS_DIR = Path("artifacts/scalers")
 
 
