@@ -1,72 +1,151 @@
 import copy
 import logging
+from pathlib import Path
 
 import torch
 from torch import nn
+from torch.utils.data import DataLoader
+
+from thesis.training.evaluate import EvaluationMetrics, evaluate_model
 
 logger = logging.getLogger(__name__)
 
 
+def train_one_epoch(
+    model: nn.Module,
+    train_loader: DataLoader,
+    criterion: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    device: torch.device,
+) -> float:
+    model.train()
+
+    total_loss = 0.0
+    total_samples = 0
+
+    for features, targets in train_loader:
+        features = features.to(device)
+        targets = targets.to(device)
+
+        optimizer.zero_grad()
+
+        logits = model(features)
+        loss = criterion(logits, targets)
+
+        loss.backward()
+        optimizer.step()
+
+        batch_size = features.size(0)
+        total_loss += loss.item() * batch_size
+        total_samples += batch_size
+
+    if total_samples == 0:
+        raise ValueError("Cannot train model on an empty train loader")
+
+    return total_loss / total_samples
+
+
 def train_model(
     model: nn.Module,
-    train_loader: torch.utils.data.DataLoader,
-    val_loader: torch.utils.data.DataLoader,
+    train_loader: DataLoader,
+    val_loader: DataLoader,
     num_epochs: int,
     learning_rate: float,
     patience: int = 10,
     min_delta: float = 1e-4,
+    threshold: float = 0.5,
+    weight_decay: float = 0.0,
+    model_output_path: Path | None = None,
 ) -> nn.Module:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    logger.info("Using device: %s", device)
+
     model.to(device)
+
     criterion = nn.BCEWithLogitsLoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
+
     best_val_loss = float("inf")
     best_model_dict = copy.deepcopy(model.state_dict())
     epochs_without_improvement = 0
+
     for epoch in range(num_epochs):
-        model.train()
-        train_loss = 0.0
-        for features, targets in train_loader:
-            features, targets = features.to(device), targets.to(device)
-            optimizer.zero_grad()
-            logits = model(features)
-            loss = criterion(logits, targets)
-            loss.backward()
-            optimizer.step()
-            train_loss += loss.item() * features.size(0)
+        train_loss = train_one_epoch(
+            model=model,
+            train_loader=train_loader,
+            criterion=criterion,
+            optimizer=optimizer,
+            device=device,
+        )
 
-        avg_train_loss = train_loss / len(train_loader.dataset)
+        val_metrics = evaluate_model(
+            model=model,
+            data_loader=val_loader,
+            criterion=criterion,
+            device=device,
+            threshold=threshold,
+        )
 
-        model.eval()
-        val_loss = 0.0
-        with torch.no_grad():
-            for features, targets in val_loader:
-                features, targets = features.to(device), targets.to(device)
-                logits = model(features)
-                loss = criterion(logits, targets)
-                val_loss += loss.item() * features.size(0)
-
-        avg_val_loss = val_loss / len(val_loader.dataset)
-        if avg_val_loss < best_val_loss - min_delta:
-            best_val_loss = avg_val_loss
+        if val_metrics.loss < best_val_loss - min_delta:
+            best_val_loss = val_metrics.loss
             best_model_dict = copy.deepcopy(model.state_dict())
             epochs_without_improvement = 0
+
+            if model_output_path is not None:
+                model_output_path.parent.mkdir(parents=True, exist_ok=True)
+                torch.save(best_model_dict, model_output_path)
         else:
             epochs_without_improvement += 1
 
-        logger.info(
-            "Epoch %d/%d, Train Loss: %.4f, Val Loss: %.4f, Best Val Loss: %.4f",
-            epoch + 1,
-            num_epochs,
-            avg_train_loss,
-            avg_val_loss,
-            best_val_loss,
+        _log_epoch_metrics(
+            epoch=epoch,
+            num_epochs=num_epochs,
+            train_loss=train_loss,
+            val_metrics=val_metrics,
+            best_val_loss=best_val_loss,
         )
 
         if epochs_without_improvement >= patience:
-            logger.info("Early stopping triggered after %d epochs without improvement.", patience)
+            logger.info(
+                "Early stopping triggered after %d epochs without improvement.",
+                patience,
+            )
             logger.info("Best Val Loss: %.4f", best_val_loss)
             break
 
     model.load_state_dict(best_model_dict)
     return model
+
+
+def _log_epoch_metrics(
+    epoch: int,
+    num_epochs: int,
+    train_loss: float,
+    val_metrics: EvaluationMetrics,
+    best_val_loss: float,
+) -> None:
+    logger.info(
+        (
+            "Epoch %d/%d | "
+            "Train Loss: %.4f | "
+            "Val Loss: %.4f | "
+            "Best Val Loss: %.4f | "
+            "Val Acc: %.4f | "
+            "Precision: %.4f | "
+            "Recall: %.4f | "
+            "F1: %.4f | "
+            "Target + Rate: %.4f | "
+            "Pred + Rate: %.4f"
+        ),
+        epoch + 1,
+        num_epochs,
+        train_loss,
+        val_metrics.loss,
+        best_val_loss,
+        val_metrics.accuracy,
+        val_metrics.precision,
+        val_metrics.recall,
+        val_metrics.f1,
+        val_metrics.target_positive_rate,
+        val_metrics.prediction_positive_rate,
+    )
