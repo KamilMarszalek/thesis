@@ -37,7 +37,16 @@ if __name__ == "__main__":
         output_size=1,
     )
     trained_model = train_model(
-        model, train_loader, val_loader, num_epochs=100, learning_rate=0.001
+        model=model,
+        train_loader=train_loader,
+        val_loader=val_loader,
+        num_epochs=100,
+        learning_rate=0.001,
+        weight_decay=1e-4,
+        patience=10,
+        min_delta=1e-4,
+        threshold=0.5,
+        model_output_path=Path("artifacts/models") / f"{symbol}_lstm.pt",
     )
     ARTIFACTS_MODELS_DIR.mkdir(parents=True, exist_ok=True)
     model_path = ARTIFACTS_MODELS_DIR / f"{symbol}_lstm.pt"
