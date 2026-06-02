@@ -12,4 +12,4 @@ if __name__ == "__main__":
         level=logging.INFO,
         format="%(asctime)s  %(levelname)s %(message)s",
     )
-    build_labels(FEATURES_DATA_DIR, LABELED_DATA_DIR, horizon=168, threshold=0.0)
+    build_labels(FEATURES_DATA_DIR, LABELED_DATA_DIR, horizon=1, threshold=0.0)
