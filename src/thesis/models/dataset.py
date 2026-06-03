@@ -29,7 +29,7 @@ def split_data(
 TARGET_COL = "target"
 RETURN_COL = "future_return"
 
-RAW_PRICE_COLS = ["open", "high", "low", "close", "volume"]
+RAW_PRICE_COLS = ["open", "high", "low", "close"]
 RAW_VOLUME_COLS = [
     "volume",
     "quote_volume",
@@ -48,7 +48,7 @@ ABS_TECH_INDICATOR_COLS = [
     "atr",
 ]
 NON_FEATURE_COLS = (
-    TARGET_COL + RETURN_COL + RAW_PRICE_COLS + RAW_VOLUME_COLS + ABS_TECH_INDICATOR_COLS
+    [TARGET_COL, RETURN_COL] + RAW_PRICE_COLS + RAW_VOLUME_COLS + ABS_TECH_INDICATOR_COLS
 )
 SCALERS_DIR = Path("artifacts/scalers")
 
