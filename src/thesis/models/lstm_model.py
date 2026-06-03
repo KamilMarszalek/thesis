@@ -1,11 +1,6 @@
 import torch
 from torch import nn
 
-HIDDEN_SIZE = 128
-NUM_LAYERS = 2
-DROPOUT = 0.2
-OUTPUT_SIZE = 1
-
 
 class LSTMModel(nn.Module):
     def __init__(
@@ -25,13 +20,3 @@ class LSTMModel(nn.Module):
         last_hidden = lstm_out[:, -1, :]
         logits = self.fc(last_hidden)
         return logits.squeeze(-1)
-
-
-def create_model(input_size: int) -> LSTMModel:
-    return LSTMModel(
-        input_size=input_size,
-        hidden_size=HIDDEN_SIZE,
-        num_layers=NUM_LAYERS,
-        dropout=DROPOUT,
-        output_size=OUTPUT_SIZE,
-    )
