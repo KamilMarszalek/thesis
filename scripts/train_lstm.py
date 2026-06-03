@@ -17,7 +17,7 @@ if __name__ == "__main__":
     )
 
     datasets = create_datasets(seq_length=SEQUENCE_LENGTH)
-
+    ARTIFACTS_MODELS_DIR.mkdir(parents=True, exist_ok=True)
     for symbol, splits in datasets.items():
         for split_name, dataset in splits.items():
             logging.info("%s %s: %d samples", symbol, split_name, len(dataset))
@@ -25,7 +25,7 @@ if __name__ == "__main__":
         val_loader = torch.utils.data.DataLoader(splits["val"], batch_size=64, shuffle=False)
 
         model = LSTMModel(
-            input_size=datasets[symbol]["train"].features.shape[1],
+            input_size=splits["train"].features.shape[1],
             hidden_size=64,
             num_layers=2,
             dropout=0.2,
@@ -42,7 +42,7 @@ if __name__ == "__main__":
             min_delta=1e-4,
             threshold=0.5,
         )
-        ARTIFACTS_MODELS_DIR.mkdir(parents=True, exist_ok=True)
+
         model_path = ARTIFACTS_MODELS_DIR / f"{symbol}_lstm.pt"
         torch.save(trained_model.state_dict(), model_path)
         logging.info("Saved model to %s", model_path)
