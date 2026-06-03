@@ -28,6 +28,8 @@ def add_candle_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def add_volatility_features(df: pd.DataFrame) -> pd.DataFrame:
+    if "log_return_1h" not in df.columns:
+        raise ValueError("log_return_1h must be computed before adding volatility features")
     df["volatility_24h"] = df["log_return_1h"].rolling(24).std()
     df["volatility_168h"] = df["log_return_1h"].rolling(168).std()
     return df
