@@ -7,15 +7,11 @@ import torch
 from sklearn.preprocessing import StandardScaler
 from torch.utils.data import Dataset
 
+from thesis.data.utils import load_dataframes
+
 LABELED_DATA_DIR = Path("data/labeled")
 TEST_START_DATE = "2024-01-01"
 VAL_START_DATE = "2023-01-01"
-
-SEQUENCE_LENGTH = 168
-
-
-def load_dataframes(labeled_data_dir: Path) -> dict[str, pd.DataFrame]:
-    return {file.stem: pd.read_parquet(file) for file in labeled_data_dir.glob("*.parquet")}
 
 
 def split_data(

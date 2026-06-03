@@ -4,6 +4,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from thesis.data.utils import load_dataframes
+
 logger = logging.getLogger(__name__)
 
 
@@ -32,10 +34,6 @@ def add_binary_target(
     df = df.dropna(subset=[future_return_col])
     df[target_col] = (df[future_return_col] > threshold).astype("int8")
     return df
-
-
-def load_dataframes(processed_data_dir: Path) -> dict[str, pd.DataFrame]:
-    return {file.stem: pd.read_parquet(file) for file in processed_data_dir.glob("*.parquet")}
 
 
 def build_labels(input_path: Path, output_path: Path, horizon: int, threshold: float) -> None:

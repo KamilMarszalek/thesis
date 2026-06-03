@@ -5,11 +5,9 @@ import numpy as np
 import pandas as pd
 import ta
 
+from thesis.data.utils import load_dataframes
+
 logger = logging.getLogger(__name__)
-
-
-def load_dataframes(processed_data_dir: Path) -> dict[str, pd.DataFrame]:
-    return {file.stem: pd.read_parquet(file) for file in processed_data_dir.glob("*.parquet")}
 
 
 def add_return_features(df: pd.DataFrame) -> pd.DataFrame:
