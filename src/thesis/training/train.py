@@ -1,6 +1,5 @@
 import copy
 import logging
-from pathlib import Path
 
 import torch
 from torch import nn
@@ -55,7 +54,6 @@ def train_model(
     min_delta: float = 1e-4,
     threshold: float = 0.5,
     weight_decay: float = 0.0,
-    model_output_path: Path | None = None,
 ) -> nn.Module:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     logger.info("Using device: %s", device)
@@ -91,9 +89,6 @@ def train_model(
             best_model_dict = copy.deepcopy(model.state_dict())
             epochs_without_improvement = 0
 
-            if model_output_path is not None:
-                model_output_path.parent.mkdir(parents=True, exist_ok=True)
-                torch.save(best_model_dict, model_output_path)
         else:
             epochs_without_improvement += 1
 
