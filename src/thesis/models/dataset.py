@@ -100,7 +100,7 @@ def create_datasets(seq_length: int) -> dict[str, dict[str, CryptoDataset]]:
         raise ValueError(f"No labeled Parquet files found in {LABELED_DATA_DIR}")
     datasets = {}
     for symbol, df in dataframes.items():
-        datasets[symbol], feature_cols, scaler = create_datasets_for_symbol(symbol, df, seq_length)
+        datasets[symbol], feature_cols, scaler = create_datasets_for_symbol(df, seq_length)
         save_scaler(scaler, feature_cols, symbol)
     return datasets
 
@@ -117,8 +117,8 @@ def save_scaler(scaler: StandardScaler, feature_cols: list[str], symbol: str) ->
 
 
 def create_datasets_for_symbol(
-    symbol: str, df: pd.DataFrame, seq_length: int
-) -> dict[str, CryptoDataset]:
+    df: pd.DataFrame, seq_length: int
+) -> tuple[dict[str, CryptoDataset], list[str], StandardScaler]:
     train_df, val_df, test_df = split_data(df, VAL_START_DATE, TEST_START_DATE)
     feature_cols = get_feature_columns(train_df)
     train_scaled, val_scaled, test_scaled, scaler = normalize_data(
