@@ -99,14 +99,33 @@ def create_datasets(seq_length: int) -> dict[str, dict[str, CryptoDataset]]:
     if not dataframes:
         raise ValueError(f"No labeled Parquet files found in {LABELED_DATA_DIR}")
     datasets = {}
-    SCALERS_DIR.mkdir(parents=True, exist_ok=True)
     for symbol, df in dataframes.items():
-        train_df, val_df, test_df = split_data(df, VAL_START_DATE, TEST_START_DATE)
-        feature_cols = get_feature_columns(train_df)
-        train_scaled, val_scaled, test_scaled, scaler = normalize_data(
-            train_df, val_df, test_df, feature_cols
-        )
-        datasets[symbol] = {
+        datasets[symbol], feature_cols, scaler = create_datasets_for_symbol(symbol, df, seq_length)
+        save_scaler(scaler, feature_cols, symbol)
+    return datasets
+
+
+def save_scaler(scaler: StandardScaler, feature_cols: list[str], symbol: str) -> None:
+    SCALERS_DIR.mkdir(parents=True, exist_ok=True)
+    joblib.dump(
+        {
+            "scaler": scaler,
+            "feature_cols": feature_cols,
+        },
+        SCALERS_DIR / f"{symbol}_scaler.joblib",
+    )
+
+
+def create_datasets_for_symbol(
+    symbol: str, df: pd.DataFrame, seq_length: int
+) -> dict[str, CryptoDataset]:
+    train_df, val_df, test_df = split_data(df, VAL_START_DATE, TEST_START_DATE)
+    feature_cols = get_feature_columns(train_df)
+    train_scaled, val_scaled, test_scaled, scaler = normalize_data(
+        train_df, val_df, test_df, feature_cols
+    )
+    return (
+        {
             "train": CryptoDataset(
                 train_scaled, train_df[TARGET_COL].to_numpy(dtype=np.float32), seq_length
             ),
@@ -116,12 +135,7 @@ def create_datasets(seq_length: int) -> dict[str, dict[str, CryptoDataset]]:
             "test": CryptoDataset(
                 test_scaled, test_df[TARGET_COL].to_numpy(dtype=np.float32), seq_length
             ),
-        }
-        joblib.dump(
-            {
-                "scaler": scaler,
-                "feature_cols": feature_cols,
-            },
-            SCALERS_DIR / f"{symbol}_scaler.joblib",
-        )
-    return datasets
+        },
+        feature_cols,
+        scaler,
+    )
