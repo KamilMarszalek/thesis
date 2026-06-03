@@ -75,7 +75,9 @@ def add_atr_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def add_taker_buy_ratio(df: pd.DataFrame) -> pd.DataFrame:
-    df["taker_buy_ratio"] = df["taker_buy_quote_vol"] / df["quote_volume"].replace(0, np.nan)
+    df["taker_buy_ratio"] = df["taker_buy_quote_vol"] / df["quote_volume"].where(
+        df["quote_volume"] != 0
+    )
     df["taker_buy_ratio"] = df["taker_buy_ratio"].clip(0, 1)
 
     return df
