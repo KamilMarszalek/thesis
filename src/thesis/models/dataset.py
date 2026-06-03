@@ -47,7 +47,7 @@ ABS_TECH_INDICATOR_COLS = [
     "bb_lower",
     "atr",
 ]
-NON_FEATURE_COLS = (
+NON_FEATURE_COLS: frozenset[str] = frozenset(
     [TARGET_COL, RETURN_COL] + RAW_PRICE_COLS + RAW_VOLUME_COLS + ABS_TECH_INDICATOR_COLS
 )
 SCALERS_DIR = Path("artifacts/scalers")
