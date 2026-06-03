@@ -80,7 +80,6 @@ def add_taker_buy_ratio(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def enrich_technical_indicators(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.copy()
     df = add_return_features(df)
     df = add_candle_features(df)
     df = add_volatility_features(df)
