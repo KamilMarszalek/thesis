@@ -5,3 +5,4 @@ raw/
 *.parquet
 .flake8
 src/thesis.egg-info/*
+.vscode/
