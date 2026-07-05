@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-from thesis.data.validation import validate_processed_file
+from research.data.validation import validate_processed_file
 
 PROCESSED_DATA_DIR = Path("data/processed")
 

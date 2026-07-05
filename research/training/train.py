@@ -5,7 +5,7 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-from thesis.training.evaluate import EvaluationMetrics, evaluate_model
+from research.training.evaluate import EvaluationMetrics, evaluate_model
 
 logger = logging.getLogger(__name__)
 

@@ -7,7 +7,7 @@ import torch
 from sklearn.preprocessing import StandardScaler
 from torch.utils.data import Dataset
 
-from thesis.data.utils import load_dataframes
+from research.data.utils import load_dataframes
 
 LABELED_DATA_DIR = Path("data/labeled")
 TEST_START_DATE = "2024-01-01"

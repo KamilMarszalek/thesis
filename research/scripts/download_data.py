@@ -1,6 +1,6 @@
 import logging
 
-from thesis.data.downloader import fetch_data
+from research.data.downloader import fetch_data
 
 if __name__ == "__main__":
     logging.basicConfig(

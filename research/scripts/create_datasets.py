@@ -1,7 +1,7 @@
 import logging
 
-from thesis.models.constants import SEQUENCE_LENGTH
-from thesis.models.dataset import create_datasets
+from research.models.constants import SEQUENCE_LENGTH
+from research.models.dataset import create_datasets
 
 if __name__ == "__main__":
     logging.basicConfig(

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import requests
 
-from thesis.data.constants import TIMEOUT
+from research.data.constants import TIMEOUT
 
 HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 DEFAULT_CHUNK_SIZE = 1024 * 1024

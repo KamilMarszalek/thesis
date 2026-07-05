@@ -3,10 +3,10 @@ from pathlib import Path
 
 import torch
 
-from thesis.models.constants import SEQUENCE_LENGTH
-from thesis.models.dataset import create_datasets
-from thesis.models.lstm_model import LSTMModel
-from thesis.training.train import train_model
+from research.models.constants import SEQUENCE_LENGTH
+from research.models.dataset import create_datasets
+from research.models.lstm_model import LSTMModel
+from research.training.train import train_model
 
 ARTIFACTS_MODELS_DIR = Path("artifacts/models")
 

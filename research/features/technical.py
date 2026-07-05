@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import ta
 
-from thesis.data.utils import load_dataframes
+from research.data.utils import load_dataframes
 
 logger = logging.getLogger(__name__)
 

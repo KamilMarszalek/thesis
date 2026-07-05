@@ -5,7 +5,7 @@ from pathlib import Path
 
 import requests
 
-from thesis.data.constants import (
+from research.data.constants import (
     MAX_MONTH,
     MAX_WORKERS,
     MAX_YEAR,
@@ -13,12 +13,12 @@ from thesis.data.constants import (
     MIN_YEAR,
     TIMEOUT,
 )
-from thesis.data.integrity import (
+from research.data.integrity import (
     DEFAULT_CHUNK_SIZE,
     file_exists_and_has_valid_checksum,
     verify_file_checksum,
 )
-from thesis.data.schema import (
+from research.data.schema import (
     SYMBOLS,
     DataChunk,
     MarketDataType,

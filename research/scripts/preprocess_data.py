@@ -1,6 +1,6 @@
 import logging
 
-from thesis.data.preprocessor import preprocess_data
+from research.data.preprocessor import preprocess_data
 
 if __name__ == "__main__":
     logging.basicConfig(

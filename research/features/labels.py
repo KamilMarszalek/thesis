@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from thesis.data.utils import load_dataframes
+from research.data.utils import load_dataframes
 
 logger = logging.getLogger(__name__)
 

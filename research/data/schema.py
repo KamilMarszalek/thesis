@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from enum import Enum
 
-from thesis.data.constants import (
+from research.data.constants import (
     DOMAIN,
     MAX_MONTH,
     MAX_YEAR,
