@@ -1,5 +1,5 @@
 [project]
-name = "thesis"
+name = "research"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -16,9 +16,13 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pre-commit>=4.5.1",
+    "pytest>=8.0.0",
     "ruff>=0.15.0",
     "ty>=0.0.16",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["research/tests"]
 
 [tool.ruff]
 line-length = 100
@@ -46,4 +50,5 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["research*"]
