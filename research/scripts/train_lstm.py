@@ -1,10 +1,12 @@
 import logging
+from dataclasses import asdict
 from pathlib import Path
 
 import torch
 
 from research.models.constants import SEQUENCE_LENGTH
 from research.models.dataset import create_datasets
+from research.models.lstm_config import LSTMArchConfig, LSTMTrainingConfig
 from research.models.lstm_model import LSTMModel
 from research.training.train import train_model
 
@@ -15,7 +17,8 @@ if __name__ == "__main__":
         level=logging.INFO,
         format="%(asctime)s  %(levelname)s  %(name)s  %(message)s",
     )
-
+    arch_config = LSTMArchConfig()
+    training_config = LSTMTrainingConfig()
     datasets = create_datasets(seq_length=SEQUENCE_LENGTH)
     ARTIFACTS_MODELS_DIR.mkdir(parents=True, exist_ok=True)
     for symbol, splits in datasets.items():
@@ -26,23 +29,26 @@ if __name__ == "__main__":
 
         model = LSTMModel(
             input_size=splits["train"].features.shape[1],
-            hidden_size=64,
-            num_layers=2,
-            dropout=0.2,
-            output_size=1,
+            hidden_size=arch_config.hidden_size,
+            num_layers=arch_config.num_layers,
+            dropout=arch_config.dropout,
+            output_size=arch_config.output_size,
         )
         trained_model = train_model(
             model=model,
             train_loader=train_loader,
             val_loader=val_loader,
-            num_epochs=100,
-            learning_rate=0.001,
-            weight_decay=1e-4,
-            patience=10,
-            min_delta=1e-4,
-            threshold=0.5,
+            num_epochs=training_config.num_epochs,
+            learning_rate=training_config.learning_rate,
+            weight_decay=training_config.weight_decay,
+            patience=training_config.patience,
+            min_delta=training_config.min_delta,
+            threshold=training_config.threshold,
         )
 
         model_path = ARTIFACTS_MODELS_DIR / f"{symbol}_lstm.pt"
-        torch.save(trained_model.state_dict(), model_path)
+        torch.save(
+            {"state_dict": trained_model.state_dict(), "arch_config": asdict(arch_config)},
+            model_path,
+        )
         logging.info("Saved model to %s", model_path)
