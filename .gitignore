@@ -5,3 +5,5 @@ raw/
 *.parquet
 .flake8
 .vscode/
+**/target/
+research.egg-info/
