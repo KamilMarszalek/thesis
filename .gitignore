@@ -19,6 +19,7 @@ artifacts/bundles/
 artifacts/predictions/
 artifacts/reports/
 artifacts/backtests/
+artifacts/ci/
 
 *.zip
 *.part
