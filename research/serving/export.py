@@ -36,6 +36,10 @@ def load_scaler_bundle(path: Path) -> ScalerBundle:
     feature_cols = bundle["feature_cols"]
     mean = bundle["scaler"].mean_.astype(np.float32)
     scale = bundle["scaler"].scale_.astype(np.float32)
+    if not np.all(np.isfinite(mean)):
+        raise ValueError(f"Scaler mean contains non-finite values: {mean}")
+    if not np.all(np.isfinite(scale)) or np.any(scale == 0.0):
+        raise ValueError(f"Scaler scale contains zero or non-finite values: {scale}")
     return ScalerBundle(feature_cols=feature_cols, mean=mean, scale=scale)
 
 
@@ -108,7 +112,7 @@ def verify_parity(
         torch_input = torch.from_numpy(scaled_window).unsqueeze(0)
         torch_logit = model(torch_input).item()
 
-    ort_session = ort.InferenceSession(str(onnx_path))
+    ort_session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
     ort_inputs = {"input": scaled_window[np.newaxis, :, :]}
     ort_outs = ort_session.run(None, ort_inputs)
     ort_logit = float(ort_outs[0][0])
