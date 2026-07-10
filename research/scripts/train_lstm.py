@@ -4,10 +4,10 @@ from pathlib import Path
 
 import torch
 
-from research.models.constants import SEQUENCE_LENGTH
 from research.models.dataset import create_datasets
 from research.models.lstm_config import LSTMArchConfig, LSTMTrainingConfig
 from research.models.lstm_model import LSTMModel
+from research.scripts.constants import SEQUENCE_LENGTH, TRAIN_STRIDE
 from research.training.train import train_model
 
 ARTIFACTS_MODELS_DIR = Path("artifacts/models")
@@ -19,7 +19,7 @@ if __name__ == "__main__":
     )
     arch_config = LSTMArchConfig()
     training_config = LSTMTrainingConfig()
-    datasets = create_datasets(seq_length=SEQUENCE_LENGTH)
+    datasets = create_datasets(seq_length=SEQUENCE_LENGTH, train_stride=TRAIN_STRIDE)
     ARTIFACTS_MODELS_DIR.mkdir(parents=True, exist_ok=True)
     for symbol, splits in datasets.items():
         for split_name, dataset in splits.items():
@@ -44,6 +44,7 @@ if __name__ == "__main__":
             patience=training_config.patience,
             min_delta=training_config.min_delta,
             threshold=training_config.threshold,
+            max_grad_norm=training_config.max_grad_norm,
         )
 
         model_path = ARTIFACTS_MODELS_DIR / f"{symbol}_lstm.pt"

@@ -16,6 +16,7 @@ def train_one_epoch(
     criterion: nn.Module,
     optimizer: torch.optim.Optimizer,
     device: torch.device,
+    max_grad_norm: float | None = None,
 ) -> float:
     model.train()
 
@@ -26,12 +27,19 @@ def train_one_epoch(
         features = features.to(device)
         targets = targets.to(device)
 
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
 
         logits = model(features)
         loss = criterion(logits, targets)
 
         loss.backward()
+
+        if max_grad_norm is not None:
+            torch.nn.utils.clip_grad_norm_(
+                model.parameters(),
+                max_norm=max_grad_norm,
+            )
+
         optimizer.step()
 
         batch_size = features.size(0)
@@ -54,6 +62,7 @@ def train_model(
     min_delta: float = 1e-4,
     threshold: float = 0.5,
     weight_decay: float = 0.0,
+    max_grad_norm: float | None = None,
 ) -> nn.Module:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     logger.info("Using device: %s", device)
@@ -61,7 +70,20 @@ def train_model(
     model.to(device)
 
     criterion = nn.BCEWithLogitsLoss()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
+
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=learning_rate,
+        weight_decay=weight_decay,
+    )
+
+    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer,
+        mode="min",
+        factor=0.5,
+        patience=3,
+        min_lr=1e-6,
+    )
 
     best_val_loss = float("inf")
     best_model_dict = copy.deepcopy(model.state_dict())
@@ -74,6 +96,7 @@ def train_model(
             criterion=criterion,
             optimizer=optimizer,
             device=device,
+            max_grad_norm=max_grad_norm,
         )
 
         val_metrics = evaluate_model(
@@ -84,28 +107,33 @@ def train_model(
             threshold=threshold,
         )
 
+        scheduler.step(val_metrics.loss)
+
         if val_metrics.loss < best_val_loss - min_delta:
             best_val_loss = val_metrics.loss
             best_model_dict = copy.deepcopy(model.state_dict())
             epochs_without_improvement = 0
-
         else:
             epochs_without_improvement += 1
 
-        _log_epoch_metrics(
-            epoch=epoch,
-            num_epochs=num_epochs,
-            train_loss=train_loss,
-            val_metrics=val_metrics,
-            best_val_loss=best_val_loss,
+        current_lr = optimizer.param_groups[0]["lr"]
+
+        logger.info(
+            "Epoch %d/%d | Train Loss: %.4f | Val Loss: %.4f | Val Acc: %.4f | F1: %.4f | LR: %.2e",
+            epoch + 1,
+            num_epochs,
+            train_loss,
+            val_metrics.loss,
+            val_metrics.accuracy,
+            val_metrics.f1,
+            current_lr,
         )
 
         if epochs_without_improvement >= patience:
             logger.info(
-                "Early stopping triggered after %d epochs without improvement.",
+                "Early stopping after %d epochs without improvement",
                 patience,
             )
-            logger.info("Best Val Loss: %.4f", best_val_loss)
             break
 
     model.load_state_dict(best_model_dict)

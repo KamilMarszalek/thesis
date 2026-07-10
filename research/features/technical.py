@@ -35,6 +35,37 @@ def add_volatility_features(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def add_volume_features(df: pd.DataFrame) -> pd.DataFrame:
+    log_quote_volume = np.log1p(df["quote_volume"])
+    log_trades_count = np.log1p(df["trades_count"])
+
+    for window in [1, 6, 24]:
+        df[f"log_quote_volume_change_{window}h"] = log_quote_volume - log_quote_volume.shift(window)
+
+    df["quote_volume_zscore_24h"] = _rolling_zscore(
+        log_quote_volume,
+        window=24,
+    )
+    df["quote_volume_zscore_168h"] = _rolling_zscore(
+        log_quote_volume,
+        window=168,
+    )
+    df["trades_zscore_24h"] = _rolling_zscore(
+        log_trades_count,
+        window=24,
+    )
+
+    taker_ratio = df["taker_buy_quote_vol"] / df["quote_volume"].where(df["quote_volume"] != 0)
+
+    df["taker_buy_ratio"] = taker_ratio.clip(0, 1)
+
+    df["taker_buy_imbalance"] = 2.0 * df["taker_buy_ratio"] - 1.0
+
+    df["taker_buy_ratio_change_1h"] = df["taker_buy_ratio"] - df["taker_buy_ratio"].shift(1)
+
+    return df
+
+
 def add_macd_features(df: pd.DataFrame) -> pd.DataFrame:
     macd = ta.trend.MACD(
         df["close"],
@@ -74,29 +105,67 @@ def add_atr_features(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def add_taker_buy_ratio(df: pd.DataFrame) -> pd.DataFrame:
-    df["taker_buy_ratio"] = df["taker_buy_quote_vol"] / df["quote_volume"].where(
-        df["quote_volume"] != 0
-    )
-    df["taker_buy_ratio"] = df["taker_buy_ratio"].clip(0, 1)
+def add_relative_trend_features(df: pd.DataFrame) -> pd.DataFrame:
+    sma_24 = df["close"].rolling(24, min_periods=24).mean()
+    sma_168 = df["close"].rolling(168, min_periods=168).mean()
+
+    ema_12 = df["close"].ewm(span=12, adjust=False).mean()
+    ema_26 = df["close"].ewm(span=26, adjust=False).mean()
+
+    df["close_to_sma_24"] = df["close"] / sma_24 - 1.0
+    df["close_to_sma_168"] = df["close"] / sma_168 - 1.0
+    df["sma_24_to_168"] = sma_24 / sma_168 - 1.0
+    df["ema_12_to_26"] = ema_12 / ema_26 - 1.0
+
+    rolling_max_24 = df["close"].rolling(24, min_periods=24).max()
+    rolling_max_168 = df["close"].rolling(168, min_periods=168).max()
+
+    df["drawdown_24h"] = df["close"] / rolling_max_24 - 1.0
+    df["drawdown_168h"] = df["close"] / rolling_max_168 - 1.0
+
+    return df
+
+
+def add_calendar_features(df: pd.DataFrame) -> pd.DataFrame:
+    if not isinstance(df.index, pd.DatetimeIndex):
+        raise TypeError("DataFrame index must be a DatetimeIndex")
+
+    hour = df.index.hour
+    day_of_week = df.index.dayofweek
+
+    df["hour_sin"] = np.sin(2.0 * np.pi * hour / 24.0)
+    df["hour_cos"] = np.cos(2.0 * np.pi * hour / 24.0)
+
+    df["day_of_week_sin"] = np.sin(2.0 * np.pi * day_of_week / 7.0)
+    df["day_of_week_cos"] = np.cos(2.0 * np.pi * day_of_week / 7.0)
 
     return df
 
 
 def enrich_technical_indicators(df: pd.DataFrame) -> pd.DataFrame:
-    df = add_return_features(df)
-    df = add_candle_features(df)
-    df = add_volatility_features(df)
-    df = add_macd_features(df)
-    df = add_rsi_features(df)
+    result = df.copy()
 
-    df = add_bollinger_bands_features(df)
+    result = add_return_features(result)
+    result = add_candle_features(result)
+    result = add_volatility_features(result)
+    result = add_relative_trend_features(result)
+    result = add_volume_features(result)
+    result = add_calendar_features(result)
 
-    df = add_atr_features(df)
-    df = add_taker_buy_ratio(df)
+    result = add_macd_features(result)
+    result = add_rsi_features(result)
+    result = add_bollinger_bands_features(result)
+    result = add_atr_features(result)
 
-    result = df.dropna()
-    logger.info("Rows after dropna: %d (dropped %d)", len(result), len(df) - len(result))
+    before_drop = len(result)
+    result = result.replace([np.inf, -np.inf], np.nan).dropna()
+
+    logger.info(
+        "Rows after dropna: %d (dropped %d)",
+        len(result),
+        before_drop - len(result),
+    )
+
     return result
 
 
@@ -117,3 +186,20 @@ def build_features(input_path: Path, output_path: Path) -> None:
             enriched_df.index.min(),
             enriched_df.index.max(),
         )
+
+
+def _rolling_zscore(
+    series: pd.Series,
+    window: int,
+) -> pd.Series:
+    rolling_mean = series.rolling(
+        window=window,
+        min_periods=window,
+    ).mean()
+
+    rolling_std = series.rolling(
+        window=window,
+        min_periods=window,
+    ).std()
+
+    return (series - rolling_mean) / rolling_std.replace(0, np.nan)

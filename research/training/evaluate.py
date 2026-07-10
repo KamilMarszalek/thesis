@@ -18,6 +18,9 @@ class EvaluationMetrics:
     false_positives: int
     true_negatives: int
     false_negatives: int
+    majority_accuracy: float
+    accuracy_lift: float
+    balanced_accuracy: float
 
 
 def _safe_divide(numerator: float, denominator: float) -> float:
@@ -66,6 +69,20 @@ def evaluate_model(
 
             target_positive_count += (targets == 1).sum().item()
             prediction_positive_count += (predictions == 1).sum().item()
+            positive_rate = target_positive_count / total_samples
+            negative_rate = 1.0 - positive_rate
+            majority_accuracy = max(positive_rate, negative_rate)
+
+            true_positive_rate = _safe_divide(
+                true_positives,
+                true_positives + false_negatives,
+            )
+            true_negative_rate = _safe_divide(
+                true_negatives,
+                true_negatives + false_positives,
+            )
+
+            balanced_accuracy = (true_positive_rate + true_negative_rate) / 2.0
 
     if total_samples == 0:
         raise ValueError("Cannot evaluate model on an empty data loader")
@@ -87,4 +104,7 @@ def evaluate_model(
         false_positives=false_positives,
         true_negatives=true_negatives,
         false_negatives=false_negatives,
+        majority_accuracy=majority_accuracy,
+        balanced_accuracy=balanced_accuracy,
+        accuracy_lift=accuracy - majority_accuracy,
     )
