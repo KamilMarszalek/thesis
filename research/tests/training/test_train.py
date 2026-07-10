@@ -23,6 +23,9 @@ def _metrics(loss: float) -> EvaluationMetrics:
         false_positives=0,
         true_negatives=0,
         false_negatives=0,
+        majority_accuracy=0.0,
+        accuracy_lift=0.0,
+        balanced_accuracy=0.0,
     )
 
 

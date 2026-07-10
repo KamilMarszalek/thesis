@@ -18,10 +18,27 @@ def _hourly_frame(start: str, periods: int, **cols) -> pd.DataFrame:
     return pd.DataFrame(cols, index=index)
 
 
+def _split_frame(index: pd.DatetimeIndex, target_end_time) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "close": np.arange(len(index), dtype=float),
+            "target_end_time": pd.DatetimeIndex(target_end_time),
+        },
+        index=index,
+    )
+
+
 class TestSplitData:
+    def test_raises_when_target_end_time_missing(self):
+        index = pd.date_range("2022-11-01", periods=10, freq="D", tz="UTC")
+        df = pd.DataFrame({"close": np.arange(len(index), dtype=float)}, index=index)
+
+        with pytest.raises(ValueError, match="target_end_time"):
+            split_data(df, "2023-01-01", "2024-01-01")
+
     def test_boundaries_are_half_open(self):
         index = pd.date_range("2022-11-01", periods=200, freq="D", tz="UTC")
-        df = pd.DataFrame({"close": np.arange(len(index), dtype=float)}, index=index)
+        df = _split_frame(index, index + pd.Timedelta(days=1))
 
         train, val, test = split_data(df, "2023-01-01", "2024-01-01")
 
@@ -30,19 +47,39 @@ class TestSplitData:
         assert (val.index < pd.Timestamp("2024-01-01", tz="UTC")).all()
         assert (test.index >= pd.Timestamp("2024-01-01", tz="UTC")).all()
 
-    def test_partition_is_complete_and_disjoint(self):
+    def test_splits_are_disjoint(self):
         index = pd.date_range("2022-11-01", periods=200, freq="D", tz="UTC")
-        df = pd.DataFrame({"close": np.arange(len(index), dtype=float)}, index=index)
+        df = _split_frame(index, index + pd.Timedelta(days=1))
 
         train, val, test = split_data(df, "2023-01-01", "2024-01-01")
 
-        assert len(train) + len(val) + len(test) == len(df)
-        recombined = pd.concat([train, val, test]).sort_index()
-        pd.testing.assert_frame_equal(recombined, df.sort_index())
+        combined = train.index.union(val.index).union(test.index)
+        assert len(combined) == len(train) + len(val) + len(test)
+
+    def test_purges_rows_whose_label_window_crosses_boundary(self):
+        index = pd.DatetimeIndex(
+            ["2022-12-30", "2022-12-31", "2023-01-01", "2023-12-31", "2024-01-01"],
+            tz="UTC",
+        )
+        # 2022-12-31's label ends after val_start, and 2023-12-31's label ends
+        # after test_start: both leak across a boundary and must be purged.
+        target_end_time = pd.DatetimeIndex(
+            ["2022-12-31", "2023-01-02", "2023-01-02", "2024-01-02", "2024-01-02"],
+            tz="UTC",
+        )
+        df = _split_frame(index, target_end_time)
+
+        train, val, test = split_data(df, "2023-01-01", "2024-01-01")
+
+        assert train.index.tolist() == [pd.Timestamp("2022-12-30", tz="UTC")]
+        assert val.index.tolist() == [pd.Timestamp("2023-01-01", tz="UTC")]
+        assert test.index.tolist() == [pd.Timestamp("2024-01-01", tz="UTC")]
 
     def test_boundary_timestamp_goes_to_later_split(self):
         index = pd.DatetimeIndex(["2022-12-31", "2023-01-01", "2023-12-31", "2024-01-01"], tz="UTC")
-        df = pd.DataFrame({"close": [1.0, 2.0, 3.0, 4.0]}, index=index)
+        # Label windows close on the same bar, so nothing is purged and rows are
+        # assigned purely by their own timestamp.
+        df = _split_frame(index, index)
 
         train, val, test = split_data(df, "2023-01-01", "2024-01-01")
 
