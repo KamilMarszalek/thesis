@@ -127,8 +127,9 @@ class CryptoDataset(Dataset):
                 f"Dataset too short: got {len(features)} rows, seq_length={seq_length}"
             )
 
-        self.features = torch.from_numpy(features).float()
-        self.targets = torch.from_numpy(targets).float()
+        self.features = torch.from_numpy(np.asarray(features, dtype=np.float32).copy())
+
+        self.targets = torch.from_numpy(np.asarray(targets, dtype=np.float32).copy())
         self.seq_length = seq_length
         self.stride = stride
 
@@ -192,7 +193,7 @@ def save_scaler(scaler: StandardScaler, feature_cols: list[str], symbol: str) ->
 
 
 def _targets_to_numpy(df: pd.DataFrame) -> np.ndarray:
-    return df[TARGET_COL].astype("float32").to_numpy()
+    return df[TARGET_COL].astype("float32").to_numpy(copy=True)
 
 
 def create_datasets_for_symbol(

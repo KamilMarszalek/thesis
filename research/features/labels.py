@@ -47,16 +47,11 @@ def add_cost_aware_target(
 
     result = add_executable_return(df, horizon=horizon)
 
-    target = pd.Series(pd.NA, index=result.index, dtype="Int8")
-
-    target.loc[result[future_return_col] > threshold] = 1
-    target.loc[result[future_return_col] < -threshold] = 0
-
-    result[target_col] = target
-
     result = result.dropna(
         subset=[future_return_col, TARGET_END_TIME_COL],
     )
+
+    result[target_col] = (result[future_return_col] > threshold).astype("int8")
 
     return result
 
