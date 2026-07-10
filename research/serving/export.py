@@ -25,8 +25,10 @@ class ScalerBundle:
 
 def load_checkpoint(path: Path) -> tuple[LSTMArchConfig, dict[str, torch.Tensor]]:
     checkpoint = torch.load(path, map_location="cpu")
-    arch_dict = checkpoint["arch_config"]
-    arch = LSTMArchConfig(**arch_dict)
+    for key in ("arch_config", "state_dict"):
+        if key not in checkpoint:
+            raise ValueError(f"Checkpoint {path} is missing required key '{key}'")
+    arch = LSTMArchConfig(**checkpoint["arch_config"])
     state_dict = checkpoint["state_dict"]
     return arch, state_dict
 
@@ -72,6 +74,8 @@ def select_parity_window(
 
 
 def apply_scaler(raw: np.ndarray, bundle: ScalerBundle) -> np.ndarray:
+    if raw.ndim != 2:
+        raise ValueError(f"Raw features must be 2-D, got shape {raw.shape}")
     if raw.shape[1] != len(bundle.feature_cols):
         raise ValueError(
             f"Raw features shape {raw.shape} doesn't match scaler bundle {len(bundle.feature_cols)}"
