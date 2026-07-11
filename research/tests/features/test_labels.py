@@ -2,7 +2,86 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from research.features.labels import add_cost_aware_target, add_executable_return
+from research.features.labels import (
+    FUTURE_RETURN_COL,
+    TARGET_COL,
+    TARGET_END_TIME_COL,
+    add_cost_aware_target,
+    add_executable_return,
+    add_profitable_long_target,
+)
+
+
+def _build_frame(
+    opens: list[float],
+) -> pd.DataFrame:
+    index = pd.date_range(
+        "2024-01-01",
+        periods=len(opens),
+        freq="1h",
+        tz="UTC",
+    )
+
+    return pd.DataFrame(
+        {
+            "open": opens,
+            "high": opens,
+            "low": opens,
+            "close": opens,
+        },
+        index=index,
+    )
+
+
+def test_executable_return_uses_next_open() -> None:
+    df = _build_frame([100.0, 101.0, 102.0, 104.0, 105.0])
+
+    result = add_executable_return(
+        df,
+        horizon=2,
+    )
+
+    expected = np.log(104.0 / 101.0)
+
+    assert result.iloc[0][FUTURE_RETURN_COL] == pytest.approx(expected)
+
+    assert result.iloc[0][TARGET_END_TIME_COL] == df.index[3]
+
+
+def test_profitable_long_target_labels_every_row() -> None:
+    df = _build_frame(
+        [
+            100.0,
+            100.0,
+            101.0,
+            99.0,
+            102.0,
+            103.0,
+        ]
+    )
+
+    result = add_profitable_long_target(
+        df,
+        horizon=1,
+        threshold=0.005,
+    )
+
+    assert not result[TARGET_COL].isna().any()
+    assert set(result[TARGET_COL].unique()) <= {0, 1}
+
+
+def test_threshold_cannot_be_negative() -> None:
+    df = _build_frame([100.0, 101.0, 102.0])
+
+    with pytest.raises(
+        ValueError,
+        match="threshold cannot be negative",
+    ):
+        add_profitable_long_target(
+            df,
+            horizon=1,
+            threshold=-0.1,
+        )
 
 
 def _open_frame(values: list[float]) -> pd.DataFrame:

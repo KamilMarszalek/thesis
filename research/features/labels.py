@@ -22,20 +22,32 @@ def add_executable_return(
     if horizon <= 0:
         raise ValueError("horizon must be positive")
 
-    result = df.copy()
+    required_columns = {"open"}
+    missing_columns = required_columns - set(df.columns)
+
+    if missing_columns:
+        raise ValueError(f"Missing required columns: {sorted(missing_columns)}")
+
+    if not isinstance(df.index, pd.DatetimeIndex):
+        raise TypeError("DataFrame index must be a DatetimeIndex")
+
+    result = df.sort_index().copy()
 
     entry_price = result["open"].shift(-1)
     exit_price = result["open"].shift(-(horizon + 1))
 
     result[output_col] = np.log(exit_price / entry_price)
 
-    index_series = result.index.to_series(index=result.index)
-    result[target_end_time_col] = index_series.shift(-(horizon + 1))
+    index_as_series = pd.Series(
+        result.index,
+        index=result.index,
+    )
+    result[target_end_time_col] = index_as_series.shift(-(horizon + 1))
 
     return result
 
 
-def add_cost_aware_target(
+def add_profitable_long_target(
     df: pd.DataFrame,
     horizon: int,
     threshold: float,
@@ -45,40 +57,72 @@ def add_cost_aware_target(
     if threshold < 0:
         raise ValueError("threshold cannot be negative")
 
-    result = add_executable_return(df, horizon=horizon)
+    result = add_executable_return(
+        df,
+        horizon=horizon,
+        output_col=future_return_col,
+    )
 
     result = result.dropna(
-        subset=[future_return_col, TARGET_END_TIME_COL],
-    )
+        subset=[
+            future_return_col,
+            TARGET_END_TIME_COL,
+        ]
+    ).copy()
 
     result[target_col] = (result[future_return_col] > threshold).astype("int8")
 
     return result
 
 
-def build_labels(input_path: Path, output_path: Path, horizon: int, threshold: float) -> None:
+def build_labels(
+    input_path: Path,
+    output_path: Path,
+    horizon: int,
+    threshold: float,
+) -> None:
     output_path.mkdir(parents=True, exist_ok=True)
+
     dataframes = load_dataframes(input_path)
 
     if not dataframes:
-        logger.warning("No feature Parquet files found in %s", input_path)
+        logger.warning(
+            "No feature Parquet files found in %s",
+            input_path,
+        )
         return
 
     for symbol, df in dataframes.items():
-        labeled_df = add_cost_aware_target(df, horizon=horizon, threshold=threshold).sort_index()
+        labeled_df = add_profitable_long_target(
+            df,
+            horizon=horizon,
+            threshold=threshold,
+        )
 
-        labeled_df.to_parquet(output_path / f"{symbol}.parquet")
+        output_file = output_path / f"{symbol}.parquet"
+        labeled_df.to_parquet(output_file)
 
-        eligible_targets = labeled_df[TARGET_COL].dropna()
-        class_distribution = eligible_targets.value_counts(normalize=True).sort_index()
+        target_distribution = labeled_df[TARGET_COL].value_counts(normalize=True).sort_index()
+
+        positive_rate = float(labeled_df[TARGET_COL].mean())
 
         logger.info(
-            "Target distribution for %s among eligible samples:\n%s", symbol, class_distribution
+            "Target distribution for %s:\n%s",
+            symbol,
+            target_distribution,
         )
         logger.info(
-            "%s: eligible=%d, neutral=%d, eligible_rate=%.4f",
+            (
+                "Saved labels for %s: rows=%d, "
+                "positive_rate=%.4f, "
+                "horizon=%d, threshold=%.4f, "
+                "range=%s - %s"
+            ),
             symbol,
-            len(eligible_targets),
-            labeled_df[TARGET_COL].isna().sum(),
-            len(eligible_targets) / len(labeled_df),
+            len(labeled_df),
+            positive_rate,
+            horizon,
+            threshold,
+            labeled_df.index.min(),
+            labeled_df.index.max(),
         )
