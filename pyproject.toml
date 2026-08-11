@@ -12,7 +12,7 @@ dependencies = [
     "requests>=2.32.5",
     "scikit-learn>=1.8.0",
     "ta>=0.11.0",
-    "torch",
+    "torch>=2.13.0",
 ]
 
 [dependency-groups]
@@ -28,7 +28,7 @@ testpaths = ["research/tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py314" 
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
@@ -38,14 +38,6 @@ quote-style = "double"
 
 [tool.ty.environment]
 python-version = "3.14"
-
-[tool.uv.sources]
-torch = { index = "pytorch-cpu" }
-
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
 
 [build-system]
 requires = ["setuptools>=69"]
