@@ -42,6 +42,14 @@ impl LstmStrategy {
     pub fn feature_cols(&self) -> &[String] {
         &self.bundle.card.feature_cols
     }
+
+    pub fn seq_length(&self) -> usize {
+        self.bundle.card.seq_length
+    }
+
+    pub fn features_hash(&self) -> &str {
+        &self.bundle.card.features_hash
+    }
 }
 
 impl Strategy for LstmStrategy {
