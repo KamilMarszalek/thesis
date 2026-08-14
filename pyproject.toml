@@ -22,6 +22,12 @@ dev = [
     "ruff>=0.15.0",
     "ty>=0.0.16",
 ]
+# Everything crosscheck_backtest.py imports. It never touches torch, so CI can verify the
+# engine's accounting without pulling the CUDA build the training environment needs.
+crosscheck = [
+    "pandas>=3.0.3",
+    "pyarrow>=24.0.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["research/tests"]
