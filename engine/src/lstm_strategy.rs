@@ -69,6 +69,14 @@ impl Strategy for LstmStrategy {
                 market.symbol()
             );
         }
+        // The scaler only checks that a row is the right width, so a differently ordered list
+        // of the same length would be scaled and fed to the model without any complaint.
+        if market.feature_cols() != self.feature_cols() {
+            anyhow::bail!(
+                "Market was loaded with feature columns the bundle does not declare: {}",
+                describe_column_mismatch(market.feature_cols(), self.feature_cols())
+            );
+        }
 
         let scaled = market
             .features()
@@ -88,6 +96,19 @@ impl Strategy for LstmStrategy {
 
 pub fn sigmoid(logit: f32) -> f64 {
     1.0 / (1.0 + (-(logit as f64)).exp())
+}
+
+fn describe_column_mismatch(actual: &[String], expected: &[String]) -> String {
+    if actual.len() != expected.len() {
+        return format!("{} columns instead of {}", actual.len(), expected.len());
+    }
+    match actual.iter().zip(expected).position(|(a, e)| a != e) {
+        Some(index) => format!(
+            "column {index} is {} instead of {}",
+            actual[index], expected[index]
+        ),
+        None => "lists differ but no column does".to_string(),
+    }
 }
 
 fn validate_thresholds(p_lo: f64, p_hi: f64) -> Result<()> {
@@ -239,6 +260,39 @@ mod tests {
             market.len() - strategy.warmup_bars(),
             market.len()
         );
+    }
+
+    #[test]
+    fn a_column_mismatch_names_the_first_column_that_differs() {
+        let expected = ["rsi".to_string(), "atr_pct".to_string()];
+
+        assert_eq!(
+            describe_column_mismatch(&["rsi".to_string()], &expected),
+            "1 columns instead of 2"
+        );
+        assert_eq!(
+            describe_column_mismatch(&["rsi".to_string(), "bb_width".to_string()], &expected),
+            "column 1 is bb_width instead of atr_pct"
+        );
+    }
+
+    /// The scaler rejects a row of the wrong width, but a reordered list of the right width
+    /// would sail through and feed every feature to the wrong weight.
+    #[test]
+    #[ignore = "requires exported bundle and labeled parquet"]
+    fn a_reordered_feature_matrix_is_rejected_despite_having_the_right_width() {
+        let strategy = LstmStrategy::load(bundle_dir(), 0.45, 0.55).unwrap();
+        let mut reordered = strategy.feature_cols().to_vec();
+        reordered.reverse();
+
+        let market = MarketData::load_parquet(labeled_parquet(), &reordered).unwrap();
+
+        assert_eq!(
+            market.features()[0].len(),
+            strategy.feature_cols().len(),
+            "the matrix is the right width, which is exactly why width is not enough"
+        );
+        assert!(strategy.signals(&market).is_err());
     }
 
     #[test]
