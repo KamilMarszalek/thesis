@@ -1,3 +1,173 @@
-fn main() {
-    println!("Hello, world!");
+use anyhow::{Context, Result};
+use clap::{Args, Parser, Subcommand};
+use engine::backtest::{self, BacktestConfig, CostModel};
+use engine::baselines::{BuyHold, RsiThreshold, SmaCrossover};
+use engine::lstm_strategy::LstmStrategy;
+use engine::market::MarketData;
+use engine::metrics;
+use engine::report::{self, BacktestReport, ReportConfig};
+use engine::strategy::Strategy;
+use std::path::PathBuf;
+
+// Frozen by decisions.md §4: the baselines are fixed for phase 2, not swept.
+const SMA_FAST: usize = 24;
+const SMA_SLOW: usize = 168;
+const RSI_OVERSOLD: f64 = 30.0;
+const RSI_OVERBOUGHT: f64 = 70.0;
+
+#[derive(Parser)]
+#[command(
+    name = "engine",
+    version,
+    about = "Backtest engine for the crypto LSTM thesis"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Backtest an exported LSTM bundle against the three baselines over one window.
+    Backtest(BacktestArgs),
+}
+
+#[derive(Args)]
+struct BacktestArgs {
+    /// Directory holding model.onnx, scaler.json, model_card.json and parity_case.json.
+    #[arg(long)]
+    bundle: PathBuf,
+    /// Labeled parquet file for the same symbol as the bundle.
+    #[arg(long)]
+    data: PathBuf,
+    /// Directory the per-symbol reports are written under.
+    #[arg(long)]
+    out: PathBuf,
+    /// First bar of the test split, as YYYY-MM-DD or an RFC 3339 timestamp.
+    #[arg(long, default_value = "2024-01-01")]
+    test_start: String,
+    #[arg(long, default_value_t = 0.55)]
+    p_hi: f64,
+    #[arg(long, default_value_t = 0.45)]
+    p_lo: f64,
+    #[arg(long, default_value_t = 10.0)]
+    commission_bps: f64,
+    #[arg(long, default_value_t = 5.0)]
+    slippage_bps: f64,
+    #[arg(long, default_value_t = 10_000.0)]
+    initial_equity: f64,
+}
+
+fn main() -> Result<()> {
+    match Cli::parse().command {
+        Command::Backtest(args) => backtest_command(&args),
+    }
+}
+
+fn backtest_command(args: &BacktestArgs) -> Result<()> {
+    let lstm = LstmStrategy::load(&args.bundle, args.p_lo, args.p_hi)
+        .with_context(|| format!("Loading bundle {}", args.bundle.display()))?;
+    let seq_length = lstm.seq_length();
+    let features_hash = lstm.features_hash().to_string();
+
+    let market = MarketData::load_parquet(&args.data, lstm.feature_cols())
+        .with_context(|| format!("Loading market data {}", args.data.display()))?
+        .slice_from_timestamp(parse_timestamp(&args.test_start)?)
+        .with_context(|| format!("Slicing the test split from {}", args.test_start))?;
+
+    let strategies: Vec<Box<dyn Strategy>> = vec![
+        Box::new(lstm),
+        Box::new(BuyHold),
+        Box::new(SmaCrossover::new(SMA_FAST, SMA_SLOW)?),
+        Box::new(RsiThreshold::new(RSI_OVERSOLD, RSI_OVERBOUGHT)?),
+    ];
+    // Every strategy is scored over the same bars, so the slowest warm-up sets the start for
+    // all of them. Otherwise buy&hold would win on range rather than on quality.
+    let warmup_bars = strategies
+        .iter()
+        .map(|strategy| strategy.warmup_bars())
+        .max()
+        .unwrap_or(0);
+    let config = BacktestConfig {
+        initial_equity: args.initial_equity,
+        costs: CostModel {
+            commission_bps: args.commission_bps,
+            slippage_bps: args.slippage_bps,
+        },
+        first_execution_index: warmup_bars + 1,
+    };
+
+    let mut reports = Vec::with_capacity(strategies.len());
+    for strategy in &strategies {
+        let run = backtest::run(strategy.as_ref(), &market, &config)
+            .with_context(|| format!("Backtesting {}", strategy.name()))?;
+        let report = BacktestReport {
+            symbol: run.symbol.clone(),
+            strategy: run.strategy.clone(),
+            config: ReportConfig {
+                p_lo: args.p_lo,
+                p_hi: args.p_hi,
+                commission_bps: args.commission_bps,
+                slippage_bps: args.slippage_bps,
+                initial_equity: args.initial_equity,
+                seq_length,
+                features_hash: features_hash.clone(),
+                test_start: args.test_start.clone(),
+                first_execution_index: config.first_execution_index,
+                first_execution_time: report::format_timestamp(run.timestamps[0])?,
+                last_execution_time: report::format_timestamp(
+                    run.timestamps[run.timestamps.len() - 1],
+                )?,
+            },
+            metrics: metrics::compute(&run)?,
+            n_time_gaps: market.n_time_gaps(),
+        };
+
+        let json_path = report::write_report(&report, &args.out)?;
+        let csv_path = report::write_equity_curve(&run, &args.out)?;
+        println!("{}  ->  {}", json_path.display(), csv_path.display());
+        reports.push(report);
+    }
+
+    print_summary(&reports);
+    Ok(())
+}
+
+fn parse_timestamp(value: &str) -> Result<i64> {
+    if let Ok(time) = chrono::DateTime::parse_from_rfc3339(value) {
+        return Ok(time.timestamp_millis());
+    }
+    let date = chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d").with_context(|| {
+        format!("Cannot read {value} as a date (YYYY-MM-DD) or an RFC 3339 timestamp")
+    })?;
+    Ok(date
+        .and_hms_opt(0, 0, 0)
+        .context("Midnight is a valid time")?
+        .and_utc()
+        .timestamp_millis())
+}
+
+fn print_summary(reports: &[BacktestReport]) {
+    println!(
+        "\n{:<22} {:>11} {:>9} {:>9} {:>9} {:>8} {:>9} {:>9}",
+        "strategy", "total_ret", "cagr", "sharpe", "max_dd", "trades", "exposure", "turnover"
+    );
+    for report in reports {
+        let metrics = &report.metrics;
+        println!(
+            "{:<22} {:>10.2}% {:>8.2}% {:>9} {:>8.2}% {:>8} {:>9.3} {:>9.1}",
+            report.strategy,
+            metrics.total_return * 100.0,
+            metrics.cagr * 100.0,
+            optional(metrics.sharpe),
+            metrics.max_drawdown * 100.0,
+            metrics.n_trades,
+            metrics.exposure,
+            metrics.turnover
+        );
+    }
+}
+
+fn optional(value: Option<f64>) -> String {
+    value.map_or_else(|| "n/a".to_string(), |value| format!("{value:.3}"))
 }
