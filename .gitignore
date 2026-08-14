@@ -18,7 +18,7 @@ artifacts/scalers/
 artifacts/bundles/
 artifacts/predictions/
 artifacts/reports/
-artifacts/backtests/
+artifacts/backtests*/
 artifacts/ci/
 
 *.zip
