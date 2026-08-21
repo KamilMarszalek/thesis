@@ -92,7 +92,7 @@ class TestApplyEmbargo:
         assert len(result) == 76
         assert result.index[-1] == pd.Timestamp("2024-01-04 03:00", tz="UTC")
 
-    def test_zero_embargo_is_a_no_op(self):
+    def test_zero_embargo_returns_the_frame_untouched_not_an_empty_slice(self):
         frame = self._frame(100)
 
         pd.testing.assert_frame_equal(apply_embargo(frame, 0), frame)

@@ -60,7 +60,6 @@ def apply_embargo(df: pd.DataFrame, embargo_bars: int) -> pd.DataFrame:
     if embargo_bars < 0:
         raise ValueError(f"embargo must not be negative, got {embargo_bars}")
     if embargo_bars == 0:
-        # df.iloc[:-0] is an empty frame, not an untouched one.
         return df
     if embargo_bars >= len(df):
         raise ValueError(
@@ -71,10 +70,9 @@ def apply_embargo(df: pd.DataFrame, embargo_bars: int) -> pd.DataFrame:
 
 def require_enough_bars(window: Window, index: pd.DatetimeIndex, seq_length: int) -> None:
     spans = {
-        "train": (window.train_start, window.train_end, seq_length + 1),
-        "val": (window.val_start, window.val_end, seq_length + 1),
-        # The executor needs a full window to signal on, then two bars to price a return.
-        "test": (window.test_start, window.test_end, seq_length + 2),
+        "train": (window.train_start, window.train_end, _bars_to_form_one_sample(seq_length)),
+        "val": (window.val_start, window.val_end, _bars_to_form_one_sample(seq_length)),
+        "test": (window.test_start, window.test_end, _bars_to_execute_one_bar(seq_length)),
     }
     for name, (start, end, minimum) in spans.items():
         n_bars = int(((index >= start) & (index < end)).sum())
@@ -82,6 +80,14 @@ def require_enough_bars(window: Window, index: pd.DatetimeIndex, seq_length: int
             raise ValueError(
                 f"{window.window_id}: {name} span holds {n_bars} bars, needs at least {minimum}"
             )
+
+
+def _bars_to_form_one_sample(seq_length: int) -> int:
+    return seq_length + 1
+
+
+def _bars_to_execute_one_bar(seq_length: int) -> int:
+    return _bars_to_form_one_sample(seq_length) + 1
 
 
 def _first_grid_boundary(data_start: pd.Timestamp, step_months: int) -> pd.Timestamp:
