@@ -1,11 +1,3 @@
-"""Pick thresholds on a window's validation sweep, then score them on that window's test span.
-
-This is the secondary result of the phase. It reads sweep.json and nothing else - and a sweep
-only ever exists for a validation span (walkforward.py), so this function structurally cannot
-see a test result. That is deliberate: reading a threshold off the test split is the selection
-bias the whole phase exists to avoid.
-"""
-
 import argparse
 import json
 import logging
@@ -30,7 +22,6 @@ def select_threshold(sweep_path: Path, objective: str = "sharpe") -> tuple[float
     ]
     if not candidates:
         raise ValueError(f"{sweep_path}: no admissible grid point with a {objective}")
-    # Sorting on the thresholds as well keeps ties resolved the same way on every machine.
     best = max(candidates, key=lambda p: (p["metrics"][objective], -p["p_hi"], -p["p_lo"]))
     return best["p_lo"], best["p_hi"]
 

@@ -148,13 +148,9 @@ def create_datasets_for_symbol(
     embargo_bars: int = 0,
     train_start: str | None = None,
 ) -> tuple[dict[str, CryptoDataset], list[str], StandardScaler]:
-    # Bounding the frame before the split keeps the training span rolling instead of expanding -
-    # every window is trained on the same number of months, or the results are not comparable.
     if train_start is not None:
         df = df[df.index >= train_start]
     train_df, val_df, test_df = split_data(df, val_start, test_start)
-    # A label at bar t reads close[t + HORIZON], so the tail of each split peeks into the next
-    # one. The embargo is applied before the scaler is fit, or the scaler would see those rows.
     train_df = apply_embargo(train_df, embargo_bars)
     val_df = apply_embargo(val_df, embargo_bars)
     feature_cols = get_feature_columns(train_df)

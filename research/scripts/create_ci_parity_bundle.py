@@ -22,15 +22,6 @@ FEATURE_COLS = [f"feat_{i}" for i in range(N_FEATURES)]
 
 
 def build_labeled_frame() -> pd.DataFrame:
-    """Build a frame shaped like data/labeled: prices, model features and label columns.
-
-    The Rust backtest reads this through the same code path as the real data, and the exporter
-    takes its parity window from the tail of this very frame - so the engine test that compares
-    its own window against parity_case.json checks the same invariant as on real data.
-
-    N_BARS must stay above the slowest baseline warm-up (SMA 168) plus a usable range,
-    otherwise the shared execution window leaves no executable bar.
-    """
     rng = np.random.default_rng(2)
     close = 100.0 * np.exp(np.cumsum(rng.normal(0.0, 0.01, size=N_BARS)))
     open_ = np.concatenate([[100.0], close[:-1]])
@@ -42,7 +33,6 @@ def build_labeled_frame() -> pd.DataFrame:
             "high": np.maximum(open_, close) * 1.001,
             "low": np.minimum(open_, close) * 0.999,
             "close": close,
-            # Sweeps 10..90, so the RSI baseline crosses both thresholds several times.
             "rsi": 50.0 + 40.0 * np.sin(bars / 7.0),
             "future_return": np.zeros(N_BARS),
             "target": np.zeros(N_BARS, dtype="int8"),

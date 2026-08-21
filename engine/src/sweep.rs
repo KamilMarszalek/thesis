@@ -7,8 +7,6 @@ use anyhow::Result;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-/// The threshold pairs to score. Kept as a type so the "exit must not exceed entry" rule is
-/// enforced once, at the edge, instead of at every use.
 #[derive(Debug, Clone)]
 pub struct Grid {
     p_lo: Vec<f64>,
@@ -31,7 +29,6 @@ impl Grid {
         Ok(Self { p_lo, p_hi })
     }
 
-    /// Every admissible pair, in a deterministic order so two runs produce identical files.
     pub fn pairs(&self) -> Vec<(f64, f64)> {
         let mut pairs = Vec::new();
         for p_lo in &self.p_lo {
@@ -45,8 +42,7 @@ impl Grid {
     }
 }
 
-/// A configuration that trades three times can post any Sharpe at all. Below these floors a
-/// result is recorded but marked unrepresentative, never silently dropped.
+
 #[derive(Debug, Clone, Serialize)]
 pub struct AdmissibilityRule {
     pub min_trades: usize,
@@ -97,20 +93,12 @@ pub struct SweepReport {
     pub n_time_gaps: usize,
 }
 
-/// The window boundaries exactly as the caller wrote them, so the report records the request
-/// rather than the first bar that happened to satisfy it.
 #[derive(Debug, Clone)]
 pub struct Window {
     pub start: String,
     pub end: Option<String>,
 }
 
-/// Score every threshold pair over one window, reusing a single forward pass.
-///
-/// The baselines do not depend on the thresholds, so they are scored once. They are still
-/// passed in rather than constructed here, because `first_execution_index` in `config` is the
-/// maximum warm-up across the same list - building a different list here would silently score
-/// the grid over a different window than the baselines.
 pub fn run(
     strategy: &LstmStrategy,
     baselines: &[&dyn Strategy],

@@ -1,11 +1,3 @@
-"""Independently recompute the engine's buy&hold result and compare it to the Rust output.
-
-This is the phase-2 counterpart of the ONNX parity check: buy&hold is the one strategy whose
-signals need no reimplementation, so any disagreement isolates the *accounting* - cost timing,
-the open-to-open return, the drawdown reference point, the annualisation. Both sides are
-written independently and only agree if neither is quietly wrong.
-"""
-
 import argparse
 import json
 import math
@@ -25,7 +17,6 @@ def buy_and_hold_curve(
     initial_equity: float,
     per_side: float,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Equity and per-bar returns for holding from the first executed open to the last one."""
     first = first_execution_index
     last = len(open_prices) - 2
     if last < first:
@@ -34,7 +25,7 @@ def buy_and_hold_curve(
     positions = np.ones(last - first + 1)
     market_returns = open_prices[first + 1 : last + 2] / open_prices[first : last + 1] - 1.0
     costs = np.zeros_like(positions)
-    costs[0] = per_side  # entering from flat is the only position change buy&hold ever makes
+    costs[0] = per_side
 
     equity = initial_equity * np.cumprod((1.0 - costs) * (1.0 + positions * market_returns))
     previous = np.concatenate([[initial_equity], equity[:-1]])
@@ -68,7 +59,6 @@ def buy_and_hold_metrics(
         "sortino": None if downside == 0.0 else mean / downside * annualisation,
         "max_drawdown": max_drawdown,
         "calmar": None if max_drawdown == 0.0 else cagr / abs(max_drawdown),
-        # The single position is still open when the data ends, so it is never charged an exit.
         "win_rate": 1.0 if total_return > 0.0 else 0.0,
         "profit_factor": None if total_return >= 0.0 else 0.0,
         "turnover": 1.0,
@@ -92,11 +82,6 @@ def _utc(boundary: str) -> pd.Timestamp:
 
 
 def test_window(frame: pd.DataFrame, test_start: str, test_end: str | None) -> pd.DataFrame:
-    """The same half-open window the engine backtested.
-
-    Ignoring test_end would compare the engine's windowed run against a Python slice running
-    to the end of the data - a mismatch that would look like an accounting bug in the engine.
-    """
     frame = frame.sort_index()
     frame = frame.loc[frame.index >= _utc(test_start)]
     if test_end is not None:

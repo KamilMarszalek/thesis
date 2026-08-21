@@ -1,9 +1,3 @@
-"""Flatten the engine's per-run JSON into one tidy table for the evaluation chapter.
-
-Pure reshaping. Every number here was computed by engine/src/metrics.rs; nothing is derived,
-recomputed or corrected on the way through.
-"""
-
 import argparse
 import json
 from pathlib import Path
@@ -30,13 +24,8 @@ METRIC_NAMES = (
 
 IDENTITY_COLUMNS = ["window_id", "symbol", "split", "variant", "strategy", "p_lo", "p_hi"]
 
-# decisions.md 1b: the headline result. Anything else on a test span came from a validation
-# sweep, and the table has to say so or the two variants become indistinguishable.
 FROZEN_THRESHOLDS = (0.45, 0.55)
 
-# decisions.md, "Filtr istotności": below this floor a run is recorded but not representative.
-# The rule applies to every row the table emits, not only the swept grid points the engine
-# already flags - a plain backtest or a val-span baseline can just as easily trade too little.
 MIN_TRADES = 10
 MIN_EXPOSURE = 0.05
 
@@ -78,14 +67,11 @@ def flatten_report(path: Path) -> dict:
 
 def flatten_sweep(path: Path) -> list[dict]:
     report = json.loads(path.read_text(encoding="utf-8"))
-    # The sweep only ever runs on the validation span - see decisions.md, "Wybór progów".
     common = _common(report, path, split="val")
     rows = []
     for baseline in report["baselines"]:
         row = dict(common)
         row["strategy"] = baseline["strategy"]
-        # A baseline has no swept thresholds - it is not a grid point, and it is not the frozen
-        # LSTM configuration either, so it gets no p_lo/p_hi of its own.
         row["p_lo"] = None
         row["p_hi"] = None
         row["variant"] = "frozen"
