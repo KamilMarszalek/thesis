@@ -1,3 +1,4 @@
+import argparse
 import logging
 from pathlib import Path
 
@@ -8,9 +9,17 @@ FEATURES_DATA_DIR = Path("data/features")
 LABELED_DATA_DIR = Path("data/labeled")
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Build labels for a feature dataset.")
+    parser.add_argument("--input", type=Path, default=FEATURES_DATA_DIR)
+    parser.add_argument("--output", type=Path, default=LABELED_DATA_DIR)
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s  %(levelname)s %(message)s",
     )
-    build_labels(FEATURES_DATA_DIR, LABELED_DATA_DIR, horizon=HORIZON, threshold=0.0)
+    args = parse_args()
+    build_labels(args.input, args.output, horizon=HORIZON, threshold=0.0)

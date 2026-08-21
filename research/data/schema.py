@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Protocol
 
 from research.data.constants import (
     DOMAIN,
@@ -102,6 +103,39 @@ class DataChunk:
             f"{self.domain}/{self.market_type.value}/{self.time_agg.value}"
             f"/{self.market_data_type.value}/{self.symbol}"
             f"/{self.timeframe.value}/{self.file_name}"
+        )
+
+    @property
+    def checksum_url(self) -> str:
+        return f"{str(self)}.CHECKSUM"
+
+
+class DownloadableChunk(Protocol):
+    @property
+    def file_name(self) -> str: ...
+
+    @property
+    def checksum_url(self) -> str: ...
+
+    def __str__(self) -> str: ...
+
+
+@dataclass(frozen=True)
+class AggTradesChunk:
+    symbol: str
+    market_type: MarketType
+    time_agg: TimeAgg
+    time_interval: TimeInterval
+    domain: str = field(default=DOMAIN)
+
+    @property
+    def file_name(self) -> str:
+        return f"{self.symbol}-aggTrades-{self.time_interval}.zip"
+
+    def __str__(self) -> str:
+        return (
+            f"{self.domain}/{self.market_type.value}/{self.time_agg.value}"
+            f"/{MarketDataType.AGG_TRADES.value}/{self.symbol}/{self.file_name}"
         )
 
     @property

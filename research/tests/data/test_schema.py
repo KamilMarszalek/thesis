@@ -2,6 +2,7 @@ import pytest
 
 from research.data.constants import DOMAIN, MAX_MONTH, MAX_YEAR, MIN_MONTH, MIN_YEAR
 from research.data.schema import (
+    AggTradesChunk,
     DataChunk,
     MarketDataType,
     MarketType,
@@ -67,3 +68,36 @@ class TestDataChunk:
 
     def test_checksum_url_appends_suffix(self):
         assert self._chunk().checksum_url == str(self._chunk()) + ".CHECKSUM"
+
+
+class TestAggTradesChunk:
+    def _chunk(self) -> AggTradesChunk:
+        return AggTradesChunk(
+            symbol="BTCUSDT",
+            market_type=MarketType.SPOT,
+            time_agg=TimeAgg.MONTHLY,
+            time_interval=TimeInterval(2024, 3),
+        )
+
+    def test_file_name_has_no_timeframe(self):
+        assert self._chunk().file_name == "BTCUSDT-aggTrades-2024-03.zip"
+
+    def test_str_builds_spot_monthly_url_without_timeframe(self):
+        assert str(self._chunk()) == (
+            f"{DOMAIN}/spot/monthly/aggTrades/BTCUSDT/BTCUSDT-aggTrades-2024-03.zip"
+        )
+        assert "/1h/" not in str(self._chunk())
+
+    def test_checksum_url_appends_suffix(self):
+        assert self._chunk().checksum_url == str(self._chunk()) + ".CHECKSUM"
+
+    def test_file_name_does_not_collide_with_kline(self):
+        kline = DataChunk(
+            symbol="BTCUSDT",
+            market_type=MarketType.SPOT,
+            time_agg=TimeAgg.MONTHLY,
+            market_data_type=MarketDataType.KLINES,
+            timeframe=Timeframe.H1,
+            time_interval=TimeInterval(2024, 3),
+        )
+        assert self._chunk().file_name != kline.file_name

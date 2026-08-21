@@ -6,6 +6,7 @@ import pandas as pd
 import ta
 
 from research.data.utils import load_dataframes
+from research.features.volume_profile import add_volume_profile_features
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +101,11 @@ def enrich_technical_indicators(df: pd.DataFrame) -> pd.DataFrame:
     return result
 
 
-def build_features(input_path: Path, output_path: Path) -> None:
+def build_features(
+    input_path: Path,
+    output_path: Path,
+    volume_profile_dir: Path | None = None,
+) -> None:
     output_path.mkdir(parents=True, exist_ok=True)
     dataframes = load_dataframes(input_path)
     if not dataframes:
@@ -108,6 +113,12 @@ def build_features(input_path: Path, output_path: Path) -> None:
         return
     for symbol, df in dataframes.items():
         enriched_df = enrich_technical_indicators(df)
+        if volume_profile_dir is not None:
+            profile_path = volume_profile_dir / f"{symbol}.parquet"
+            if not profile_path.is_file():
+                raise FileNotFoundError(f"Missing Volume Profile for {symbol}: {profile_path}")
+            profiles = pd.read_parquet(profile_path)
+            enriched_df = add_volume_profile_features(enriched_df, profiles)
         enriched_df = enriched_df.sort_index()
         enriched_df.to_parquet(output_path / f"{symbol}.parquet")
         logger.info(

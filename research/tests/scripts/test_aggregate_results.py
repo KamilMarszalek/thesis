@@ -182,6 +182,17 @@ class TestBuildTable:
         assert set(table["window_id"]) == {"w1_2023H1", "w2_2023H2"}
         assert set(table["split"]) == {"test"}
 
+    def test_feature_set_is_recorded_without_overloading_variant(self, tmp_path):
+        _write_report(
+            tmp_path / "backtests" / "w1_2023H1" / "BTCUSDT-1h" / "lstm.json",
+            "lstm_0.45_0.55",
+        )
+
+        table = build_table(tmp_path, feature_set="volume_profile")
+
+        assert set(table["feature_set"]) == {"volume_profile"}
+        assert set(table["variant"]) == {"frozen"}
+
     def test_the_table_is_sorted_deterministically(self, tmp_path):
         for window in ["w2_2023H2", "w1_2023H1"]:
             _write_report(

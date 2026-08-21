@@ -1,8 +1,10 @@
 import argparse
 import logging
+import random
 from dataclasses import asdict
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from research.models.constants import SEQUENCE_LENGTH
@@ -30,10 +32,20 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--test-start", default=TEST_START_DATE)
     parser.add_argument("--embargo-bars", type=int, default=0)
     parser.add_argument("--symbols", nargs="*", default=None)
+    parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args()
 
 
+def set_random_seed(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
 def main(args: argparse.Namespace) -> None:
+    set_random_seed(args.seed)
     arch_config = LSTMArchConfig()
     training_config = LSTMTrainingConfig()
     datasets = create_datasets(
@@ -47,10 +59,14 @@ def main(args: argparse.Namespace) -> None:
         train_start=args.train_start,
     )
     args.models_dir.mkdir(parents=True, exist_ok=True)
-    for symbol, splits in datasets.items():
+    for symbol, splits in sorted(datasets.items()):
+        set_random_seed(args.seed)
         for split_name, dataset in splits.items():
             logging.info("%s %s: %d samples", symbol, split_name, len(dataset))
-        train_loader = torch.utils.data.DataLoader(splits["train"], batch_size=64, shuffle=True)
+        generator = torch.Generator().manual_seed(args.seed)
+        train_loader = torch.utils.data.DataLoader(
+            splits["train"], batch_size=64, shuffle=True, generator=generator
+        )
         val_loader = torch.utils.data.DataLoader(splits["val"], batch_size=64, shuffle=False)
 
         model = LSTMModel(

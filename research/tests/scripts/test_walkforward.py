@@ -46,6 +46,7 @@ class TestPlanCommands:
         assert train[train.index("--val-start") + 1] == "2022-07-01"
         assert train[train.index("--test-start") + 1] == "2023-01-01"
         assert train[train.index("--embargo-bars") + 1] == "24"
+        assert train[train.index("--seed") + 1] == "0"
 
     def test_training_is_bound_to_the_window_train_start(self):
         train = self._commands()[0]

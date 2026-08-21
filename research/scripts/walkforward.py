@@ -56,6 +56,7 @@ def plan_commands(
     symbol: str,
     paths: WalkforwardPaths,
     labeled_dir: Path,
+    seed: int = 0,
 ) -> list[list[str]]:
     data_path = labeled_dir / f"{symbol}.parquet"
     bundle_dir = paths.bundles(window.window_id) / symbol
@@ -80,6 +81,8 @@ def plan_commands(
         str(EMBARGO_BARS),
         "--symbols",
         symbol,
+        "--seed",
+        str(seed),
     ]
     export = [
         sys.executable,
@@ -159,11 +162,12 @@ def run_window(
     paths: WalkforwardPaths,
     labeled_dir: Path,
     force: bool,
+    seed: int = 0,
 ) -> None:
     if not force and is_complete(window, symbol, paths):
         logger.info("%s %s: already complete, skipping", window.window_id, symbol)
         return
-    for command in plan_commands(window, symbol, paths, labeled_dir):
+    for command in plan_commands(window, symbol, paths, labeled_dir, seed=seed):
         logger.info("%s %s: %s", window.window_id, symbol, " ".join(command))
         subprocess.run(command, check=True)
 
@@ -175,6 +179,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--symbols", nargs="*", default=None)
     parser.add_argument("--from-window", type=int, default=1)
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args()
 
 
@@ -192,7 +197,7 @@ def main(args: argparse.Namespace) -> int:
             if window.index < args.from_window:
                 continue
             require_enough_bars(window, index, SEQUENCE_LENGTH)
-            run_window(window, symbol, paths, args.labeled_dir, args.force)
+            run_window(window, symbol, paths, args.labeled_dir, args.force, seed=args.seed)
     return 0
 
 

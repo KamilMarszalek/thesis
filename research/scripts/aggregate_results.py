@@ -90,7 +90,7 @@ def flatten_sweep(path: Path) -> list[dict]:
     return rows
 
 
-def build_table(root: Path) -> pd.DataFrame:
+def build_table(root: Path, feature_set: str | None = None) -> pd.DataFrame:
     rows: list[dict] = []
     for path in sorted(root.glob("backtests/*/*/*.json")):
         if path.name == "sweep.json":
@@ -99,19 +99,23 @@ def build_table(root: Path) -> pd.DataFrame:
             rows.append(flatten_report(path))
     if not rows:
         raise ValueError(f"No reports under {root / 'backtests'}")
-    return pd.DataFrame(rows).sort_values(IDENTITY_COLUMNS, kind="stable").reset_index(drop=True)
+    table = pd.DataFrame(rows)
+    if feature_set is not None:
+        table.insert(0, "feature_set", feature_set)
+    return table.sort_values(IDENTITY_COLUMNS, kind="stable").reset_index(drop=True)
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path("artifacts/walkforward"))
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--feature-set", default=None)
     return parser.parse_args()
 
 
 if __name__ == "__main__":
     args = parse_args()
-    table = build_table(args.root)
+    table = build_table(args.root, feature_set=args.feature_set)
     out = args.out or args.root / "results.csv"
     table.to_csv(out, index=False)
     print(f"{len(table)} rows -> {out}")

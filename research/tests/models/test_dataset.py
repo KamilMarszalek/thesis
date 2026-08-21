@@ -96,6 +96,20 @@ class TestGetFeatureColumns:
 
         assert set(feature_cols) == {"rsi", "macd_pct", "bb_position", "taker_buy_ratio"}
 
+    def test_includes_derived_volume_profile_features_in_order(self):
+        vp_columns = [
+            "vp_24h_dist_poc_pct",
+            "vp_24h_dist_vah_pct",
+            "vp_24h_dist_val_pct",
+            "vp_24h_va_width_pct",
+            "vp_24h_position",
+        ]
+        df = pd.DataFrame(columns=["close", "target", *vp_columns])
+
+        feature_cols = get_feature_columns(df)
+
+        assert feature_cols == vp_columns
+
 
 class TestNormalizeData:
     def test_scaler_is_fit_on_train_only(self):

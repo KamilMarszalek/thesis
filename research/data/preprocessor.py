@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pandas as pd
 
+from research.data.utils import get_spot_timestamp_unit
+
 logger = logging.getLogger(__name__)
-RAW_DATA_DIR = Path("data/raw")
+RAW_DATA_DIR = Path("data/raw/klines")
 PROCESSED_DATA_DIR = Path("data/processed")
 
 KLINES_COLUMNS = [
@@ -47,7 +49,7 @@ def get_ts_unit(year: int, month: int) -> str:
     Binance switched from millisecond to microsecond
     timestamps in their Klines data.
     """
-    return "us" if (year, month) >= (2025, 1) else "ms"
+    return get_spot_timestamp_unit(year, month)
 
 
 def get_year_and_month_from_filename(filename: str) -> tuple[int, int]:
