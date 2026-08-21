@@ -8,9 +8,6 @@ const PRICE_COLUMNS: [&str; 5] = ["open", "high", "low", "close", "rsi"];
 
 pub struct MarketData {
     symbol: String,
-    /// The names behind each column of `features`, in the order they were requested. Kept so a
-    /// consumer can prove the matrix was built for its own contract: two different lists of the
-    /// same length would otherwise scale and feed the wrong columns without any error.
     feature_cols: Vec<String>,
     timestamps: Vec<i64>,
     open: Vec<f64>,
@@ -106,10 +103,6 @@ impl MarketData {
         })
     }
 
-    /// Drops every bar at or after `end_millis`. Half-open on purpose: together with
-    /// `slice_from_timestamp` it reproduces the boundaries of `split_data` in
-    /// `research/models/dataset.py`, where a bar exactly on the boundary belongs to the
-    /// later split.
     pub fn slice_until_timestamp(&self, end_millis: i64) -> Result<Self> {
         let end = self.timestamps.partition_point(|value| *value < end_millis);
         if end == 0 {
@@ -463,7 +456,6 @@ mod tests {
             .slice_until_timestamp(7 * HOUR)
             .unwrap();
 
-        // Exactly like split_data: the lower bound is included, the upper one is not.
         assert_eq!(
             window.timestamps(),
             [3 * HOUR, 4 * HOUR, 5 * HOUR, 6 * HOUR]
@@ -598,17 +590,15 @@ mod tests {
         assert_eq!(market.symbol(), "BTCUSDT-1h");
         assert_eq!(market.len(), 61_113);
         assert_eq!(market.features()[0].len(), bundle.card.feature_cols.len());
-        assert_eq!(market.timestamps()[0], 1_546_905_600_000); // 2019-01-08T00:00:00Z
+        assert_eq!(market.timestamps()[0], 1_546_905_600_000);
         assert_eq!(market.n_time_gaps(), 21);
 
-        let test_split = market.slice_from_timestamp(1_704_067_200_000).unwrap(); // 2024-01-01T00:00:00Z
+        let test_split = market.slice_from_timestamp(1_704_067_200_000).unwrap();
         assert_eq!(test_split.len(), 17_520);
         assert_eq!(test_split.n_time_gaps(), 0);
-        assert_eq!(test_split.timestamps()[167], 1_704_668_400_000); // 2024-01-07T23:00:00Z
-        assert_eq!(test_split.timestamps()[168], 1_704_672_000_000); // 2024-01-08T00:00:00Z
+        assert_eq!(test_split.timestamps()[167], 1_704_668_400_000);
+        assert_eq!(test_split.timestamps()[168], 1_704_672_000_000);
 
-        // Validation split, matching split_data: [2023-01-01, 2024-01-01). Two bars short of
-        // a full year because of the three-hour gap on 2023-03-24.
         let validation_split = market
             .slice_from_timestamp(1_672_531_200_000)
             .unwrap()
@@ -616,7 +606,7 @@ mod tests {
             .unwrap();
         assert_eq!(validation_split.len(), 8_758);
         assert_eq!(validation_split.n_time_gaps(), 1);
-        assert_eq!(validation_split.timestamps()[0], 1_672_531_200_000); // 2023-01-01T00:00:00Z
+        assert_eq!(validation_split.timestamps()[0], 1_672_531_200_000);
         assert!(
             validation_split.timestamps()[validation_split.len() - 1] < 1_704_067_200_000,
             "the test split's first bar must not leak into validation"

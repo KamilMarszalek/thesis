@@ -51,9 +51,6 @@ impl LstmStrategy {
         &self.bundle.card.features_hash
     }
 
-    /// One probability per bar; `None` for bars before the first full window. Splitting this
-    /// out lets a threshold sweep reuse a single forward pass instead of repeating the only
-    /// expensive part of the strategy.
     pub fn probabilities(&self, market: &MarketData) -> Result<Vec<Option<f64>>> {
         self.check_market(market)?;
 
@@ -80,8 +77,7 @@ impl LstmStrategy {
                 market.symbol()
             );
         }
-        // The scaler only checks that a row is the right width, so a differently ordered list
-        // of the same length would be scaled and fed to the model without any complaint.
+
         if market.feature_cols() != self.feature_cols() {
             anyhow::bail!(
                 "Market was loaded with feature columns the bundle does not declare: {}",
@@ -112,9 +108,6 @@ impl Strategy for LstmStrategy {
     }
 }
 
-/// Probabilities that have already been computed, plus the neutral band that turns them into
-/// signals. This is the only place the band is applied, so a swept threshold and a single
-/// backtest cannot diverge.
 pub struct BandedProbabilities {
     probabilities: Vec<Option<f64>>,
     warmup_bars: usize,
@@ -288,11 +281,6 @@ mod tests {
         }
     }
 
-    /// The exporter writes the last `seq_length` rows of the labeled frame as the parity case
-    /// (`export_onnx.py` feeds `export_symbol` the whole labeled frame). So the window this
-    /// strategy builds for the final bar must reproduce that array exactly, and running it
-    /// must reproduce the logit Python recorded. This ties the Rust parquet reader, the
-    /// scaler and the ONNX session to the Python pipeline in one assertion.
     #[test]
     #[ignore = "requires exported bundle and labeled parquet"]
     fn the_last_window_reproduces_the_exported_parity_case() {
@@ -372,8 +360,7 @@ mod tests {
         );
     }
 
-    /// The scaler rejects a row of the wrong width, but a reordered list of the right width
-    /// would sail through and feed every feature to the wrong weight.
+
     #[test]
     #[ignore = "requires exported bundle and labeled parquet"]
     fn a_reordered_feature_matrix_is_rejected_despite_having_the_right_width() {
@@ -472,8 +459,6 @@ mod tests {
         assert!(strategy.signals(&market).is_err());
     }
 
-    /// The band lives in exactly one place, so routing the LSTM through it must not change a
-    /// single signal. This is the invariant the sweep's single forward pass rests on.
     #[test]
     #[ignore = "requires exported bundle and labeled parquet"]
     fn banding_the_probabilities_reproduces_the_strategy_signals() {

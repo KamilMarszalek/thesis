@@ -1,9 +1,3 @@
-"""Run the frozen walk-forward schedule: one model per window, scored by the Rust engine.
-
-The orchestration lives here because retraining is Python. Nothing numeric happens in this
-file - every metric comes from the engine, every window boundary from research.analysis.windows.
-"""
-
 import argparse
 import logging
 import subprocess
@@ -20,8 +14,6 @@ LABELED_DATA_DIR = Path("data/labeled")
 WALKFORWARD_DIR = Path("artifacts/walkforward")
 ENGINE_DIR = Path("engine")
 
-# Frozen by decisions.md 1b: the headline result uses thresholds chosen before any test data
-# was seen. The sweep explores alternatives on the validation span only.
 P_HI = "0.55"
 P_LO = "0.45"
 P_HI_GRID = "0.50,0.55,0.60,0.65,0.70"
@@ -65,7 +57,6 @@ def plan_commands(
     paths: WalkforwardPaths,
     labeled_dir: Path,
 ) -> list[list[str]]:
-    """Every process this window needs, in order. Pure - it runs nothing."""
     data_path = labeled_dir / f"{symbol}.parquet"
     bundle_dir = paths.bundles(window.window_id) / symbol
     out_dir = paths.backtests(window.window_id)
@@ -129,8 +120,6 @@ def plan_commands(
         "--p-lo",
         P_LO,
     ]
-    # The sweep runs on the validation span. Reading a threshold off the test split is exactly
-    # the selection bias this phase exists to avoid, so the command cannot even point at it.
     sweep = [
         "cargo",
         "run",

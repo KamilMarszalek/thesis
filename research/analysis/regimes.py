@@ -1,17 +1,3 @@
-"""Label market regimes and report strategy behaviour conditional on them.
-
-Frozen by decisions.md, section "Faza 3 - metodyka ewaluacji": non-overlapping monthly blocks,
-threshold equal to the sample standard deviation of block returns.
-
-The labelling is POST-HOC and DESCRIPTIVE - a block knows its own close, so a label is not a
-signal and must never become one. It exists to separate "regime effect" from "model edge",
-never to pick a strategy, a threshold or a window.
-
-This is the only module where Python computes production numbers. The invariant that keeps it
-honest lives in the tests: label every bar as one regime and the result must equal the engine's
-own Sharpe and volatility.
-"""
-
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,8 +10,6 @@ BULL = "hossa"
 BEAR = "bessa"
 SIDEWAYS = "konsolidacja"
 
-# Deliberately absent: max_drawdown, cagr, calmar. A drawdown across bars that are not
-# contiguous in time is not a drawdown.
 METRIC_COLUMNS = ["n_bars", "annualized_return", "annualized_volatility", "sharpe", "exposure"]
 
 
@@ -47,8 +31,6 @@ def label_regimes(close: pd.Series) -> RegimeLabels:
 
 def read_equity_curve(path: Path) -> pd.DataFrame:
     frame = pd.read_csv(path)
-    # utc=True explicitly: the engine writes a trailing Z, and a tz-naive index would silently
-    # fail to match the regime blocks.
     frame["timestamp"] = pd.to_datetime(frame["timestamp"], utc=True)
     return frame.set_index("timestamp")
 
@@ -79,9 +61,6 @@ def regime_edge(
 
 def _tag(equity_curve: pd.DataFrame, labels: RegimeLabels) -> pd.DataFrame:
     index = pd.DatetimeIndex(equity_curve.index)
-    # to_period() drops the timezone (pandas warns about it), while resample("MS") in
-    # label_regimes keeps it. Without localising back, every key would miss its label and the
-    # whole frame would drop out as NaN - an empty result rather than an error.
     blocks = index.tz_convert("UTC").to_period("M").to_timestamp().tz_localize("UTC")
     tagged = equity_curve.copy()
     tagged["regime"] = pd.Series(blocks, index=equity_curve.index).map(labels.by_block.to_dict())

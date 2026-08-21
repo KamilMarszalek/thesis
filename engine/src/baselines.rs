@@ -158,11 +158,6 @@ mod tests {
 
     #[test]
     fn sma_crossover_switches_side_on_the_bar_the_averages_cross() {
-        // fast(2) vs slow(4): 10 10 10 10 20 20 5 5
-        // bar 3: 10.0 vs 10.00 -> flat
-        // bar 4: 15.0 vs 12.50 -> long
-        // bar 5: 20.0 vs 15.00 -> long
-        // bar 6: 12.5 vs 13.75 -> flat
         let market = market_from_close(vec![10.0, 10.0, 10.0, 10.0, 20.0, 20.0, 5.0, 5.0]);
         let strategy = SmaCrossover::new(2, 4).unwrap();
 
@@ -205,14 +200,14 @@ mod tests {
         assert_eq!(
             signals,
             vec![
-                Signal::Hold,  // no predecessor
-                Signal::Hold,  // falling into oversold is not an entry
-                Signal::Enter, // 25 -> 35 crosses 30 upwards
                 Signal::Hold,
-                Signal::Exit, // 75 is above 70
                 Signal::Hold,
-                Signal::Hold,  // falling into oversold again
-                Signal::Enter  // 28 -> 31 crosses 30 upwards
+                Signal::Enter,
+                Signal::Hold,
+                Signal::Exit,
+                Signal::Hold,
+                Signal::Hold,
+                Signal::Enter
             ]
         );
         assert_eq!(strategy.warmup_bars(), 1);
@@ -287,10 +282,6 @@ mod tests {
         }
     }
 
-    /// Checks the plan's hand-computable acceptance criterion for buy&hold on the real test
-    /// split: one trade, always in the market, and a total return that is exactly the price
-    /// ratio minus a single entry cost. Ignored by default because it needs artifacts that
-    /// are not in git.
     #[test]
     #[ignore = "requires data/labeled/BTCUSDT-1h.parquet"]
     fn buy_and_hold_on_the_real_test_split_is_the_price_ratio_minus_one_entry() {

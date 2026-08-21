@@ -10,7 +10,7 @@ use engine::strategy::Strategy;
 use engine::sweep::{self, AdmissibilityRule, Grid, SweepReport, Window};
 use std::path::PathBuf;
 
-// Frozen by decisions.md §4: the baselines are fixed for phase 2, not swept.
+
 const SMA_FAST: usize = 24;
 const SMA_SLOW: usize = 168;
 const RSI_OVERSOLD: f64 = 30.0;
@@ -29,29 +29,20 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Backtest an exported LSTM bundle against the three baselines over one window.
     Backtest(BacktestArgs),
-    /// Score a grid of probability thresholds over one window, reusing a single forward pass.
     Sweep(SweepArgs),
 }
 
 #[derive(Args)]
 struct BacktestArgs {
-    /// Directory holding model.onnx, scaler.json, model_card.json and parity_case.json.
     #[arg(long)]
     bundle: PathBuf,
-    /// Labeled parquet file for the same symbol as the bundle.
     #[arg(long)]
     data: PathBuf,
-    /// Directory the per-symbol reports are written under.
     #[arg(long)]
     out: PathBuf,
-    /// First bar of the window, as YYYY-MM-DD or an RFC 3339 timestamp.
     #[arg(long, default_value = "2024-01-01")]
     test_start: String,
-    /// Exclusive upper bound of the window, same format. Omit to run to the end of the data.
-    /// Pass 2024-01-01 together with --test-start 2023-01-01 to sweep thresholds on the
-    /// validation split instead of the test split.
     #[arg(long)]
     test_end: Option<String>,
     #[arg(long, default_value_t = 0.55)]
@@ -95,8 +86,6 @@ fn backtest_command(args: &BacktestArgs) -> Result<()> {
         Box::new(SmaCrossover::new(SMA_FAST, SMA_SLOW)?),
         Box::new(RsiThreshold::new(RSI_OVERSOLD, RSI_OVERBOUGHT)?),
     ];
-    // Every strategy is scored over the same bars, so the slowest warm-up sets the start for
-    // all of them. Otherwise buy&hold would win on range rather than on quality.
     let warmup_bars = strategies
         .iter()
         .map(|strategy| strategy.warmup_bars())
@@ -160,14 +149,12 @@ struct SweepArgs {
     test_start: String,
     #[arg(long)]
     test_end: Option<String>,
-    /// Comma-separated entry thresholds.
     #[arg(
         long,
         value_delimiter = ',',
         default_value = "0.50,0.55,0.60,0.65,0.70"
     )]
     p_hi_grid: Vec<f64>,
-    /// Comma-separated exit thresholds.
     #[arg(
         long,
         value_delimiter = ',',
@@ -187,8 +174,6 @@ struct SweepArgs {
 }
 
 fn sweep_command(args: &SweepArgs) -> Result<()> {
-    // Any threshold pair loads the same model and the same probabilities, so the pair used
-    // here only has to be valid - the grid supplies the ones that are actually scored.
     let lstm = LstmStrategy::load(&args.bundle, 0.45, 0.55)
         .with_context(|| format!("Loading bundle {}", args.bundle.display()))?;
 
@@ -207,8 +192,6 @@ fn sweep_command(args: &SweepArgs) -> Result<()> {
         Box::new(SmaCrossover::new(SMA_FAST, SMA_SLOW)?),
         Box::new(RsiThreshold::new(RSI_OVERSOLD, RSI_OVERBOUGHT)?),
     ];
-    // The same rule as `backtest`: the slowest warm-up opens the window for everyone, LSTM
-    // included, or the grid would be scored over more bars than the baselines.
     let warmup_bars = baselines
         .iter()
         .map(|baseline| baseline.warmup_bars())

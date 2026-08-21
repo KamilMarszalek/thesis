@@ -1,5 +1,3 @@
-"""Five figures for the evaluation chapter. Reads results.csv and the engine's equity curves."""
-
 import argparse
 from pathlib import Path
 
@@ -55,8 +53,6 @@ def drawdowns(root: Path, out: Path) -> None:
 
 
 def distribution(table: pd.DataFrame, out: Path) -> None:
-    # The headline figure shows the frozen configuration only. Val-selected runs are a separate
-    # result and mixing them into one box plot would blur which is which.
     test = table[(table["split"] == "test") & (table["variant"] == "frozen")]
     fig, axes = plt.subplots(1, 2, figsize=(10, 4))
     for axis, metric in zip(axes, ["total_return", "sharpe"], strict=True):

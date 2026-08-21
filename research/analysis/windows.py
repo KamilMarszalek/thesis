@@ -1,10 +1,3 @@
-"""Chronological train/val/test windows for walk-forward evaluation.
-
-Frozen by decisions.md, section "Faza 3 - metodyka ewaluacji": rolling windows with a fixed
-training span, non-overlapping test spans, and a window rejected outright when the data does
-not cover its full training range. Dates only - nothing here reads prices.
-"""
-
 from dataclasses import dataclass
 
 import pandas as pd
@@ -45,8 +38,6 @@ def generate_windows(
     while test_start < data_end:
         val_start = test_start - pd.DateOffset(months=val_months)
         train_start = val_start - pd.DateOffset(months=train_months)
-        # The whole training span has to exist. Stretching a window to fit the data would make
-        # it incomparable with the others, which is the one thing rolling windows are for.
         if train_start >= data_start:
             windows.append(
                 Window(
@@ -66,11 +57,6 @@ def generate_windows(
 
 
 def apply_embargo(df: pd.DataFrame, embargo_bars: int) -> pd.DataFrame:
-    """Drop the trailing bars whose labels reach into the next split.
-
-    A label at bar t reads close[t + HORIZON], so the last HORIZON rows of a split peek past
-    its own boundary.
-    """
     if embargo_bars < 0:
         raise ValueError(f"embargo must not be negative, got {embargo_bars}")
     if embargo_bars == 0:
@@ -84,7 +70,6 @@ def apply_embargo(df: pd.DataFrame, embargo_bars: int) -> pd.DataFrame:
 
 
 def require_enough_bars(window: Window, index: pd.DatetimeIndex, seq_length: int) -> None:
-    """Fail loudly when a window cannot carry one full sequence plus one priceable return."""
     spans = {
         "train": (window.train_start, window.train_end, seq_length + 1),
         "val": (window.val_start, window.val_end, seq_length + 1),

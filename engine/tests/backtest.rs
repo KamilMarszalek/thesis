@@ -14,9 +14,7 @@ const STRATEGIES: [&str; 4] = [
     "sma_crossover_24_168",
 ];
 
-/// Drives the real binary end to end, then checks the properties that no single module can
-/// check on its own: that all four strategies were scored over exactly the same bars, that the
-/// accounting matches a hand-computable figure, and that a rerun is byte-identical.
+
 #[test]
 #[ignore = "requires an exported bundle and its labeled parquet"]
 fn the_cli_scores_every_strategy_over_one_shared_window() -> Result<()> {
@@ -51,8 +49,7 @@ fn the_cli_scores_every_strategy_over_one_shared_window() -> Result<()> {
     Ok(())
 }
 
-/// Every strategy must cover the same bars: the runner starts execution at the slowest
-/// warm-up, so a range difference would mean one strategy was scored on a longer history.
+
 fn check_shared_window(reports: &Path, market: &MarketData) -> Result<()> {
     let mut windows = Vec::new();
     for strategy in STRATEGIES {
@@ -96,8 +93,6 @@ fn check_shared_window(reports: &Path, market: &MarketData) -> Result<()> {
     Ok(())
 }
 
-/// Buy&hold is the one strategy whose result can be written down by hand: hold from the first
-/// executed open to the last available open, paying one side of cost and nothing else.
 fn check_buy_and_hold_accounting(reports: &Path, market: &MarketData) -> Result<()> {
     let report = read_json(&reports.join("buy_and_hold.json"))?;
     let metrics = &report["metrics"];
@@ -161,8 +156,6 @@ fn check_equity_curves(reports: &Path, market: &MarketData) -> Result<()> {
     Ok(())
 }
 
-/// Two runs over the same inputs must produce the same bytes, or no result in the thesis can
-/// be reproduced from the recorded configuration.
 fn check_reruns_are_identical(first: &Path, second: &Path) -> Result<()> {
     for strategy in STRATEGIES {
         for file_name in [format!("{strategy}.json"), format!("{strategy}_equity.csv")] {
@@ -176,9 +169,6 @@ fn check_reruns_are_identical(first: &Path, second: &Path) -> Result<()> {
     Ok(())
 }
 
-/// A one-by-one grid must reproduce the plain backtest exactly. The sweep computes the
-/// forward pass once and re-bands it; if that reuse were wrong, every swept number in the
-/// thesis would be wrong with it, and nothing else would notice.
 #[test]
 #[ignore = "requires an exported bundle and its labeled parquet"]
 fn a_single_point_sweep_reproduces_the_plain_backtest() -> Result<()> {
@@ -236,9 +226,6 @@ fn a_single_point_sweep_reproduces_the_plain_backtest() -> Result<()> {
         swept["grid"][0]["metrics"], plain["metrics"],
         "a single-point sweep must reproduce the backtest metric for metric"
     );
-    // Matches the order `sweep_command` constructs baselines in: BuyHold, SmaCrossover,
-    // RsiThreshold. The brief listed rsi before sma_crossover, which does not match that
-    // construction order and made this assertion fail; corrected here.
     for (index, strategy) in ["buy_and_hold", "sma_crossover_24_168", "rsi_30_70"]
         .iter()
         .enumerate()

@@ -5,8 +5,6 @@ use chrono::DateTime;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-/// Everything needed to reproduce a result: the thresholds and costs it was run with, and
-/// `features_hash`, which pins it to one exported bundle.
 #[derive(Debug, Serialize)]
 pub struct ReportConfig {
     pub p_lo: f64,
