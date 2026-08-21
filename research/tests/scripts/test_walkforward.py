@@ -47,6 +47,13 @@ class TestPlanCommands:
         assert train[train.index("--test-start") + 1] == "2023-01-01"
         assert train[train.index("--embargo-bars") + 1] == "24"
 
+    def test_training_is_bound_to_the_window_train_start(self):
+        """The schedule is rolling, not expanding - every window trains on the same span."""
+        train = self._commands()[0]
+
+        assert "--train-start" in train
+        assert train[train.index("--train-start") + 1] == "2019-07-01"
+
     def test_the_backtest_is_bounded_on_both_ends(self):
         backtest = self._commands()[2]
 

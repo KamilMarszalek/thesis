@@ -79,6 +79,8 @@ def plan_commands(
         str(paths.models(window.window_id)),
         "--scalers-dir",
         str(paths.scalers(window.window_id)),
+        "--train-start",
+        _date(window.train_start),
         "--val-start",
         _date(window.val_start),
         "--test-start",
