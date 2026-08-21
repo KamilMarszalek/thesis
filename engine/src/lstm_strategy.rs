@@ -1,0 +1,249 @@
+use crate::bundle::Bundle;
+use crate::market::MarketData;
+use crate::model::OnnxModel;
+use crate::scaler::Scaler;
+use crate::strategy::{Signal, Strategy, band_signal};
+use anyhow::Result;
+use std::path::Path;
+
+pub struct LstmStrategy {
+    bundle: Bundle,
+    scaler: Scaler,
+    model: OnnxModel,
+    p_lo: f64,
+    p_hi: f64,
+    name: String,
+}
+
+impl LstmStrategy {
+    pub fn load(bundle_dir: impl AsRef<Path>, p_lo: f64, p_hi: f64) -> Result<Self> {
+        validate_thresholds(p_lo, p_hi)?;
+        let bundle = Bundle::load(bundle_dir)?;
+        bundle.verify_contract()?;
+        if bundle.card.seq_length == 0 {
+            anyhow::bail!("Model card declares a sequence length of zero");
+        }
+        let scaler = Scaler::from_json(&bundle.scaler)?;
+        let model = OnnxModel::load(
+            bundle.onnx_path(),
+            bundle.card.seq_length,
+            scaler.n_features(),
+        )?;
+        Ok(Self {
+            bundle,
+            scaler,
+            model,
+            p_lo,
+            p_hi,
+            name: format!("lstm_{p_lo}_{p_hi}"),
+        })
+    }
+
+    pub fn feature_cols(&self) -> &[String] {
+        &self.bundle.card.feature_cols
+    }
+}
+
+impl Strategy for LstmStrategy {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.bundle.card.seq_length - 1
+    }
+
+    fn signals(&self, market: &MarketData) -> Result<Vec<Signal>> {
+        if market.symbol() != self.bundle.card.symbol {
+            anyhow::bail!(
+                "Bundle was exported for {} but the market is {}",
+                self.bundle.card.symbol,
+                market.symbol()
+            );
+        }
+
+        let scaled = market
+            .features()
+            .iter()
+            .map(|row| self.scaler.apply(row))
+            .collect::<Result<Vec<Vec<f32>>>>()?;
+
+        let seq_length = self.bundle.card.seq_length;
+        let mut signals = vec![Signal::Hold; market.len()];
+        for bar in self.warmup_bars()..market.len() {
+            let logit = self.model.predict(&scaled[bar + 1 - seq_length..=bar])?;
+            signals[bar] = band_signal(sigmoid(logit), self.p_lo, self.p_hi);
+        }
+        Ok(signals)
+    }
+}
+
+pub fn sigmoid(logit: f32) -> f64 {
+    1.0 / (1.0 + (-(logit as f64)).exp())
+}
+
+fn validate_thresholds(p_lo: f64, p_hi: f64) -> Result<()> {
+    if !p_lo.is_finite() || !p_hi.is_finite() {
+        anyhow::bail!("Probability thresholds must be finite, got {p_lo} and {p_hi}");
+    }
+    if p_lo <= 0.0 || p_hi >= 1.0 {
+        anyhow::bail!("Probability thresholds must lie inside (0, 1), got {p_lo} and {p_hi}");
+    }
+    if p_lo > p_hi {
+        anyhow::bail!("Exit threshold must not exceed the entry threshold: {p_lo} vs {p_hi}");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bundle_dir() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("artifacts/bundles/BTCUSDT-1h")
+    }
+
+    fn labeled_parquet() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("data/labeled/BTCUSDT-1h.parquet")
+    }
+
+    #[test]
+    fn sigmoid_maps_zero_to_a_half_and_stays_inside_the_unit_interval() {
+        assert_eq!(sigmoid(0.0), 0.5);
+        assert!(sigmoid(-20.0) > 0.0);
+        assert!(sigmoid(20.0) < 1.0);
+        assert!(sigmoid(-1.0) < 0.5);
+        assert!(sigmoid(1.0) > 0.5);
+    }
+
+    #[test]
+    fn sigmoid_is_monotonic() {
+        let logits = [-40.0, -5.0, -0.5, 0.0, 0.5, 5.0, 40.0];
+        for pair in logits.windows(2) {
+            assert!(
+                sigmoid(pair[0]) <= sigmoid(pair[1]),
+                "sigmoid({}) must not exceed sigmoid({})",
+                pair[0],
+                pair[1]
+            );
+        }
+    }
+
+    #[test]
+    fn sigmoid_saturates_instead_of_producing_nan() {
+        assert_eq!(sigmoid(f32::MIN), 0.0);
+        assert_eq!(sigmoid(f32::MAX), 1.0);
+    }
+
+    #[test]
+    fn thresholds_outside_the_open_unit_interval_are_rejected() {
+        validate_thresholds(0.45, 0.55).unwrap();
+        validate_thresholds(0.5, 0.5).unwrap();
+
+        let cases = [
+            ("exit above entry", 0.55, 0.45),
+            ("exit at zero", 0.0, 0.55),
+            ("entry at one", 0.45, 1.0),
+            ("negative exit", -0.1, 0.55),
+            ("entry above one", 0.45, 1.5),
+            ("non-finite entry", 0.45, f64::NAN),
+        ];
+
+        for (case_name, p_lo, p_hi) in cases {
+            assert!(
+                validate_thresholds(p_lo, p_hi).is_err(),
+                "case should fail: {case_name}"
+            );
+        }
+    }
+
+    /// The exporter writes the last `seq_length` rows of the labeled frame as the parity case
+    /// (`export_onnx.py` feeds `export_symbol` the whole labeled frame). So the window this
+    /// strategy builds for the final bar must reproduce that array exactly, and running it
+    /// must reproduce the logit Python recorded. This ties the Rust parquet reader, the
+    /// scaler and the ONNX session to the Python pipeline in one assertion.
+    #[test]
+    #[ignore = "requires exported bundle and labeled parquet"]
+    fn the_last_window_reproduces_the_exported_parity_case() {
+        let strategy = LstmStrategy::load(bundle_dir(), 0.45, 0.55).unwrap();
+        let market = MarketData::load_parquet(labeled_parquet(), strategy.feature_cols()).unwrap();
+        let seq_length = strategy.bundle.card.seq_length;
+        let last_bar = market.len() - 1;
+
+        let window = &market.features()[last_bar + 1 - seq_length..=last_bar];
+
+        assert_eq!(
+            window,
+            strategy.bundle.parity.raw_window.as_slice(),
+            "the raw window read from parquet must match the exported one bit for bit"
+        );
+
+        let scaled = window
+            .iter()
+            .map(|row| strategy.scaler.apply(row))
+            .collect::<Result<Vec<Vec<f32>>>>()
+            .unwrap();
+        let logit = strategy.model.predict(&scaled).unwrap();
+
+        let expected = strategy.bundle.parity.expected_logit;
+        assert!(
+            (logit - expected).abs() <= strategy.bundle.parity.atol,
+            "logit: expected {expected}, got {logit}"
+        );
+    }
+
+    #[test]
+    #[ignore = "requires exported bundle and labeled parquet"]
+    fn signals_cover_every_bar_and_hold_through_the_warm_up() {
+        let strategy = LstmStrategy::load(bundle_dir(), 0.45, 0.55).unwrap();
+        let market = MarketData::load_parquet(labeled_parquet(), strategy.feature_cols())
+            .unwrap()
+            .slice_from_timestamp(1_704_067_200_000)
+            .unwrap();
+
+        let started = std::time::Instant::now();
+        let signals = strategy.signals(&market).unwrap();
+        let elapsed = started.elapsed();
+
+        assert_eq!(signals.len(), market.len());
+        assert_eq!(strategy.warmup_bars(), 167);
+        assert!(
+            signals[..strategy.warmup_bars()]
+                .iter()
+                .all(|signal| *signal == Signal::Hold),
+            "no signal may be produced before the first full window"
+        );
+        assert!(
+            signals[strategy.warmup_bars()..]
+                .iter()
+                .any(|signal| *signal != Signal::Hold),
+            "a band that never fires would make the whole backtest vacuous"
+        );
+
+        println!(
+            "{} predictions over {} bars in {elapsed:?}",
+            market.len() - strategy.warmup_bars(),
+            market.len()
+        );
+    }
+
+    #[test]
+    #[ignore = "requires exported bundle and labeled parquet"]
+    fn a_bundle_refuses_to_run_on_another_symbol() {
+        let strategy = LstmStrategy::load(bundle_dir(), 0.45, 0.55).unwrap();
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let other = MarketData::load_parquet(
+            repo_root.join("data/labeled/ETHUSDT-1h.parquet"),
+            strategy.feature_cols(),
+        )
+        .unwrap();
+
+        assert!(strategy.signals(&other).is_err());
+    }
+}
