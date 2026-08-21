@@ -14,7 +14,7 @@ for tool in uv cargo; do
     fi
 done
 
-STAGES=(download preprocess validate features labels train export parity)
+STAGES=(download preprocess validate features labels train export parity backtest crosscheck)
 
 stage_index() {
     local target="$1" i
@@ -71,6 +71,29 @@ if should_run parity; then
 else
     printf '   \033[2m-- skip [parity]\033[0m\n'
 fi
+
+if should_run backtest; then
+    log "[backtest] Score the LSTM against the baselines through the Rust engine"
+    for bundle_dir in artifacts/bundles/*/; do
+        symbol="$(basename "$bundle_dir")"
+        data_path="data/labeled/${symbol}.parquet"
+        if [[ ! -f "$data_path" ]]; then
+            echo "ERROR: bundle $symbol has no labeled data at $data_path" >&2
+            exit 1
+        fi
+        printf '    $ %s\n' "cargo run --release -- backtest --bundle ../$bundle_dir --data ../$data_path"
+        # Release only: a debug LSTM forward pass over 17k windows is unusably slow.
+        ( cd engine && cargo run --release --locked --quiet -- backtest \
+            --bundle "../$bundle_dir" \
+            --data "../$data_path" \
+            --out ../artifacts/backtests )
+    done
+else
+    printf '   \033[2m-- skip [backtest]\033[0m\n'
+fi
+
+run_step crosscheck "Cross-check buy&hold accounting against Python" \
+    uv run python research/scripts/crosscheck_backtest.py
 
 ELAPSED=$(( $(date +%s) - START_TS ))
 log "Pipeline finished successfully in ${ELAPSED}s"
