@@ -1,0 +1,102 @@
+"""Pick thresholds on a window's validation sweep, then score them on that window's test span.
+
+This is the secondary result of the phase. It reads sweep.json and nothing else - and a sweep
+only ever exists for a validation span (walkforward.py), so this function structurally cannot
+see a test result. That is deliberate: reading a threshold off the test split is the selection
+bias the whole phase exists to avoid.
+"""
+
+import argparse
+import json
+import logging
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+from research.analysis.windows import generate_windows
+from research.scripts.walkforward import ENGINE_DIR, LABELED_DATA_DIR, WalkforwardPaths
+
+logger = logging.getLogger(__name__)
+
+
+def select_threshold(sweep_path: Path, objective: str = "sharpe") -> tuple[float, float]:
+    report = json.loads(sweep_path.read_text(encoding="utf-8"))
+    candidates = [
+        point
+        for point in report["grid"]
+        if point["admissible"] and point["metrics"][objective] is not None
+    ]
+    if not candidates:
+        raise ValueError(f"{sweep_path}: no admissible grid point with a {objective}")
+    # Sorting on the thresholds as well keeps ties resolved the same way on every machine.
+    best = max(candidates, key=lambda p: (p["metrics"][objective], -p["p_hi"], -p["p_lo"]))
+    return best["p_lo"], best["p_hi"]
+
+
+def selection_command(
+    sweep_path: Path,
+    window,
+    symbol: str,
+    paths: WalkforwardPaths,
+    labeled_dir: Path,
+) -> list[str]:
+    p_lo, p_hi = select_threshold(sweep_path)
+    return [
+        "cargo",
+        "run",
+        "--release",
+        "--locked",
+        "--quiet",
+        "--manifest-path",
+        str(ENGINE_DIR / "Cargo.toml"),
+        "--",
+        "backtest",
+        "--bundle",
+        str(paths.bundles(window.window_id) / symbol),
+        "--data",
+        str(labeled_dir / f"{symbol}.parquet"),
+        "--out",
+        str(paths.backtests(window.window_id)),
+        "--test-start",
+        f"{window.test_start:%Y-%m-%d}",
+        "--test-end",
+        f"{window.test_end:%Y-%m-%d}",
+        "--p-hi",
+        str(p_hi),
+        "--p-lo",
+        str(p_lo),
+    ]
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--labeled-dir", type=Path, default=LABELED_DATA_DIR)
+    parser.add_argument("--out", type=Path, default=Path("artifacts/walkforward"))
+    parser.add_argument("--symbols", nargs="*", default=None)
+    return parser.parse_args()
+
+
+def main(args: argparse.Namespace) -> int:
+    paths = WalkforwardPaths(root=args.out)
+    symbols = args.symbols or sorted(path.stem for path in args.labeled_dir.glob("*.parquet"))
+    for symbol in symbols:
+        index = pd.read_parquet(args.labeled_dir / f"{symbol}.parquet", columns=["close"]).index
+        for window in generate_windows(index.min(), index.max()):
+            sweep_path = paths.backtests(window.window_id) / symbol / "sweep.json"
+            if not sweep_path.is_file():
+                logger.warning("%s %s: no sweep, skipping", window.window_id, symbol)
+                continue
+            command = selection_command(sweep_path, window, symbol, paths, args.labeled_dir)
+            logger.info("%s %s: %s", window.window_id, symbol, " ".join(command))
+            subprocess.run(command, check=True)
+    return 0
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s  %(levelname)s  %(name)s  %(message)s",
+    )
+    sys.exit(main(parse_args()))
