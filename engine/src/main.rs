@@ -10,7 +10,6 @@ use engine::strategy::Strategy;
 use engine::sweep::{self, AdmissibilityRule, Grid, SweepReport, Window};
 use std::path::PathBuf;
 
-
 const SMA_FAST: usize = 24;
 const SMA_SLOW: usize = 168;
 const RSI_OVERSOLD: f64 = 30.0;
