@@ -8,6 +8,10 @@ const PRICE_COLUMNS: [&str; 5] = ["open", "high", "low", "close", "rsi"];
 
 pub struct MarketData {
     symbol: String,
+    /// The names behind each column of `features`, in the order they were requested. Kept so a
+    /// consumer can prove the matrix was built for its own contract: two different lists of the
+    /// same length would otherwise scale and feed the wrong columns without any error.
+    feature_cols: Vec<String>,
     timestamps: Vec<i64>,
     open: Vec<f64>,
     high: Vec<f64>,
@@ -68,6 +72,7 @@ impl MarketData {
 
         Ok(Self {
             symbol,
+            feature_cols: feature_cols.to_vec(),
             timestamps,
             open,
             high,
@@ -90,6 +95,7 @@ impl MarketData {
         }
         Ok(Self {
             symbol: self.symbol.clone(),
+            feature_cols: self.feature_cols.clone(),
             timestamps: self.timestamps[start..].to_vec(),
             open: self.open[start..].to_vec(),
             high: self.high[start..].to_vec(),
@@ -114,6 +120,7 @@ impl MarketData {
         }
         Ok(Self {
             symbol: self.symbol.clone(),
+            feature_cols: self.feature_cols.clone(),
             timestamps: self.timestamps[..end].to_vec(),
             open: self.open[..end].to_vec(),
             high: self.high[..end].to_vec(),
@@ -164,6 +171,10 @@ impl MarketData {
         &self.features
     }
 
+    pub fn feature_cols(&self) -> &[String] {
+        &self.feature_cols
+    }
+
     pub fn n_time_gaps(&self) -> usize {
         self.timestamps
             .windows(2)
@@ -183,6 +194,7 @@ impl MarketData {
         let n_bars = open.len();
         Self {
             symbol: symbol.to_string(),
+            feature_cols: Vec::new(),
             timestamps: (0..n_bars as i64)
                 .map(|bar| bar * MILLIS_PER_HOUR)
                 .collect(),
@@ -330,6 +342,28 @@ mod tests {
         let market = load(&valid_frame(2)).unwrap();
 
         assert_eq!(market.features(), [vec![0.0, 100.0], vec![0.0, 101.0]]);
+    }
+
+    #[test]
+    fn the_requested_feature_columns_are_remembered_and_survive_slicing() {
+        let market = load(&valid_frame(5)).unwrap();
+
+        assert_eq!(market.feature_cols(), feature_names());
+        assert_eq!(
+            market
+                .slice_from_timestamp(2 * HOUR)
+                .unwrap()
+                .feature_cols(),
+            feature_names(),
+            "a slice describes the same columns as the frame it came from"
+        );
+        assert_eq!(
+            market
+                .slice_until_timestamp(2 * HOUR)
+                .unwrap()
+                .feature_cols(),
+            feature_names()
+        );
     }
 
     #[test]
