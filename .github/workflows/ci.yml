@@ -50,6 +50,12 @@ jobs:
           name: parity-bundles
           path: artifacts/ci/bundles/
 
+      - name: Upload parity data
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-data
+          path: artifacts/ci/data/
+
   engine:
     name: Engine
     runs-on: ubuntu-latest
@@ -110,5 +116,39 @@ jobs:
           name: parity-bundles
           path: artifacts/bundles
 
+      - name: Download parity data
+        uses: actions/download-artifact@v4
+        with:
+          name: parity-data
+          path: data/labeled
+
       - name: Run ONNX parity test
         run: cargo test --locked --test parity -- --ignored
+
+      - name: Run backtest integration test
+        run: cargo test --locked --test backtest -- --ignored
+
+      - name: Produce backtest reports
+        run: |
+          cargo run --locked --quiet -- backtest \
+            --bundle ../artifacts/bundles/BTCUSDT-1h \
+            --data ../data/labeled/BTCUSDT-1h.parquet \
+            --out ../artifacts/backtests
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      # Recomputes buy&hold from the same parquet in numpy and compares it to the Rust JSON.
+      # Any disagreement isolates the accounting, since buy&hold needs no strategy logic.
+      - name: Cross-check the accounting against Python
+        working-directory: .
+        run: |
+          uv sync --locked
+          uv run python research/scripts/crosscheck_backtest.py
