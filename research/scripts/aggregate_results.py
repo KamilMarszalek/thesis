@@ -34,6 +34,16 @@ IDENTITY_COLUMNS = ["window_id", "symbol", "split", "variant", "strategy", "p_lo
 # sweep, and the table has to say so or the two variants become indistinguishable.
 FROZEN_THRESHOLDS = (0.45, 0.55)
 
+# decisions.md, "Filtr istotności": below this floor a run is recorded but not representative.
+# The rule applies to every row the table emits, not only the swept grid points the engine
+# already flags - a plain backtest or a val-span baseline can just as easily trade too little.
+MIN_TRADES = 10
+MIN_EXPOSURE = 0.05
+
+
+def _is_admissible(row: dict) -> bool:
+    return row["n_trades"] >= MIN_TRADES and row["exposure"] >= MIN_EXPOSURE
+
 
 def _common(report: dict, path: Path, split: str) -> dict:
     config = report["config"]
@@ -61,9 +71,8 @@ def flatten_report(path: Path) -> dict:
         if not report["strategy"].startswith("lstm_") or thresholds == FROZEN_THRESHOLDS
         else "val_selected"
     )
-    # A plain backtest is a reported configuration, whatever it traded.
-    row["admissible"] = True
     row.update({name: report["metrics"][name] for name in METRIC_NAMES})
+    row["admissible"] = _is_admissible(row)
     return row
 
 
@@ -72,6 +81,17 @@ def flatten_sweep(path: Path) -> list[dict]:
     # The sweep only ever runs on the validation span - see decisions.md, "Wybór progów".
     common = _common(report, path, split="val")
     rows = []
+    for baseline in report["baselines"]:
+        row = dict(common)
+        row["strategy"] = baseline["strategy"]
+        # A baseline has no swept thresholds - it is not a grid point, and it is not the frozen
+        # LSTM configuration either, so it gets no p_lo/p_hi of its own.
+        row["p_lo"] = None
+        row["p_hi"] = None
+        row["variant"] = "frozen"
+        row.update({name: baseline["metrics"][name] for name in METRIC_NAMES})
+        row["admissible"] = _is_admissible(row)
+        rows.append(row)
     for point in report["grid"]:
         row = dict(common)
         row["strategy"] = f"lstm_{point['p_lo']}_{point['p_hi']}"

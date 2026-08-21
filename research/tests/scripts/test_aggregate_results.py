@@ -23,7 +23,7 @@ METRICS = {
 }
 
 
-def _write_report(path, strategy, p_lo=0.45, p_hi=0.55):
+def _write_report(path, strategy, p_lo=0.45, p_hi=0.55, metrics=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
@@ -39,7 +39,7 @@ def _write_report(path, strategy, p_lo=0.45, p_hi=0.55):
                     "test_end": "2024-07-01",
                     "features_hash": "f9c02031",
                 },
-                "metrics": METRICS,
+                "metrics": metrics or METRICS,
                 "n_time_gaps": 0,
             }
         ),
@@ -62,11 +62,17 @@ class TestFlattenReport:
         for name, value in METRICS.items():
             assert row[name] == value
 
-    def test_a_plain_backtest_is_always_admissible(self, tmp_path):
+    def test_a_plain_backtest_above_the_floor_is_admissible(self, tmp_path):
         path = tmp_path / "backtests" / "w3_2024H1" / "BTCUSDT-1h" / "buy_and_hold.json"
         _write_report(path, "buy_and_hold")
 
         assert flatten_report(path)["admissible"] is True
+
+    def test_a_plain_backtest_below_the_floor_is_inadmissible(self, tmp_path):
+        path = tmp_path / "backtests" / "w3_2024H1" / "BTCUSDT-1h" / "lstm_0.45_0.55.json"
+        _write_report(path, "lstm_0.45_0.55", metrics={**METRICS, "n_trades": 4, "exposure": 0.02})
+
+        assert flatten_report(path)["admissible"] is False
 
     def test_the_frozen_thresholds_are_marked_frozen(self, tmp_path):
         path = tmp_path / "backtests" / "w3_2024H1" / "BTCUSDT-1h" / "lstm_0.45_0.55.json"
@@ -120,6 +126,45 @@ class TestFlattenSweep:
         assert all(row["split"] == "val" for row in rows)
         assert all(row["variant"] == "sweep" for row in rows)
         assert rows[0]["strategy"] == "lstm_0.45_0.55"
+
+    def test_baselines_are_emitted_as_val_span_rows_not_sweep_points(self, tmp_path):
+        path = tmp_path / "backtests" / "w1_2023H1" / "BTCUSDT-1h" / "sweep.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            json.dumps(
+                {
+                    "symbol": "BTCUSDT-1h",
+                    "config": {
+                        "commission_bps": 10.0,
+                        "slippage_bps": 5.0,
+                        "test_start": "2022-07-01",
+                        "test_end": "2023-01-01",
+                        "features_hash": "f9c02031",
+                    },
+                    "baselines": [
+                        {"strategy": "buy_and_hold", "metrics": METRICS},
+                        {
+                            "strategy": "sma_crossover_24_168",
+                            "metrics": {**METRICS, "n_trades": 3, "exposure": 0.01},
+                        },
+                    ],
+                    "grid": [],
+                    "n_time_gaps": 0,
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        rows = flatten_sweep(path)
+        by_strategy = {row["strategy"]: row for row in rows}
+
+        assert len(rows) == 2
+        assert all(row["split"] == "val" for row in rows)
+        assert all(row["variant"] == "frozen" for row in rows)
+        assert all(row["variant"] != "sweep" for row in rows)
+        assert all(row["p_lo"] is None and row["p_hi"] is None for row in rows)
+        assert by_strategy["buy_and_hold"]["admissible"] is True
+        assert by_strategy["sma_crossover_24_168"]["admissible"] is False
 
 
 class TestBuildTable:
