@@ -77,6 +77,26 @@ class TestIsComplete:
     def test_a_window_without_a_report_is_incomplete(self, tmp_path):
         assert not is_complete(WINDOW, "BTCUSDT-1h", WalkforwardPaths(root=tmp_path))
 
+    def test_a_window_with_partial_reports_is_incomplete(self, tmp_path):
+        """Partially-finished windows must be re-run, not skipped.
+
+        Tests an `any(...)` implementation would wrongly return True.
+        Tests an implementation checking only REPORT_NAMES[0] would wrongly return True.
+        """
+        paths = WalkforwardPaths(root=tmp_path)
+        reports = paths.backtests(WINDOW.window_id) / "BTCUSDT-1h"
+        reports.mkdir(parents=True)
+        # Write first report and some others, but omit sweep.json
+        for name in [
+            "buy_and_hold.json",
+            "lstm_0.45_0.55.json",
+            "rsi_30_70.json",
+            "sma_crossover_24_168.json",
+        ]:
+            (reports / name).write_text("{}", encoding="utf-8")
+
+        assert not is_complete(WINDOW, "BTCUSDT-1h", paths)
+
     def test_a_window_is_complete_once_every_report_exists(self, tmp_path):
         paths = WalkforwardPaths(root=tmp_path)
         reports = paths.backtests(WINDOW.window_id) / "BTCUSDT-1h"
