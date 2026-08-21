@@ -9,6 +9,7 @@ import pandas as pd
 
 BARS_PER_YEAR = 8760.0
 STRATEGY = "buy_and_hold"
+DESCRIPTION = "Cross-check Rust backtest accounting against an independent Python calculation."
 
 
 def buy_and_hold_curve(
@@ -139,7 +140,7 @@ def crosscheck(report_path: Path, data_dir: Path, tolerance: float) -> list[str]
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--reports", type=Path, default=Path("artifacts/backtests"))
     parser.add_argument("--data", type=Path, default=Path("data/labeled"))
     parser.add_argument("--tolerance", type=float, default=1e-6)
