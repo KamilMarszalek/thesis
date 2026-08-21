@@ -20,6 +20,7 @@ artifacts/predictions/
 artifacts/reports/
 artifacts/backtests*/
 artifacts/ci/
+artifacts/walkforward/
 
 .superpowers/
 docs/
