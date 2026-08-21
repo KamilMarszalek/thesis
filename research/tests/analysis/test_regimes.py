@@ -12,7 +12,6 @@ BARS_PER_YEAR = 8760.0
 
 
 def _close(monthly_returns: list[float]) -> pd.Series:
-    """One year of hourly closes whose month-over-month returns are exactly as given."""
     values, level = [], 100.0
     index = []
     for month, monthly_return in enumerate(monthly_returns, start=1):
@@ -64,7 +63,6 @@ class TestLabelRegimes:
 
 class TestRegimeMetrics:
     def test_a_single_regime_reproduces_the_whole_curve(self):
-        """The invariant that keeps this module from becoming a second metrics implementation."""
         bar_returns = list(np.linspace(-0.01, 0.02, 24 * 28 * 12))
         curve = _curve(bar_returns, [1.0] * len(bar_returns))
         labels = label_regimes(_close([0.0] * 12))

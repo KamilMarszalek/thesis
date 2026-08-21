@@ -135,8 +135,6 @@ jobs:
             --data ../data/labeled/BTCUSDT-1h.parquet \
             --out ../artifacts/backtests
 
-      # The synthetic bundle has 400 bars, so the shared window opens at 169 and leaves 230
-      # executable ones - enough for the grid to produce real numbers rather than empty runs.
       - name: Produce a threshold sweep
         run: |
           cargo run --locked --quiet -- sweep \
@@ -151,16 +149,11 @@ jobs:
         with:
           python-version: "3.14"
 
-      # No cache on purpose: it is keyed on uv.lock, so this job would restore the multi-gigabyte
-      # torch download the research job cached, only to install 261 MB of pandas and pyarrow.
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
         with:
           enable-cache: false
 
-      # Recomputes buy&hold from the same parquet in numpy and compares it to the Rust JSON.
-      # Any disagreement isolates the accounting, since buy&hold needs no strategy logic.
-      # Only the crosscheck group: this job has no use for torch and its CUDA wheels.
       - name: Cross-check the accounting against Python
         working-directory: .
         run: |

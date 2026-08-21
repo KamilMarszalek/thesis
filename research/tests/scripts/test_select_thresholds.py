@@ -61,7 +61,6 @@ class TestSelectThreshold:
         assert select_threshold(path) == (0.40, 0.60)
 
     def test_an_inadmissible_point_never_wins_however_good_it_looks(self, tmp_path):
-        """p_hi=0.65 posted Sharpe 1.712 on two trades. That is the whole reason for the filter."""
         path = _sweep(
             tmp_path,
             [
@@ -78,7 +77,6 @@ class TestSelectThreshold:
         assert select_threshold(path) == (0.45, 0.55)
 
     def test_ties_are_broken_by_the_lower_p_hi(self, tmp_path):
-        """Equal sharpe: the key's second component (-p_hi) must decide, favouring p_hi=0.55."""
         path = _sweep(
             tmp_path,
             [
@@ -90,12 +88,6 @@ class TestSelectThreshold:
         assert select_threshold(path) == (0.45, 0.55)
 
     def test_ties_are_broken_by_the_lower_p_lo_when_p_hi_also_ties(self, tmp_path):
-        """Equal sharpe AND equal p_hi: only the key's third component (-p_lo) can decide.
-
-        The winning point (p_lo=0.30) is listed second, so a rule that drops the third key
-        (and falls back to file order via Python's stable max) would wrongly keep the first
-        point instead.
-        """
         path = _sweep(
             tmp_path,
             [
@@ -107,12 +99,6 @@ class TestSelectThreshold:
         assert select_threshold(path) == (0.30, 0.55)
 
     def test_a_point_without_a_sharpe_is_skipped(self, tmp_path):
-        """The null point would win if None were read as 0.0 - every rival is negative.
-
-        A correct implementation filters the null point out and falls back to the best
-        (least negative) admissible rival. A buggy one that substitutes 0.0 for None would
-        instead keep the null point, since 0.0 beats every negative sharpe here.
-        """
         no_sharpe = _metrics(0.0, 40, 0.7) | {"sharpe": None}
         path = _sweep(
             tmp_path,

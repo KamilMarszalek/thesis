@@ -41,7 +41,6 @@ class TestGenerateWindows:
         assert first.test_end == _utc("2023-07-01")
 
     def test_a_window_without_a_full_training_span_is_rejected(self):
-        """2022 H2 would need training from 2019-01-01, but the data starts 2019-01-08."""
         windows = generate_windows(DATA_START, DATA_END)
 
         assert all(w.test_start != _utc("2022-07-01") for w in windows)
@@ -94,7 +93,6 @@ class TestApplyEmbargo:
         assert result.index[-1] == pd.Timestamp("2024-01-04 03:00", tz="UTC")
 
     def test_zero_embargo_is_a_no_op(self):
-        """`df.iloc[:-0]` is an empty frame, not an untouched one."""
         frame = self._frame(100)
 
         pd.testing.assert_frame_equal(apply_embargo(frame, 0), frame)

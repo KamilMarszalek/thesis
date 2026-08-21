@@ -48,7 +48,6 @@ class TestPlanCommands:
         assert train[train.index("--embargo-bars") + 1] == "24"
 
     def test_training_is_bound_to_the_window_train_start(self):
-        """The schedule is rolling, not expanding - every window trains on the same span."""
         train = self._commands()[0]
 
         assert "--train-start" in train
@@ -67,7 +66,6 @@ class TestPlanCommands:
         assert backtest[backtest.index("--p-lo") + 1] == "0.45"
 
     def test_the_sweep_runs_on_the_validation_span_not_the_test_span(self):
-        """Selecting thresholds on the test split is the bias this whole phase exists to avoid."""
         sweep = self._commands()[3]
 
         assert sweep[sweep.index("--test-start") + 1] == "2022-07-01"
@@ -85,15 +83,9 @@ class TestIsComplete:
         assert not is_complete(WINDOW, "BTCUSDT-1h", WalkforwardPaths(root=tmp_path))
 
     def test_a_window_with_partial_reports_is_incomplete(self, tmp_path):
-        """Partially-finished windows must be re-run, not skipped.
-
-        Tests an `any(...)` implementation would wrongly return True.
-        Tests an implementation checking only REPORT_NAMES[0] would wrongly return True.
-        """
         paths = WalkforwardPaths(root=tmp_path)
         reports = paths.backtests(WINDOW.window_id) / "BTCUSDT-1h"
         reports.mkdir(parents=True)
-        # Write first report and some others, but omit sweep.json
         for name in [
             "buy_and_hold.json",
             "lstm_0.45_0.55.json",
