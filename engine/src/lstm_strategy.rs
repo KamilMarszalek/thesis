@@ -50,18 +50,29 @@ impl LstmStrategy {
     pub fn features_hash(&self) -> &str {
         &self.bundle.card.features_hash
     }
-}
 
-impl Strategy for LstmStrategy {
-    fn name(&self) -> &str {
-        &self.name
+    /// One probability per bar; `None` for bars before the first full window. Splitting this
+    /// out lets a threshold sweep reuse a single forward pass instead of repeating the only
+    /// expensive part of the strategy.
+    pub fn probabilities(&self, market: &MarketData) -> Result<Vec<Option<f64>>> {
+        self.check_market(market)?;
+
+        let scaled = market
+            .features()
+            .iter()
+            .map(|row| self.scaler.apply(row))
+            .collect::<Result<Vec<Vec<f32>>>>()?;
+
+        let seq_length = self.bundle.card.seq_length;
+        let mut probabilities = vec![None; market.len()];
+        for bar in self.warmup_bars()..market.len() {
+            let logit = self.model.predict(&scaled[bar + 1 - seq_length..=bar])?;
+            probabilities[bar] = Some(sigmoid(logit));
+        }
+        Ok(probabilities)
     }
 
-    fn warmup_bars(&self) -> usize {
-        self.bundle.card.seq_length - 1
-    }
-
-    fn signals(&self, market: &MarketData) -> Result<Vec<Signal>> {
+    fn check_market(&self, market: &MarketData) -> Result<()> {
         if market.symbol() != self.bundle.card.symbol {
             anyhow::bail!(
                 "Bundle was exported for {} but the market is {}",
@@ -77,20 +88,105 @@ impl Strategy for LstmStrategy {
                 describe_column_mismatch(market.feature_cols(), self.feature_cols())
             );
         }
+        Ok(())
+    }
+}
 
-        let scaled = market
-            .features()
-            .iter()
-            .map(|row| self.scaler.apply(row))
-            .collect::<Result<Vec<Vec<f32>>>>()?;
+impl Strategy for LstmStrategy {
+    fn name(&self) -> &str {
+        &self.name
+    }
 
-        let seq_length = self.bundle.card.seq_length;
-        let mut signals = vec![Signal::Hold; market.len()];
-        for bar in self.warmup_bars()..market.len() {
-            let logit = self.model.predict(&scaled[bar + 1 - seq_length..=bar])?;
-            signals[bar] = band_signal(sigmoid(logit), self.p_lo, self.p_hi);
+    fn warmup_bars(&self) -> usize {
+        self.bundle.card.seq_length - 1
+    }
+
+    fn signals(&self, market: &MarketData) -> Result<Vec<Signal>> {
+        BandedProbabilities::new(
+            self.probabilities(market)?,
+            self.warmup_bars(),
+            self.p_lo,
+            self.p_hi,
+        )?
+        .signals(market)
+    }
+}
+
+/// Probabilities that have already been computed, plus the neutral band that turns them into
+/// signals. This is the only place the band is applied, so a swept threshold and a single
+/// backtest cannot diverge.
+pub struct BandedProbabilities {
+    probabilities: Vec<Option<f64>>,
+    warmup_bars: usize,
+    p_lo: f64,
+    p_hi: f64,
+    name: String,
+}
+
+impl BandedProbabilities {
+    pub fn new(
+        probabilities: Vec<Option<f64>>,
+        warmup_bars: usize,
+        p_lo: f64,
+        p_hi: f64,
+    ) -> Result<Self> {
+        validate_thresholds(p_lo, p_hi)?;
+        if warmup_bars >= probabilities.len() {
+            anyhow::bail!(
+                "A warm-up of {warmup_bars} bars leaves nothing to band in {} probabilities",
+                probabilities.len()
+            );
         }
-        Ok(signals)
+        if let Some(bar) = probabilities[..warmup_bars]
+            .iter()
+            .position(|probability| probability.is_some())
+        {
+            anyhow::bail!("Bar {bar} carries a probability inside the warm-up");
+        }
+        if let Some(offset) = probabilities[warmup_bars..]
+            .iter()
+            .position(|probability| probability.is_none())
+        {
+            anyhow::bail!(
+                "Bar {} has no probability after the warm-up",
+                warmup_bars + offset
+            );
+        }
+        Ok(Self {
+            probabilities,
+            warmup_bars,
+            p_lo,
+            p_hi,
+            name: format!("lstm_{p_lo}_{p_hi}"),
+        })
+    }
+}
+
+impl Strategy for BandedProbabilities {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.warmup_bars
+    }
+
+    fn signals(&self, market: &MarketData) -> Result<Vec<Signal>> {
+        if self.probabilities.len() != market.len() {
+            anyhow::bail!(
+                "Banding {} probabilities over a market of {} bars",
+                self.probabilities.len(),
+                market.len()
+            );
+        }
+        Ok(self
+            .probabilities
+            .iter()
+            .map(|probability| match probability {
+                Some(value) => band_signal(*value, self.p_lo, self.p_hi),
+                None => Signal::Hold,
+            })
+            .collect())
     }
 }
 
@@ -307,5 +403,97 @@ mod tests {
         .unwrap();
 
         assert!(strategy.signals(&other).is_err());
+    }
+
+    #[test]
+    fn banded_probabilities_holds_through_the_warm_up_and_bands_afterwards() {
+        let probabilities = vec![None, None, Some(0.9), Some(0.5), Some(0.1)];
+        let strategy = BandedProbabilities::new(probabilities, 2, 0.45, 0.55).unwrap();
+
+        let market =
+            MarketData::from_columns("BTCUSDT-1h", vec![100.0; 5], vec![100.0; 5], vec![50.0; 5]);
+
+        assert_eq!(
+            strategy.signals(&market).unwrap(),
+            vec![
+                Signal::Hold,
+                Signal::Hold,
+                Signal::Enter,
+                Signal::Hold,
+                Signal::Exit
+            ]
+        );
+        assert_eq!(strategy.warmup_bars(), 2);
+        assert_eq!(strategy.name(), "lstm_0.45_0.55");
+    }
+
+    #[test]
+    fn banded_probabilities_rejects_inconsistent_inputs() {
+        type Case = (&'static str, Vec<Option<f64>>, usize, f64, f64);
+        let cases: [Case; 4] = [
+            (
+                "probability inside the warm-up",
+                vec![Some(0.5), None],
+                1,
+                0.45,
+                0.55,
+            ),
+            (
+                "missing probability after the warm-up",
+                vec![None, None],
+                1,
+                0.45,
+                0.55,
+            ),
+            ("exit above entry", vec![None, Some(0.5)], 1, 0.55, 0.45),
+            (
+                "threshold outside the unit interval",
+                vec![None, Some(0.5)],
+                1,
+                0.0,
+                0.55,
+            ),
+        ];
+
+        for (case_name, probabilities, warmup_bars, p_lo, p_hi) in cases {
+            assert!(
+                BandedProbabilities::new(probabilities, warmup_bars, p_lo, p_hi).is_err(),
+                "case should fail: {case_name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_signal_vector_shorter_than_the_market_is_rejected() {
+        let strategy = BandedProbabilities::new(vec![None, Some(0.9)], 1, 0.45, 0.55).unwrap();
+        let market =
+            MarketData::from_columns("BTCUSDT-1h", vec![100.0; 5], vec![100.0; 5], vec![50.0; 5]);
+
+        assert!(strategy.signals(&market).is_err());
+    }
+
+    /// The band lives in exactly one place, so routing the LSTM through it must not change a
+    /// single signal. This is the invariant the sweep's single forward pass rests on.
+    #[test]
+    #[ignore = "requires exported bundle and labeled parquet"]
+    fn banding_the_probabilities_reproduces_the_strategy_signals() {
+        let strategy = LstmStrategy::load(bundle_dir(), 0.45, 0.55).unwrap();
+        let market = MarketData::load_parquet(labeled_parquet(), strategy.feature_cols())
+            .unwrap()
+            .slice_from_timestamp(1_704_067_200_000)
+            .unwrap();
+
+        let direct = strategy.signals(&market).unwrap();
+        let banded = BandedProbabilities::new(
+            strategy.probabilities(&market).unwrap(),
+            strategy.warmup_bars(),
+            0.45,
+            0.55,
+        )
+        .unwrap()
+        .signals(&market)
+        .unwrap();
+
+        assert_eq!(direct, banded);
     }
 }
