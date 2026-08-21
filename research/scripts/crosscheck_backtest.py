@@ -86,11 +86,25 @@ def agrees(expected: float | int | None, actual: float | int | None, tolerance: 
     return abs(float(expected) - float(actual)) <= tolerance
 
 
-def test_split(frame: pd.DataFrame, test_start: str) -> pd.DataFrame:
-    start = pd.Timestamp(test_start)
-    if start.tz is None:
-        start = start.tz_localize("UTC")
-    return frame.sort_index().loc[frame.index >= start]
+def _utc(boundary: str) -> pd.Timestamp:
+    timestamp = pd.Timestamp(boundary)
+    return timestamp.tz_localize("UTC") if timestamp.tz is None else timestamp
+
+
+def test_window(frame: pd.DataFrame, test_start: str, test_end: str | None) -> pd.DataFrame:
+    """The same half-open window the engine backtested.
+
+    Ignoring test_end would compare the engine's windowed run against a Python slice running
+    to the end of the data - a mismatch that would look like an accounting bug in the engine.
+    """
+    frame = frame.sort_index()
+    frame = frame.loc[frame.index >= _utc(test_start)]
+    if test_end is not None:
+        frame = frame.loc[frame.index < _utc(test_end)]
+    return frame
+
+
+test_window.__test__ = False
 
 
 def read_equity_column(path: Path) -> np.ndarray:
@@ -107,7 +121,7 @@ def crosscheck(report_path: Path, data_dir: Path, tolerance: float) -> list[str]
     if not data_path.is_file():
         return [f"{symbol}: no labeled parquet at {data_path}"]
 
-    split = test_split(pd.read_parquet(data_path), config["test_start"])
+    split = test_window(pd.read_parquet(data_path), config["test_start"], config.get("test_end"))
     per_side = (config["commission_bps"] + config["slippage_bps"]) / 10_000.0
     equity, bar_returns = buy_and_hold_curve(
         split["open"].to_numpy(dtype=np.float64),
