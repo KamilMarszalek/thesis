@@ -146,11 +146,32 @@ impl MarketData {
             .filter(|pair| pair[1] - pair[0] != MILLIS_PER_HOUR)
             .count()
     }
+
+    #[cfg(test)]
+    pub(crate) fn from_columns(
+        symbol: &str,
+        open: Vec<f64>,
+        close: Vec<f64>,
+        rsi: Vec<f64>,
+    ) -> Self {
+        assert_eq!(open.len(), close.len(), "open and close lengths must match");
+        assert_eq!(open.len(), rsi.len(), "open and rsi lengths must match");
+        let n_bars = open.len();
+        Self {
+            symbol: symbol.to_string(),
+            timestamps: (0..n_bars as i64)
+                .map(|bar| bar * MILLIS_PER_HOUR)
+                .collect(),
+            open,
+            high: close.clone(),
+            low: close.clone(),
+            close,
+            rsi,
+            features: vec![Vec::new(); n_bars],
+        }
+    }
 }
 
-/// Columns the backtest is allowed to see. `target` and `future_return` are label columns
-/// and are deliberately absent, so no strategy can read the future even by mistake.
-/// Names missing from the file are skipped here and reported by `from_frame`.
 fn projection(schema: &ArrowSchema, feature_cols: &[String]) -> Vec<String> {
     let required = std::iter::once(TIMESTAMP_COLUMN)
         .chain(PRICE_COLUMNS)
@@ -245,8 +266,6 @@ mod tests {
         vec!["flag".to_string(), "signal_strength".to_string()]
     }
 
-    /// Frame shaped like `data/labeled/*.parquet`: feature columns are interleaved with
-    /// non-feature ones and are deliberately not in `feature_cols` order.
     fn valid_frame(n_bars: usize) -> DataFrame {
         let timestamps: Vec<i64> = (0..n_bars as i64).map(|bar| bar * HOUR).collect();
         let prices: Vec<f64> = (0..n_bars).map(|bar| 100.0 + bar as f64).collect();
@@ -286,7 +305,6 @@ mod tests {
     fn feature_matrix_follows_requested_order_not_file_order() {
         let market = load(&valid_frame(2)).unwrap();
 
-        // "flag" is stored after "signal_strength" in the frame but first in feature_cols.
         assert_eq!(market.features(), [vec![0.0, 100.0], vec![0.0, 101.0]]);
     }
 
@@ -305,8 +323,6 @@ mod tests {
 
     #[test]
     fn from_frame_accepts_gaps_in_the_hourly_grid() {
-        // Regression guard: data/labeled has 21 gaps of 2h-11h before 2024, so a fixed
-        // one-hour step must never be validated at load time.
         let frame = DataFrame::new_infer_height(vec![
             Series::new("signal_strength".into(), vec![1.0, 2.0, 3.0]).into(),
             Series::new("open".into(), vec![1.0, 2.0, 3.0]).into(),
@@ -474,8 +490,6 @@ mod tests {
         );
     }
 
-    /// Locks in the schema observed in `data/labeled/BTCUSDT-1h.parquet` on 2026-08-11.
-    /// Ignored by default because it needs artifacts that are not in git.
     #[test]
     #[ignore = "requires data/labeled/BTCUSDT-1h.parquet"]
     fn loads_the_real_labeled_parquet() {
