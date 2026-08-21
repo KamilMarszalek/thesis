@@ -5,6 +5,7 @@ import torch
 
 from research.models.dataset import (
     CryptoDataset,
+    create_datasets_for_symbol,
     get_feature_columns,
     normalize_data,
     split_data,
@@ -172,3 +173,62 @@ class TestCryptoDataset:
         x, y = ds[0]
         np.testing.assert_array_equal(x.numpy(), features)
         assert y.item() == targets[-1]
+
+
+class TestCreateDatasetsForSymbol:
+    def _labeled_frame(self, periods: int) -> pd.DataFrame:
+        index = pd.date_range("2022-01-01", periods=periods, freq="1h", tz="UTC")
+        return pd.DataFrame(
+            {
+                "rsi": np.linspace(10.0, 90.0, periods),
+                "close": np.linspace(100.0, 200.0, periods),
+                "target": np.tile([0, 1], periods // 2).astype("int8"),
+            },
+            index=index,
+        )
+
+    def test_split_dates_are_honoured(self):
+        frame = self._labeled_frame(24 * 400)
+
+        splits, _, _ = create_datasets_for_symbol(
+            frame, seq_length=8, val_start="2022-06-01", test_start="2022-09-01"
+        )
+
+        expected_train = int((frame.index < pd.Timestamp("2022-06-01", tz="UTC")).sum())
+        assert len(splits["train"]) == expected_train - 8 + 1
+
+    def test_embargo_shortens_train_and_val_but_not_test(self):
+        frame = self._labeled_frame(24 * 400)
+        kwargs = {"seq_length": 8, "val_start": "2022-06-01", "test_start": "2022-09-01"}
+
+        plain, _, _ = create_datasets_for_symbol(frame, **kwargs)
+        embargoed, _, _ = create_datasets_for_symbol(frame, embargo_bars=24, **kwargs)
+
+        assert len(embargoed["train"]) == len(plain["train"]) - 24
+        assert len(embargoed["val"]) == len(plain["val"]) - 24
+        assert len(embargoed["test"]) == len(plain["test"])
+
+    def test_the_scaler_never_sees_embargoed_rows(self):
+        """An outlier in the embargoed tail must not move the scaler's statistics."""
+        frame = self._labeled_frame(24 * 400)
+        val_start = pd.Timestamp("2022-06-01", tz="UTC")
+        n_train = int((frame.index < val_start).sum())
+        frame.iloc[n_train - 1, frame.columns.get_loc("rsi")] = 1e6
+        kwargs = {"seq_length": 8, "val_start": "2022-06-01", "test_start": "2022-09-01"}
+
+        _, feature_cols, poisoned = create_datasets_for_symbol(frame, **kwargs)
+        _, _, embargoed = create_datasets_for_symbol(frame, embargo_bars=24, **kwargs)
+
+        rsi = feature_cols.index("rsi")
+        assert poisoned.mean_[rsi] > 100.0, "the outlier has to land inside the plain scaler"
+        assert embargoed.mean_[rsi] < 100.0, "the embargo must keep it out"
+
+    def test_defaults_reproduce_the_frozen_phase_two_split(self):
+        frame = self._labeled_frame(24 * 750)
+
+        splits_explicit, _, _ = create_datasets_for_symbol(
+            frame, seq_length=8, val_start="2023-01-01", test_start="2024-01-01"
+        )
+        splits_default, _, _ = create_datasets_for_symbol(frame, seq_length=8)
+
+        assert len(splits_default["train"]) == len(splits_explicit["train"])

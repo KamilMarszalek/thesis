@@ -7,6 +7,7 @@ import torch
 from sklearn.preprocessing import StandardScaler
 from torch.utils.data import Dataset
 
+from research.analysis.windows import apply_embargo
 from research.data.utils import load_dataframes
 
 LABELED_DATA_DIR = Path("data/labeled")
@@ -94,32 +95,61 @@ class CryptoDataset(Dataset):
         return x, y
 
 
-def create_datasets(seq_length: int) -> dict[str, dict[str, CryptoDataset]]:
-    dataframes = load_dataframes(LABELED_DATA_DIR)
+def create_datasets(
+    seq_length: int,
+    labeled_dir: Path = LABELED_DATA_DIR,
+    scalers_dir: Path = SCALERS_DIR,
+    val_start: str = VAL_START_DATE,
+    test_start: str = TEST_START_DATE,
+    embargo_bars: int = 0,
+    symbols: list[str] | None = None,
+) -> dict[str, dict[str, CryptoDataset]]:
+    dataframes = load_dataframes(labeled_dir)
+    if symbols is not None:
+        dataframes = {name: df for name, df in dataframes.items() if name in symbols}
     if not dataframes:
-        raise ValueError(f"No labeled Parquet files found in {LABELED_DATA_DIR}")
+        raise ValueError(f"No labeled Parquet files found in {labeled_dir}")
     datasets = {}
     for symbol, df in dataframes.items():
-        datasets[symbol], feature_cols, scaler = create_datasets_for_symbol(df, seq_length)
-        save_scaler(scaler, feature_cols, symbol)
+        datasets[symbol], feature_cols, scaler = create_datasets_for_symbol(
+            df,
+            seq_length,
+            val_start=val_start,
+            test_start=test_start,
+            embargo_bars=embargo_bars,
+        )
+        save_scaler(scaler, feature_cols, symbol, scalers_dir=scalers_dir)
     return datasets
 
 
-def save_scaler(scaler: StandardScaler, feature_cols: list[str], symbol: str) -> None:
-    SCALERS_DIR.mkdir(parents=True, exist_ok=True)
+def save_scaler(
+    scaler: StandardScaler,
+    feature_cols: list[str],
+    symbol: str,
+    scalers_dir: Path = SCALERS_DIR,
+) -> None:
+    scalers_dir.mkdir(parents=True, exist_ok=True)
     joblib.dump(
         {
             "scaler": scaler,
             "feature_cols": feature_cols,
         },
-        SCALERS_DIR / f"{symbol}_scaler.joblib",
+        scalers_dir / f"{symbol}_scaler.joblib",
     )
 
 
 def create_datasets_for_symbol(
-    df: pd.DataFrame, seq_length: int
+    df: pd.DataFrame,
+    seq_length: int,
+    val_start: str = VAL_START_DATE,
+    test_start: str = TEST_START_DATE,
+    embargo_bars: int = 0,
 ) -> tuple[dict[str, CryptoDataset], list[str], StandardScaler]:
-    train_df, val_df, test_df = split_data(df, VAL_START_DATE, TEST_START_DATE)
+    train_df, val_df, test_df = split_data(df, val_start, test_start)
+    # A label at bar t reads close[t + HORIZON], so the tail of each split peeks into the next
+    # one. The embargo is applied before the scaler is fit, or the scaler would see those rows.
+    train_df = apply_embargo(train_df, embargo_bars)
+    val_df = apply_embargo(val_df, embargo_bars)
     feature_cols = get_feature_columns(train_df)
     train_scaled, val_scaled, test_scaled, scaler = normalize_data(
         train_df, val_df, test_df, feature_cols
