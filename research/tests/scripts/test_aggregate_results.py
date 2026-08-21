@@ -196,11 +196,6 @@ class TestBuildTable:
         assert list(first["window_id"]) == ["w1_2023H1", "w2_2023H2"]
 
     def test_a_tie_on_every_identity_column_keeps_the_grid_order(self, tmp_path):
-        # Two grid points landing on the same (p_lo, p_hi) - exactly the bug this table has to
-        # survive - tie on every IDENTITY_COLUMNS field (window_id, symbol, split, variant,
-        # strategy, p_lo, p_hi). The file is also NOT already in sorted order on disk: the
-        # 0.50/0.65 point is written first, so a missing sort (or an unstable one, for the tied
-        # pair) would leave rows in an order this test does not expect.
         path = tmp_path / "backtests" / "w1_2023H1" / "BTCUSDT-1h" / "sweep.json"
         path.parent.mkdir(parents=True)
         path.write_text(
@@ -237,11 +232,6 @@ class TestBuildTable:
         )
 
         table = build_table(tmp_path)
-
-        # "lstm_0.45_0.55" sorts before "lstm_0.5_0.65", so the tied pair moves ahead of the
-        # untied point - proving a sort happened at all.
         assert list(table["strategy"]) == ["lstm_0.45_0.55", "lstm_0.45_0.55", "lstm_0.5_0.65"]
-        # Within the tied pair, only a stable sort keeps them in the order the grid listed them;
-        # an unstable sort is free to swap them.
         assert list(table["admissible"]) == [True, False, True]
         assert list(table["sharpe"]) == [0.693, 0.111, 0.693]

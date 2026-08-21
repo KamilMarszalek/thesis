@@ -209,7 +209,6 @@ class TestCreateDatasetsForSymbol:
         assert len(embargoed["test"]) == len(plain["test"])
 
     def test_the_scaler_never_sees_embargoed_rows(self):
-        """An outlier in the embargoed tail must not move the scaler's statistics."""
         frame = self._labeled_frame(24 * 400)
         val_start = pd.Timestamp("2022-06-01", tz="UTC")
         n_train = int((frame.index < val_start).sum())
