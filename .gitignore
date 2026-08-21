@@ -21,6 +21,9 @@ artifacts/reports/
 artifacts/backtests*/
 artifacts/ci/
 
+.superpowers/
+docs/
+
 *.zip
 *.part
 *.onnx
