@@ -50,7 +50,6 @@ def regime_edge(
     benchmark: pd.DataFrame,
     labels: RegimeLabels,
 ) -> pd.DataFrame:
-    """Strategy minus benchmark, per regime. The difference is what separates edge from regime."""
     strategy_metrics = regime_metrics(strategy, labels)
     benchmark_metrics = regime_metrics(benchmark, labels)
     shared = strategy_metrics.index.intersection(benchmark_metrics.index)
