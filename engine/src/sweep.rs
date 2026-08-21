@@ -42,7 +42,6 @@ impl Grid {
     }
 }
 
-
 #[derive(Debug, Clone, Serialize)]
 pub struct AdmissibilityRule {
     pub min_trades: usize,

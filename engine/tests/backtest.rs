@@ -14,7 +14,6 @@ const STRATEGIES: [&str; 4] = [
     "sma_crossover_24_168",
 ];
 
-
 #[test]
 #[ignore = "requires an exported bundle and its labeled parquet"]
 fn the_cli_scores_every_strategy_over_one_shared_window() -> Result<()> {
@@ -48,7 +47,6 @@ fn the_cli_scores_every_strategy_over_one_shared_window() -> Result<()> {
 
     Ok(())
 }
-
 
 fn check_shared_window(reports: &Path, market: &MarketData) -> Result<()> {
     let mut windows = Vec::new();

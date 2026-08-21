@@ -360,7 +360,6 @@ mod tests {
         );
     }
 
-
     #[test]
     #[ignore = "requires exported bundle and labeled parquet"]
     fn a_reordered_feature_matrix_is_rejected_despite_having_the_right_width() {
