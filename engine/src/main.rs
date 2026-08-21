@@ -43,9 +43,14 @@ struct BacktestArgs {
     /// Directory the per-symbol reports are written under.
     #[arg(long)]
     out: PathBuf,
-    /// First bar of the test split, as YYYY-MM-DD or an RFC 3339 timestamp.
+    /// First bar of the window, as YYYY-MM-DD or an RFC 3339 timestamp.
     #[arg(long, default_value = "2024-01-01")]
     test_start: String,
+    /// Exclusive upper bound of the window, same format. Omit to run to the end of the data.
+    /// Pass 2024-01-01 together with --test-start 2023-01-01 to sweep thresholds on the
+    /// validation split instead of the test split.
+    #[arg(long)]
+    test_end: Option<String>,
     #[arg(long, default_value_t = 0.55)]
     p_hi: f64,
     #[arg(long, default_value_t = 0.45)]
@@ -70,10 +75,15 @@ fn backtest_command(args: &BacktestArgs) -> Result<()> {
     let seq_length = lstm.seq_length();
     let features_hash = lstm.features_hash().to_string();
 
-    let market = MarketData::load_parquet(&args.data, lstm.feature_cols())
+    let mut market = MarketData::load_parquet(&args.data, lstm.feature_cols())
         .with_context(|| format!("Loading market data {}", args.data.display()))?
         .slice_from_timestamp(parse_timestamp(&args.test_start)?)
-        .with_context(|| format!("Slicing the test split from {}", args.test_start))?;
+        .with_context(|| format!("Slicing the window from {}", args.test_start))?;
+    if let Some(test_end) = &args.test_end {
+        market = market
+            .slice_until_timestamp(parse_timestamp(test_end)?)
+            .with_context(|| format!("Slicing the window until {test_end}"))?;
+    }
 
     let strategies: Vec<Box<dyn Strategy>> = vec![
         Box::new(lstm),
@@ -113,6 +123,7 @@ fn backtest_command(args: &BacktestArgs) -> Result<()> {
                 seq_length,
                 features_hash: features_hash.clone(),
                 test_start: args.test_start.clone(),
+                test_end: args.test_end.clone(),
                 first_execution_index: config.first_execution_index,
                 first_execution_time: report::format_timestamp(run.timestamps[0])?,
                 last_execution_time: report::format_timestamp(
