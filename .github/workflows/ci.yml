@@ -135,6 +135,17 @@ jobs:
             --data ../data/labeled/BTCUSDT-1h.parquet \
             --out ../artifacts/backtests
 
+      # The synthetic bundle has 400 bars, so the shared window opens at 169 and leaves 230
+      # executable ones - enough for the grid to produce real numbers rather than empty runs.
+      - name: Produce a threshold sweep
+        run: |
+          cargo run --locked --quiet -- sweep \
+            --bundle ../artifacts/bundles/BTCUSDT-1h \
+            --data ../data/labeled/BTCUSDT-1h.parquet \
+            --out ../artifacts/backtests \
+            --p-hi-grid 0.50,0.55 \
+            --p-lo-grid 0.45,0.50
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:

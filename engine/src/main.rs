@@ -7,6 +7,7 @@ use engine::market::MarketData;
 use engine::metrics;
 use engine::report::{self, BacktestReport, ReportConfig};
 use engine::strategy::Strategy;
+use engine::sweep::{self, AdmissibilityRule, Grid, SweepReport, Window};
 use std::path::PathBuf;
 
 // Frozen by decisions.md §4: the baselines are fixed for phase 2, not swept.
@@ -30,6 +31,8 @@ struct Cli {
 enum Command {
     /// Backtest an exported LSTM bundle against the three baselines over one window.
     Backtest(BacktestArgs),
+    /// Score a grid of probability thresholds over one window, reusing a single forward pass.
+    Sweep(SweepArgs),
 }
 
 #[derive(Args)]
@@ -66,6 +69,7 @@ struct BacktestArgs {
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Backtest(args) => backtest_command(&args),
+        Command::Sweep(args) => sweep_command(&args),
     }
 }
 
@@ -142,6 +146,125 @@ fn backtest_command(args: &BacktestArgs) -> Result<()> {
 
     print_summary(&reports);
     Ok(())
+}
+
+#[derive(Args)]
+struct SweepArgs {
+    #[arg(long)]
+    bundle: PathBuf,
+    #[arg(long)]
+    data: PathBuf,
+    #[arg(long)]
+    out: PathBuf,
+    #[arg(long, default_value = "2023-01-01")]
+    test_start: String,
+    #[arg(long)]
+    test_end: Option<String>,
+    /// Comma-separated entry thresholds.
+    #[arg(
+        long,
+        value_delimiter = ',',
+        default_value = "0.50,0.55,0.60,0.65,0.70"
+    )]
+    p_hi_grid: Vec<f64>,
+    /// Comma-separated exit thresholds.
+    #[arg(
+        long,
+        value_delimiter = ',',
+        default_value = "0.30,0.35,0.40,0.45,0.50"
+    )]
+    p_lo_grid: Vec<f64>,
+    #[arg(long, default_value_t = 10.0)]
+    commission_bps: f64,
+    #[arg(long, default_value_t = 5.0)]
+    slippage_bps: f64,
+    #[arg(long, default_value_t = 10_000.0)]
+    initial_equity: f64,
+    #[arg(long, default_value_t = 10)]
+    min_trades: usize,
+    #[arg(long, default_value_t = 0.05)]
+    min_exposure: f64,
+}
+
+fn sweep_command(args: &SweepArgs) -> Result<()> {
+    // Any threshold pair loads the same model and the same probabilities, so the pair used
+    // here only has to be valid - the grid supplies the ones that are actually scored.
+    let lstm = LstmStrategy::load(&args.bundle, 0.45, 0.55)
+        .with_context(|| format!("Loading bundle {}", args.bundle.display()))?;
+
+    let mut market = MarketData::load_parquet(&args.data, lstm.feature_cols())
+        .with_context(|| format!("Loading market data {}", args.data.display()))?
+        .slice_from_timestamp(parse_timestamp(&args.test_start)?)
+        .with_context(|| format!("Slicing the window from {}", args.test_start))?;
+    if let Some(test_end) = &args.test_end {
+        market = market
+            .slice_until_timestamp(parse_timestamp(test_end)?)
+            .with_context(|| format!("Slicing the window until {test_end}"))?;
+    }
+
+    let baselines: Vec<Box<dyn Strategy>> = vec![
+        Box::new(BuyHold),
+        Box::new(SmaCrossover::new(SMA_FAST, SMA_SLOW)?),
+        Box::new(RsiThreshold::new(RSI_OVERSOLD, RSI_OVERBOUGHT)?),
+    ];
+    // The same rule as `backtest`: the slowest warm-up opens the window for everyone, LSTM
+    // included, or the grid would be scored over more bars than the baselines.
+    let warmup_bars = baselines
+        .iter()
+        .map(|baseline| baseline.warmup_bars())
+        .chain(std::iter::once(lstm.warmup_bars()))
+        .max()
+        .unwrap_or(0);
+    let config = BacktestConfig {
+        initial_equity: args.initial_equity,
+        costs: CostModel {
+            commission_bps: args.commission_bps,
+            slippage_bps: args.slippage_bps,
+        },
+        first_execution_index: warmup_bars + 1,
+    };
+    let rule = AdmissibilityRule {
+        min_trades: args.min_trades,
+        min_exposure: args.min_exposure,
+    };
+
+    let refs: Vec<&dyn Strategy> = baselines.iter().map(|boxed| boxed.as_ref()).collect();
+    let report = sweep::run(
+        &lstm,
+        &refs,
+        &market,
+        &Grid::new(args.p_lo_grid.clone(), args.p_hi_grid.clone())?,
+        &config,
+        &rule,
+        &Window {
+            start: args.test_start.clone(),
+            end: args.test_end.clone(),
+        },
+    )?;
+
+    let path = sweep::write_sweep(&report, &args.out)?;
+    println!("{}", path.display());
+    print_sweep_summary(&report);
+    Ok(())
+}
+
+fn print_sweep_summary(report: &SweepReport) {
+    println!(
+        "\n{:>6} {:>6} {:>11} {:>9} {:>8} {:>9} {:>6}",
+        "p_lo", "p_hi", "total_ret", "sharpe", "trades", "exposure", "ok"
+    );
+    for point in &report.grid {
+        println!(
+            "{:>6.2} {:>6.2} {:>10.2}% {:>9} {:>8} {:>9.3} {:>6}",
+            point.p_lo,
+            point.p_hi,
+            point.metrics.total_return * 100.0,
+            optional(point.metrics.sharpe),
+            point.metrics.n_trades,
+            point.metrics.exposure,
+            if point.admissible { "yes" } else { "NO" }
+        );
+    }
 }
 
 fn parse_timestamp(value: &str) -> Result<i64> {

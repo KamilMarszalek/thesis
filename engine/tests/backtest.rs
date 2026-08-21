@@ -176,6 +176,80 @@ fn check_reruns_are_identical(first: &Path, second: &Path) -> Result<()> {
     Ok(())
 }
 
+/// A one-by-one grid must reproduce the plain backtest exactly. The sweep computes the
+/// forward pass once and re-bands it; if that reuse were wrong, every swept number in the
+/// thesis would be wrong with it, and nothing else would notice.
+#[test]
+#[ignore = "requires an exported bundle and its labeled parquet"]
+fn a_single_point_sweep_reproduces_the_plain_backtest() -> Result<()> {
+    let bundle_dir = bundle_dir()?;
+    let symbol = bundle_dir
+        .file_name()
+        .and_then(|name| name.to_str())
+        .context("Bundle directory has no name")?
+        .to_string();
+    let data_path = data_dir()?.join(format!("{symbol}.parquet"));
+    let out = scratch_dir("sweep-invariant")?;
+
+    let status = Command::new(env!("CARGO_BIN_EXE_engine"))
+        .args(["backtest", "--bundle"])
+        .arg(&bundle_dir)
+        .arg("--data")
+        .arg(&data_path)
+        .arg("--out")
+        .arg(&out)
+        .args([
+            "--test-start",
+            TEST_START,
+            "--p-hi",
+            "0.55",
+            "--p-lo",
+            "0.45",
+        ])
+        .status()?;
+    anyhow::ensure!(status.success(), "engine backtest exited with {status}");
+
+    let status = Command::new(env!("CARGO_BIN_EXE_engine"))
+        .args(["sweep", "--bundle"])
+        .arg(&bundle_dir)
+        .arg("--data")
+        .arg(&data_path)
+        .arg("--out")
+        .arg(&out)
+        .args([
+            "--test-start",
+            TEST_START,
+            "--p-hi-grid",
+            "0.55",
+            "--p-lo-grid",
+            "0.45",
+        ])
+        .status()?;
+    anyhow::ensure!(status.success(), "engine sweep exited with {status}");
+
+    let reports = out.join(&symbol);
+    let plain = read_json(&reports.join("lstm_0.45_0.55.json"))?;
+    let swept = read_json(&reports.join("sweep.json"))?;
+
+    assert_eq!(swept["grid"].as_array().context("grid")?.len(), 1);
+    assert_eq!(
+        swept["grid"][0]["metrics"], plain["metrics"],
+        "a single-point sweep must reproduce the backtest metric for metric"
+    );
+    // Matches the order `sweep_command` constructs baselines in: BuyHold, SmaCrossover,
+    // RsiThreshold. The brief listed rsi before sma_crossover, which does not match that
+    // construction order and made this assertion fail; corrected here.
+    for (index, strategy) in ["buy_and_hold", "sma_crossover_24_168", "rsi_30_70"]
+        .iter()
+        .enumerate()
+    {
+        let baseline = read_json(&reports.join(format!("{strategy}.json")))?;
+        assert_eq!(swept["baselines"][index]["strategy"], *strategy);
+        assert_eq!(swept["baselines"][index]["metrics"], baseline["metrics"]);
+    }
+    Ok(())
+}
+
 fn run_cli(bundle: &Path, data: &Path, out: &Path) -> Result<()> {
     let status = Command::new(env!("CARGO_BIN_EXE_engine"))
         .arg("backtest")
