@@ -100,6 +100,30 @@ impl MarketData {
         })
     }
 
+    /// Drops every bar at or after `end_millis`. Half-open on purpose: together with
+    /// `slice_from_timestamp` it reproduces the boundaries of `split_data` in
+    /// `research/models/dataset.py`, where a bar exactly on the boundary belongs to the
+    /// later split.
+    pub fn slice_until_timestamp(&self, end_millis: i64) -> Result<Self> {
+        let end = self.timestamps.partition_point(|value| *value < end_millis);
+        if end == 0 {
+            anyhow::bail!(
+                "No bars before timestamp {end_millis}, first available bar is {}",
+                self.timestamps[0]
+            );
+        }
+        Ok(Self {
+            symbol: self.symbol.clone(),
+            timestamps: self.timestamps[..end].to_vec(),
+            open: self.open[..end].to_vec(),
+            high: self.high[..end].to_vec(),
+            low: self.low[..end].to_vec(),
+            close: self.close[..end].to_vec(),
+            rsi: self.rsi[..end].to_vec(),
+            features: self.features[..end].to_vec(),
+        })
+    }
+
     pub fn symbol(&self) -> &str {
         &self.symbol
     }
@@ -375,6 +399,43 @@ mod tests {
         assert!(market.slice_from_timestamp(5 * HOUR).is_err());
     }
 
+    #[test]
+    fn slice_until_timestamp_excludes_the_boundary_bar() {
+        let market = load(&valid_frame(5)).unwrap();
+
+        let sliced = market.slice_until_timestamp(3 * HOUR).unwrap();
+
+        assert_eq!(sliced.timestamps(), [0, HOUR, 2 * HOUR]);
+        assert_eq!(sliced.open(), [100.0, 101.0, 102.0]);
+        assert_eq!(sliced.features()[2], vec![0.0, 102.0]);
+        assert_eq!(sliced.symbol(), "BTCUSDT-1h");
+    }
+
+    #[test]
+    fn slice_until_timestamp_rejects_a_boundary_at_or_before_the_first_bar() {
+        let market = load(&valid_frame(5)).unwrap();
+
+        assert!(market.slice_until_timestamp(0).is_err());
+        assert!(market.slice_until_timestamp(-1).is_err());
+    }
+
+    #[test]
+    fn the_two_slices_compose_into_a_half_open_window() {
+        let market = load(&valid_frame(10)).unwrap();
+
+        let window = market
+            .slice_from_timestamp(3 * HOUR)
+            .unwrap()
+            .slice_until_timestamp(7 * HOUR)
+            .unwrap();
+
+        // Exactly like split_data: the lower bound is included, the upper one is not.
+        assert_eq!(
+            window.timestamps(),
+            [3 * HOUR, 4 * HOUR, 5 * HOUR, 6 * HOUR]
+        );
+    }
+
     type FrameCorruptor = fn(&mut DataFrame);
 
     fn drop_price_column(frame: &mut DataFrame) {
@@ -511,5 +572,20 @@ mod tests {
         assert_eq!(test_split.n_time_gaps(), 0);
         assert_eq!(test_split.timestamps()[167], 1_704_668_400_000); // 2024-01-07T23:00:00Z
         assert_eq!(test_split.timestamps()[168], 1_704_672_000_000); // 2024-01-08T00:00:00Z
+
+        // Validation split, matching split_data: [2023-01-01, 2024-01-01). Two bars short of
+        // a full year because of the three-hour gap on 2023-03-24.
+        let validation_split = market
+            .slice_from_timestamp(1_672_531_200_000)
+            .unwrap()
+            .slice_until_timestamp(1_704_067_200_000)
+            .unwrap();
+        assert_eq!(validation_split.len(), 8_758);
+        assert_eq!(validation_split.n_time_gaps(), 1);
+        assert_eq!(validation_split.timestamps()[0], 1_672_531_200_000); // 2023-01-01T00:00:00Z
+        assert!(
+            validation_split.timestamps()[validation_split.len() - 1] < 1_704_067_200_000,
+            "the test split's first bar must not leak into validation"
+        );
     }
 }
