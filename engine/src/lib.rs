@@ -5,5 +5,6 @@ pub mod lstm_strategy;
 pub mod market;
 pub mod metrics;
 pub mod model;
+pub mod report;
 pub mod scaler;
 pub mod strategy;
