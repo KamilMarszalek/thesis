@@ -28,6 +28,13 @@ crosscheck = [
     "pandas>=3.0.3",
     "pyarrow>=24.0.0",
 ]
+# Only plot_results.py needs these. Kept out of the default install so CI and the cross-check
+# environment stay slim.
+plots = [
+    "matplotlib>=3.11.0",
+    "pandas>=3.0.3",
+    "pyarrow>=24.0.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["research/tests"]
