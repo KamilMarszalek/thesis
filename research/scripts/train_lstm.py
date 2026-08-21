@@ -1,3 +1,4 @@
+import argparse
 import logging
 from dataclasses import asdict
 from pathlib import Path
@@ -5,22 +6,45 @@ from pathlib import Path
 import torch
 
 from research.models.constants import SEQUENCE_LENGTH
-from research.models.dataset import create_datasets
+from research.models.dataset import (
+    LABELED_DATA_DIR,
+    SCALERS_DIR,
+    TEST_START_DATE,
+    VAL_START_DATE,
+    create_datasets,
+)
 from research.models.lstm_config import LSTMArchConfig, LSTMTrainingConfig
 from research.models.lstm_model import LSTMModel
 from research.training.train import train_model
 
 ARTIFACTS_MODELS_DIR = Path("artifacts/models")
 
-if __name__ == "__main__":
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s  %(levelname)s  %(name)s  %(message)s",
-    )
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Train one LSTM per symbol over one split.")
+    parser.add_argument("--labeled-dir", type=Path, default=LABELED_DATA_DIR)
+    parser.add_argument("--models-dir", type=Path, default=ARTIFACTS_MODELS_DIR)
+    parser.add_argument("--scalers-dir", type=Path, default=SCALERS_DIR)
+    parser.add_argument("--val-start", default=VAL_START_DATE)
+    parser.add_argument("--test-start", default=TEST_START_DATE)
+    parser.add_argument("--embargo-bars", type=int, default=0)
+    parser.add_argument("--symbols", nargs="*", default=None)
+    return parser.parse_args()
+
+
+def main(args: argparse.Namespace) -> None:
     arch_config = LSTMArchConfig()
     training_config = LSTMTrainingConfig()
-    datasets = create_datasets(seq_length=SEQUENCE_LENGTH)
-    ARTIFACTS_MODELS_DIR.mkdir(parents=True, exist_ok=True)
+    datasets = create_datasets(
+        seq_length=SEQUENCE_LENGTH,
+        labeled_dir=args.labeled_dir,
+        scalers_dir=args.scalers_dir,
+        val_start=args.val_start,
+        test_start=args.test_start,
+        embargo_bars=args.embargo_bars,
+        symbols=args.symbols,
+    )
+    args.models_dir.mkdir(parents=True, exist_ok=True)
     for symbol, splits in datasets.items():
         for split_name, dataset in splits.items():
             logging.info("%s %s: %d samples", symbol, split_name, len(dataset))
@@ -46,9 +70,17 @@ if __name__ == "__main__":
             threshold=training_config.threshold,
         )
 
-        model_path = ARTIFACTS_MODELS_DIR / f"{symbol}_lstm.pt"
+        model_path = args.models_dir / f"{symbol}_lstm.pt"
         torch.save(
             {"state_dict": trained_model.state_dict(), "arch_config": asdict(arch_config)},
             model_path,
         )
         logging.info("Saved model to %s", model_path)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s  %(levelname)s  %(name)s  %(message)s",
+    )
+    main(parse_args())

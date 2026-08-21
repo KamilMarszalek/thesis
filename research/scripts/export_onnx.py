@@ -1,3 +1,4 @@
+import argparse
 import logging
 import sys
 from pathlib import Path
@@ -12,15 +13,23 @@ SCALERS_DIR = Path("artifacts/scalers")
 BUNDLES_DIR = Path("artifacts/bundles")
 LABELED_DATA_DIR = Path("data/labeled")
 
-if __name__ == "__main__":
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s  %(levelname)s  %(name)s  %(message)s",
-    )
 
-    dataframes = load_dataframes(LABELED_DATA_DIR)
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Export trained models as ONNX bundles.")
+    parser.add_argument("--labeled-dir", type=Path, default=LABELED_DATA_DIR)
+    parser.add_argument("--models-dir", type=Path, default=MODELS_DIR)
+    parser.add_argument("--scalers-dir", type=Path, default=SCALERS_DIR)
+    parser.add_argument("--bundles-dir", type=Path, default=BUNDLES_DIR)
+    parser.add_argument("--symbols", nargs="*", default=None)
+    return parser.parse_args()
+
+
+def main(args: argparse.Namespace) -> int:
+    dataframes = load_dataframes(args.labeled_dir)
+    if args.symbols is not None:
+        dataframes = {name: df for name, df in dataframes.items() if name in args.symbols}
     if not dataframes:
-        raise ValueError(f"No labeled Parquet files found in {LABELED_DATA_DIR}")
+        raise ValueError(f"No labeled Parquet files found in {args.labeled_dir}")
 
     failures: dict[str, Exception] = {}
     for symbol, df in dataframes.items():
@@ -28,9 +37,9 @@ if __name__ == "__main__":
             bundle_dir = export_symbol(
                 symbol,
                 df,
-                models_dir=MODELS_DIR,
-                scalers_dir=SCALERS_DIR,
-                bundles_dir=BUNDLES_DIR,
+                models_dir=args.models_dir,
+                scalers_dir=args.scalers_dir,
+                bundles_dir=args.bundles_dir,
                 seq_length=SEQUENCE_LENGTH,
                 horizon=HORIZON,
             )
@@ -41,6 +50,15 @@ if __name__ == "__main__":
 
     if failures:
         logging.error("Export finished with %d failure(s): %s", len(failures), list(failures))
-        sys.exit(1)
+        return 1
 
     logging.info("All %d symbol(s) exported successfully", len(dataframes))
+    return 0
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s  %(levelname)s  %(name)s  %(message)s",
+    )
+    sys.exit(main(parse_args()))
