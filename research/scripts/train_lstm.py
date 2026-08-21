@@ -25,6 +25,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--labeled-dir", type=Path, default=LABELED_DATA_DIR)
     parser.add_argument("--models-dir", type=Path, default=ARTIFACTS_MODELS_DIR)
     parser.add_argument("--scalers-dir", type=Path, default=SCALERS_DIR)
+    parser.add_argument("--train-start", default=None)
     parser.add_argument("--val-start", default=VAL_START_DATE)
     parser.add_argument("--test-start", default=TEST_START_DATE)
     parser.add_argument("--embargo-bars", type=int, default=0)
@@ -43,6 +44,7 @@ def main(args: argparse.Namespace) -> None:
         test_start=args.test_start,
         embargo_bars=args.embargo_bars,
         symbols=args.symbols,
+        train_start=args.train_start,
     )
     args.models_dir.mkdir(parents=True, exist_ok=True)
     for symbol, splits in datasets.items():

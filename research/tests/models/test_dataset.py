@@ -223,6 +223,26 @@ class TestCreateDatasetsForSymbol:
         assert poisoned.mean_[rsi] > 100.0, "the outlier has to land inside the plain scaler"
         assert embargoed.mean_[rsi] < 100.0, "the embargo must keep it out"
 
+    def test_train_start_bounds_the_train_split(self):
+        frame = self._labeled_frame(24 * 800)
+        kwargs = {"seq_length": 8, "val_start": "2023-01-01", "test_start": "2024-01-01"}
+
+        splits, _, _ = create_datasets_for_symbol(frame, train_start="2022-01-01", **kwargs)
+
+        lower = pd.Timestamp("2022-01-01", tz="UTC")
+        upper = pd.Timestamp("2023-01-01", tz="UTC")
+        expected_train = int(((frame.index >= lower) & (frame.index < upper)).sum())
+        assert len(splits["train"]) == expected_train - 8 + 1
+
+    def test_omitting_train_start_reproduces_the_unbounded_train_span(self):
+        frame = self._labeled_frame(24 * 800)
+        kwargs = {"seq_length": 8, "val_start": "2023-01-01", "test_start": "2024-01-01"}
+
+        explicit_none, _, _ = create_datasets_for_symbol(frame, train_start=None, **kwargs)
+        omitted, _, _ = create_datasets_for_symbol(frame, **kwargs)
+
+        assert len(explicit_none["train"]) == len(omitted["train"])
+
     def test_defaults_reproduce_the_frozen_phase_two_split(self):
         frame = self._labeled_frame(24 * 750)
 
