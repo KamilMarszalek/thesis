@@ -84,12 +84,25 @@ def test_parser_rejects_timestamp_outside_archive_month(tmp_path):
         load_agg_trade_archive(path)
 
 
-def test_parser_rejects_ambiguous_nested_csv_members(tmp_path):
+def test_parser_accepts_identical_nested_csv_members_and_prefers_root(tmp_path):
+    stem = "BTCUSDT-aggTrades-2024-01"
+    path = tmp_path / f"{stem}.zip"
+    root_payload = "1,100,1,1,1,1704067200000,False,True"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(f"{stem}.csv", root_payload)
+        archive.writestr(f"nested/{stem}.csv", root_payload)
+
+    result = load_agg_trade_archive(path)
+
+    assert result["agg_trade_id"].tolist() == [1]
+
+
+def test_parser_rejects_conflicting_nested_csv_members(tmp_path):
     stem = "BTCUSDT-aggTrades-2024-01"
     path = tmp_path / f"{stem}.zip"
     with ZipFile(path, "w") as archive:
         archive.writestr(f"{stem}.csv", "1,100,1,1,1,1704067200000,False,True")
-        archive.writestr(f"nested/{stem}.csv", "1,100,1,1,1,1704067200000,False,True")
+        archive.writestr(f"nested/{stem}.csv", "1,101,1,1,1,1704067200000,False,True")
 
-    with pytest.raises(ValueError, match="exactly one"):
+    with pytest.raises(ValueError, match="Conflicting copies"):
         list(iter_agg_trade_chunks(path))

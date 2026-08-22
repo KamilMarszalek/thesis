@@ -1,7 +1,7 @@
 import re
 from collections.abc import Iterator
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import numpy as np
 import pandas as pd
@@ -109,14 +109,31 @@ def normalize_agg_trades(
     return df.reset_index(drop=True)
 
 
-def _expected_csv_member(archive: ZipFile, archive_path: Path) -> str:
+def _expected_csv_member(archive: ZipFile, archive_path: Path) -> ZipInfo:
     expected_name = f"{archive_path.stem}.csv"
-    matches = [name for name in archive.namelist() if Path(name).name == expected_name]
-    if len(matches) != 1:
+    matches = [
+        info
+        for info in archive.infolist()
+        if not info.is_dir() and Path(info.filename).name == expected_name
+    ]
+    if not matches:
         raise ValueError(
-            f"Expected exactly one {expected_name} in {archive_path.name}, found {len(matches)}"
+            f"Expected {expected_name} in {archive_path.name}, found 0 matching files"
         )
-    return matches[0]
+    if len(matches) == 1:
+        return matches[0]
+
+    content_signatures = {(info.file_size, info.CRC) for info in matches}
+    if len(content_signatures) != 1:
+        raise ValueError(
+            f"Conflicting copies of {expected_name} in {archive_path.name}: "
+            f"found {len(matches)} files with different size or CRC"
+        )
+
+    # Some official Binance Vision archives contain the same CSV twice: once at
+    # the ZIP root and once below an internal collector path.  ZipInfo keeps the
+    # selected entry unambiguous even if a ZIP repeats the exact same filename.
+    return min(matches, key=lambda info: (info.filename != expected_name, info.filename))
 
 
 def iter_agg_trade_chunks(
