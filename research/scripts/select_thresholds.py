@@ -10,6 +10,7 @@ import pandas as pd
 from research.analysis.windows import generate_windows
 from research.scripts.walkforward import ENGINE_DIR, LABELED_DATA_DIR, WalkforwardPaths
 
+DESCRIPTION = "Pick thresholds on a validation sweep and score them on the test span."
 logger = logging.getLogger(__name__)
 
 
@@ -62,7 +63,7 @@ def selection_command(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--labeled-dir", type=Path, default=LABELED_DATA_DIR)
     parser.add_argument("--out", type=Path, default=Path("artifacts/walkforward"))
     parser.add_argument("--symbols", nargs="*", default=None)

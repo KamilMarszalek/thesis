@@ -195,9 +195,7 @@ def _validate_hourly_histogram(
     month: int,
 ) -> pd.DataFrame:
     if list(hourly.columns) != HOURLY_HISTOGRAM_COLUMNS:
-        raise ValueError(
-            f"Unexpected hourly histogram columns in {source}: {list(hourly.columns)}"
-        )
+        raise ValueError(f"Unexpected hourly histogram columns in {source}: {list(hourly.columns)}")
     if hourly.empty:
         raise ValueError(f"Hourly histogram is empty: {source}")
     if not pd.api.types.is_datetime64_any_dtype(hourly["hour"]):

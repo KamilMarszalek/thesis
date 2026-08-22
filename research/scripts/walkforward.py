@@ -27,6 +27,7 @@ REPORT_NAMES = (
     "sweep.json",
 )
 
+DESCRIPTION = "Run the frozen walk-forward schedule: one model per window."
 logger = logging.getLogger(__name__)
 
 
@@ -173,7 +174,7 @@ def run_window(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--labeled-dir", type=Path, default=LABELED_DATA_DIR)
     parser.add_argument("--out", type=Path, default=WALKFORWARD_DIR)
     parser.add_argument("--symbols", nargs="*", default=None)

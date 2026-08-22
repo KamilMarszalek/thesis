@@ -238,9 +238,7 @@ def test_monthly_archive_build_reuses_validated_histogram_cache(tmp_path: Path, 
 
     pd.testing.assert_frame_equal(first, second)
     cache = interim_dir / "BTCUSDT" / "2024-01-10bps.parquet"
-    cache_metadata = json.loads(
-        cache.with_suffix(".metadata.json").read_text(encoding="utf-8")
-    )
+    cache_metadata = json.loads(cache.with_suffix(".metadata.json").read_text(encoding="utf-8"))
     assert cache_metadata["archive_name"] == archive.name
     assert cache_metadata["cache_version"] == 1
 

@@ -22,6 +22,7 @@ METRIC_NAMES = (
     "sharpe_in_market",
 )
 
+DESCRIPTION = "Flatten the engine's per-run JSON reports into one tidy table."
 IDENTITY_COLUMNS = ["window_id", "symbol", "split", "variant", "strategy", "p_lo", "p_hi"]
 
 FROZEN_THRESHOLDS = (0.45, 0.55)
@@ -106,7 +107,7 @@ def build_table(root: Path, feature_set: str | None = None) -> pd.DataFrame:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--root", type=Path, default=Path("artifacts/walkforward"))
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--feature-set", default=None)

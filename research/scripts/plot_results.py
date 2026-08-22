@@ -15,6 +15,7 @@ from research.analysis.regimes import (  # noqa: E402
 
 BENCHMARK = "buy_and_hold"
 LSTM = "lstm_0.45_0.55"
+DESCRIPTION = "Draw the evaluation figures from results.csv and the engine equity curves."
 STRATEGIES = [LSTM, BENCHMARK, "sma_crossover_24_168", "rsi_30_70"]
 
 
@@ -116,7 +117,7 @@ def regime_figure(root: Path, labeled_dir: Path, out: Path) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=DESCRIPTION)
     parser.add_argument("--root", type=Path, default=Path("artifacts/walkforward"))
     parser.add_argument("--labeled-dir", type=Path, default=Path("data/labeled"))
     parser.add_argument("--out", type=Path, default=Path("artifacts/walkforward/figures"))
