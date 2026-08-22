@@ -12,6 +12,12 @@ data/raw/
 data/processed/
 data/features/
 data/labeled/
+data/interim/
+data/volume_profile/
+data/features_baseline/
+data/features_vp/
+data/features_experiments/
+data/labeled_vp/
 
 artifacts/models/
 artifacts/scalers/
@@ -21,6 +27,10 @@ artifacts/reports/
 artifacts/backtests*/
 artifacts/ci/
 artifacts/walkforward/
+artifacts/walkforward_vp/
+artifacts/bundles_vp/
+artifacts/models_vp/
+artifacts/scalers_vp/
 
 .superpowers/
 docs/

@@ -257,12 +257,27 @@ Invoke-Stage export 'Export ONNX bundles' {
 }
 
 Invoke-Stage parity 'Phase 1: Torch <-> ONNX parity in the Rust engine' {
-    Push-Location engine
-    try {
-        Invoke-Native @('cargo', 'test', '--locked', '--release', '--test', 'parity', '--', '--ignored')
+    # parity.rs falls back to artifacts/bundles when ENGINE_BUNDLE_DIR is unset, so without
+    # pointing it at this variant's bundles the VP run would verify the baseline's and pass.
+    if ($DryRun) {
+        Write-Host "    (one cargo test per bundle in $BundlesDir, via ENGINE_BUNDLE_DIR)" -ForegroundColor DarkGray
+        return
     }
-    finally {
-        Pop-Location
+    $bundles = Get-ChildItem -Path $BundlesDir -Directory -ErrorAction Stop
+    if (-not $bundles) {
+        throw "No bundles to verify in $BundlesDir"
+    }
+    foreach ($bundle in $bundles) {
+        $env:ENGINE_BUNDLE_DIR = (Resolve-Path $bundle.FullName).Path
+        Write-Host ("    bundle: {0}" -f $bundle.Name) -ForegroundColor DarkGray
+        Push-Location engine
+        try {
+            Invoke-Native @('cargo', 'test', '--locked', '--release', '--test', 'parity', '--', '--ignored')
+        }
+        finally {
+            Pop-Location
+            Remove-Item Env:\ENGINE_BUNDLE_DIR -ErrorAction SilentlyContinue
+        }
     }
 }
 
