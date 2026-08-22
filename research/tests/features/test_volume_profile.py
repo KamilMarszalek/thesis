@@ -172,3 +172,30 @@ def test_monthly_archive_build_writes_profiles_intermediate_and_metadata(tmp_pat
     metadata = json.loads(output.with_suffix(".metadata.json").read_text(encoding="utf-8"))
     assert metadata["windows_hours"] == [2]
     assert metadata["volume_weight"] == "base_quantity"
+    assert metadata["hours_without_trades"] == {}
+
+
+def test_monthly_archive_build_treats_hours_without_trades_as_empty(tmp_path: Path):
+    hours = pd.date_range("2024-01-01", "2024-02-01", freq="1h", inclusive="left", tz="UTC")
+    missing_hour = pd.Timestamp("2024-01-02 12:00", tz="UTC")
+    traded_hours = hours[hours != missing_hour]
+    rows = [
+        _row(index + 1, hour.value // 1_000_000, price="100.0", qty="1.0")
+        for index, hour in enumerate(traded_hours)
+    ]
+    archive = _archive(tmp_path, 2024, 1, rows)
+    output = tmp_path / "profiles" / "BTCUSDT-1h.parquet"
+
+    result = build_profiles_for_archives(
+        [archive],
+        interim_dir=tmp_path / "interim",
+        output_path=output,
+        windows=(1,),
+        chunksize=100,
+    )
+
+    assert len(result) == len(hours)
+    assert np.isnan(result.loc[missing_hour, "vp_poc_1h"])
+    assert np.isfinite(result.loc[missing_hour + pd.Timedelta(hours=1), "vp_poc_1h"])
+    metadata = json.loads(output.with_suffix(".metadata.json").read_text(encoding="utf-8"))
+    assert metadata["hours_without_trades"] == {"2024-01": 1}

@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 RAW_DATA_DIR = Path("data/raw/klines")
 RAW_AGG_TRADES_DIR = Path("data/raw/agg_trades")
-AGG_TRADES_MAX_WORKERS = 4
+AGG_TRADES_MAX_WORKERS = 1
 
 
 def _retrying_session() -> requests.Session:

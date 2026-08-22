@@ -287,6 +287,7 @@ def build_profiles_for_archives(
         value_area_fraction=value_area_fraction,
     )
     rows: list[dict[str, float | pd.Timestamp]] = []
+    hours_without_trades: dict[str, int] = {}
     symbol_interim = interim_dir / symbol
     symbol_interim.mkdir(parents=True, exist_ok=True)
 
@@ -296,12 +297,19 @@ def build_profiles_for_archives(
         month_start = pd.Timestamp(year=year, month=month, day=1, tz="UTC")
         month_end = month_start + pd.offsets.MonthBegin(1)
         expected_hours = pd.date_range(month_start, month_end, freq="1h", inclusive="left")
+        if hourly.empty:
+            raise ValueError(f"Archive {archive_path.name} contains no aggTrades")
         observed_hours = pd.DatetimeIndex(hourly["hour"].drop_duplicates())
         missing_hours = expected_hours.difference(observed_hours)
         if len(missing_hours) > 0:
-            raise ValueError(
-                f"Archive {archive_path.name} has {len(missing_hours)} hour(s) without trades; "
-                f"first missing hour is {missing_hours[0]}"
+            month_key = f"{year}-{month:02d}"
+            hours_without_trades[month_key] = len(missing_hours)
+            logger.warning(
+                "Archive %s has %d hour(s) without trades; first is %s. "
+                "Processing them as empty hourly histograms.",
+                archive_path.name,
+                len(missing_hours),
+                missing_hours[0],
             )
         interim_path = symbol_interim / f"{year}-{month:02d}-{bin_bps:g}bps.parquet"
         hourly.to_parquet(interim_path, index=False)
@@ -328,6 +336,7 @@ def build_profiles_for_archives(
         "windows_hours": list(windows),
         "volume_weight": "base_quantity",
         "row_semantics": "open_time=t uses trades in [t+1h-window,t+1h)",
+        "hours_without_trades": hours_without_trades,
     }
     with output_path.with_suffix(".metadata.json").open("w", encoding="utf-8") as file_handle:
         json.dump(metadata, file_handle, separators=(",", ":"), sort_keys=True)
