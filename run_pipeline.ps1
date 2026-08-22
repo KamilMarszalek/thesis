@@ -30,6 +30,13 @@
 .PARAMETER DryRun
     Print the stages and commands without executing anything.
 
+.PARAMETER LogFile
+    Transcript of the whole run, including child-process output. Appended, never
+    truncated - a multi-hour run's log is not worth losing to the next invocation.
+
+.PARAMETER NoLog
+    Run without writing a transcript.
+
 .EXAMPLE
     .\run_pipeline.ps1 -DryRun
     See what would run, in order, without touching anything.
@@ -56,7 +63,11 @@ param(
 
     [switch]$SkipDownload,
 
-    [switch]$DryRun
+    [switch]$DryRun,
+
+    [string]$LogFile = 'log.txt',
+
+    [switch]$NoLog
 )
 
 $ErrorActionPreference = 'Stop'
@@ -179,7 +190,7 @@ function Invoke-Native {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        & $exe @rest
+        & $exe @rest 2>&1 | ForEach-Object { Write-Host $_ }
     }
     finally {
         $ErrorActionPreference = $previous
@@ -208,6 +219,16 @@ if ($DryRun) {
 }
 
 $PipelineStarted = Get-Date
+
+$Transcribing = $false
+if (-not $NoLog -and -not $DryRun) {
+    Start-Transcript -Path $LogFile -Append | Out-Null
+    $Transcribing = $true
+    Write-Host ("=== run started {0:yyyy-MM-dd HH:mm:ss}  variant={1}  from={2}{3} ===" -f `
+            $PipelineStarted, $Variant, $From, $(if ($Only) { " only=$Only" } else { '' }))
+}
+
+try {
 
 Invoke-Stage download 'Download raw klines' {
     Invoke-Native @('uv', 'run', 'python', 'research/scripts/download_data.py')
@@ -355,6 +376,14 @@ $Total = (Get-Date) - $PipelineStarted
 
 Write-Host ""
 if ($Timings.Count -gt 0) {
-    $Timings | Format-Table -AutoSize
+    $Timings | Format-Table -AutoSize | Out-String | Write-Host
 }
 Write-Host ("Pipeline finished in {0:n1}s" -f $Total.TotalSeconds) -ForegroundColor Green
+
+}
+finally {
+    if ($Transcribing) {
+        Stop-Transcript | Out-Null
+        Write-Host ("Log appended to {0}" -f (Resolve-Path $LogFile).Path) -ForegroundColor DarkGray
+    }
+}
