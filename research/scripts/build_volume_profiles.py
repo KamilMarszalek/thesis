@@ -27,6 +27,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--bin-bps", type=float, default=DEFAULT_BIN_BPS)
     parser.add_argument("--value-area", type=float, default=DEFAULT_VALUE_AREA_FRACTION)
     parser.add_argument("--chunksize", type=int, default=1_000_000)
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=2,
+        help="Monthly ZIP archives processed concurrently (default: 2).",
+    )
+    parser.add_argument(
+        "--force-rebuild",
+        action="store_true",
+        help="Ignore validated monthly histogram caches and rebuild them from ZIP files.",
+    )
     return parser.parse_args()
 
 
@@ -48,6 +59,10 @@ def expected_archives(raw_dir: Path, symbol: str, start_year: int, end_year: int
 def main(args: argparse.Namespace) -> None:
     if args.start_year > args.end_year:
         raise ValueError("start-year must not exceed end-year")
+    if args.workers <= 0:
+        raise ValueError("workers must be positive")
+    if args.chunksize <= 0:
+        raise ValueError("chunksize must be positive")
     for symbol in args.symbols:
         archives = expected_archives(args.raw_dir, symbol, args.start_year, args.end_year)
         build_profiles_for_archives(
@@ -58,6 +73,8 @@ def main(args: argparse.Namespace) -> None:
             windows=DEFAULT_WINDOWS,
             value_area_fraction=args.value_area,
             chunksize=args.chunksize,
+            workers=args.workers,
+            force_rebuild=args.force_rebuild,
         )
 
 

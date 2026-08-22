@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import research.features.volume_profile as volume_profile_module
 from research.features.volume_profile import (
     LogPriceBinner,
     RollingVolumeProfile,
@@ -199,3 +200,145 @@ def test_monthly_archive_build_treats_hours_without_trades_as_empty(tmp_path: Pa
     assert np.isfinite(result.loc[missing_hour + pd.Timedelta(hours=1), "vp_poc_1h"])
     metadata = json.loads(output.with_suffix(".metadata.json").read_text(encoding="utf-8"))
     assert metadata["hours_without_trades"] == {"2024-01": 1}
+
+
+def test_monthly_archive_build_reuses_validated_histogram_cache(tmp_path: Path, monkeypatch):
+    hours = pd.date_range("2024-01-01", "2024-02-01", freq="1h", inclusive="left", tz="UTC")
+    rows = [
+        _row(index + 1, hour.value // 1_000_000, price="100.0", qty="1.0")
+        for index, hour in enumerate(hours)
+    ]
+    archive = _archive(tmp_path, 2024, 1, rows)
+    interim_dir = tmp_path / "interim"
+    first_output = tmp_path / "profiles" / "first.parquet"
+    second_output = tmp_path / "profiles" / "second.parquet"
+    first = build_profiles_for_archives(
+        [archive],
+        interim_dir=interim_dir,
+        output_path=first_output,
+        windows=(2,),
+        chunksize=100,
+    )
+
+    def fail_if_archive_is_read(*args, **kwargs):
+        raise AssertionError("validated cache should avoid parsing the ZIP again")
+
+    monkeypatch.setattr(
+        volume_profile_module,
+        "build_hourly_histogram",
+        fail_if_archive_is_read,
+    )
+    second = build_profiles_for_archives(
+        [archive],
+        interim_dir=interim_dir,
+        output_path=second_output,
+        windows=(2,),
+        chunksize=100,
+    )
+
+    pd.testing.assert_frame_equal(first, second)
+    cache = interim_dir / "BTCUSDT" / "2024-01-10bps.parquet"
+    cache_metadata = json.loads(
+        cache.with_suffix(".metadata.json").read_text(encoding="utf-8")
+    )
+    assert cache_metadata["archive_name"] == archive.name
+    assert cache_metadata["cache_version"] == 1
+
+
+def test_monthly_archive_build_adopts_validated_legacy_cache(tmp_path: Path, monkeypatch):
+    hours = pd.date_range("2024-01-01", "2024-02-01", freq="1h", inclusive="left", tz="UTC")
+    rows = [
+        _row(index + 1, hour.value // 1_000_000, price="100.0", qty="1.0")
+        for index, hour in enumerate(hours)
+    ]
+    archive = _archive(tmp_path, 2024, 1, rows)
+    interim_dir = tmp_path / "interim"
+    cache = interim_dir / "BTCUSDT" / "2024-01-10bps.parquet"
+    cache.parent.mkdir(parents=True)
+    build_hourly_histogram(archive, LogPriceBinner()).to_parquet(cache, index=False)
+
+    def fail_if_archive_is_read(*args, **kwargs):
+        raise AssertionError("validated legacy cache should avoid parsing the ZIP again")
+
+    monkeypatch.setattr(
+        volume_profile_module,
+        "build_hourly_histogram",
+        fail_if_archive_is_read,
+    )
+    result = build_profiles_for_archives(
+        [archive],
+        interim_dir=interim_dir,
+        output_path=tmp_path / "profiles" / "result.parquet",
+        windows=(2,),
+        chunksize=100,
+    )
+
+    assert len(result) == len(hours)
+    assert cache.with_suffix(".metadata.json").is_file()
+
+
+def test_force_rebuild_ignores_monthly_histogram_cache(tmp_path: Path, monkeypatch):
+    hours = pd.date_range("2024-01-01", "2024-02-01", freq="1h", inclusive="left", tz="UTC")
+    rows = [
+        _row(index + 1, hour.value // 1_000_000, price="100.0", qty="1.0")
+        for index, hour in enumerate(hours)
+    ]
+    archive = _archive(tmp_path, 2024, 1, rows)
+    interim_dir = tmp_path / "interim"
+    build_profiles_for_archives(
+        [archive],
+        interim_dir=interim_dir,
+        output_path=tmp_path / "profiles" / "first.parquet",
+        windows=(2,),
+        chunksize=100,
+    )
+
+    original = volume_profile_module.build_hourly_histogram
+    calls = 0
+
+    def counting_build(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(volume_profile_module, "build_hourly_histogram", counting_build)
+    build_profiles_for_archives(
+        [archive],
+        interim_dir=interim_dir,
+        output_path=tmp_path / "profiles" / "second.parquet",
+        windows=(2,),
+        chunksize=100,
+        force_rebuild=True,
+    )
+
+    assert calls == 1
+
+
+def test_monthly_histograms_can_be_materialized_in_parallel(tmp_path: Path):
+    january = _archive(
+        tmp_path,
+        2024,
+        1,
+        [_row(1, _timestamp("2024-01-01 00:00:00", "ms"))],
+    )
+    february = _archive(
+        tmp_path,
+        2024,
+        2,
+        [_row(2, _timestamp("2024-02-01 00:00:00", "ms"))],
+    )
+
+    result = build_profiles_for_archives(
+        [january, february],
+        interim_dir=tmp_path / "interim",
+        output_path=tmp_path / "profiles" / "result.parquet",
+        windows=(1,),
+        chunksize=100,
+        workers=2,
+    )
+
+    expected_hours = 31 * 24 + 29 * 24
+    assert len(result) == expected_hours
+    assert np.isfinite(result.iloc[0]["vp_poc_1h"])
+    assert np.isnan(result.iloc[1]["vp_poc_1h"])
+    assert np.isfinite(result.loc[pd.Timestamp("2024-02-01 00:00", tz="UTC"), "vp_poc_1h"])

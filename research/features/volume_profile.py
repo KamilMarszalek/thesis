@@ -1,10 +1,13 @@
 import json
 import logging
 import math
+import os
 from collections import defaultdict, deque
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
+from uuid import uuid4
 
 import numpy as np
 import pandas as pd
@@ -16,6 +19,14 @@ logger = logging.getLogger(__name__)
 DEFAULT_BIN_BPS = 10.0
 DEFAULT_VALUE_AREA_FRACTION = 0.70
 DEFAULT_WINDOWS = (24, 72, 168)
+INTERIM_CACHE_VERSION = 1
+HOURLY_HISTOGRAM_COLUMNS = [
+    "hour",
+    "bin_index",
+    "base_volume",
+    "quote_volume",
+    "trade_count",
+]
 
 
 @dataclass(frozen=True)
@@ -148,6 +159,189 @@ def build_hourly_histogram(
     )
 
 
+def _interim_metadata_path(interim_path: Path) -> Path:
+    return interim_path.with_suffix(".metadata.json")
+
+
+def _expected_interim_metadata(
+    archive_path: Path,
+    *,
+    symbol: str,
+    year: int,
+    month: int,
+    binner: LogPriceBinner,
+) -> dict[str, object]:
+    archive_stat = archive_path.stat()
+    return {
+        "cache_version": INTERIM_CACHE_VERSION,
+        "archive_name": archive_path.name,
+        "archive_size": archive_stat.st_size,
+        "archive_mtime_ns": archive_stat.st_mtime_ns,
+        "symbol": symbol,
+        "year": year,
+        "month": month,
+        "binning": "log_price",
+        "bin_bps": binner.bin_bps,
+        "anchor": binner.anchor,
+        "volume_weight": "base_quantity",
+    }
+
+
+def _validate_hourly_histogram(
+    hourly: pd.DataFrame,
+    *,
+    source: Path,
+    year: int,
+    month: int,
+) -> pd.DataFrame:
+    if list(hourly.columns) != HOURLY_HISTOGRAM_COLUMNS:
+        raise ValueError(
+            f"Unexpected hourly histogram columns in {source}: {list(hourly.columns)}"
+        )
+    if hourly.empty:
+        raise ValueError(f"Hourly histogram is empty: {source}")
+    if not pd.api.types.is_datetime64_any_dtype(hourly["hour"]):
+        raise ValueError(f"Hourly histogram timestamps are not datetimes: {source}")
+    if getattr(hourly["hour"].dt, "tz", None) is None:
+        raise ValueError(f"Hourly histogram timestamps are not timezone-aware: {source}")
+    hourly = hourly.copy()
+    hourly["hour"] = hourly["hour"].dt.tz_convert("UTC")
+
+    month_start = pd.Timestamp(year=year, month=month, day=1, tz="UTC")
+    month_end = month_start + pd.offsets.MonthBegin(1)
+    outside_month = (hourly["hour"] < month_start) | (hourly["hour"] >= month_end)
+    if outside_month.any():
+        raise ValueError(f"Hourly histogram contains a timestamp outside its month: {source}")
+    if (hourly["hour"] != hourly["hour"].dt.floor("1h")).any():
+        raise ValueError(f"Hourly histogram contains a non-hour boundary: {source}")
+    if hourly.duplicated(["hour", "bin_index"]).any():
+        raise ValueError(f"Hourly histogram contains duplicate hour/bin rows: {source}")
+
+    numeric_columns = ["bin_index", "base_volume", "quote_volume", "trade_count"]
+    numeric = hourly[numeric_columns].to_numpy(dtype=np.float64)
+    if not np.isfinite(numeric).all():
+        raise ValueError(f"Hourly histogram contains non-finite values: {source}")
+    if (hourly[["base_volume", "quote_volume"]] < 0).any(axis=None):
+        raise ValueError(f"Hourly histogram contains negative volume: {source}")
+    if (hourly["trade_count"] <= 0).any():
+        raise ValueError(f"Hourly histogram contains a non-positive trade count: {source}")
+    if not np.equal(hourly["bin_index"], np.floor(hourly["bin_index"])).all():
+        raise ValueError(f"Hourly histogram contains a non-integer bin index: {source}")
+    if not np.equal(hourly["trade_count"], np.floor(hourly["trade_count"])).all():
+        raise ValueError(f"Hourly histogram contains a non-integer trade count: {source}")
+    return hourly.sort_values(["hour", "bin_index"], kind="stable").reset_index(drop=True)
+
+
+def _load_validated_hourly_histogram(
+    interim_path: Path,
+    *,
+    year: int,
+    month: int,
+) -> pd.DataFrame:
+    return _validate_hourly_histogram(
+        pd.read_parquet(interim_path),
+        source=interim_path,
+        year=year,
+        month=month,
+    )
+
+
+def _write_interim_cache(
+    hourly: pd.DataFrame,
+    interim_path: Path,
+    metadata: dict[str, object],
+) -> None:
+    interim_path.parent.mkdir(parents=True, exist_ok=True)
+    metadata_path = _interim_metadata_path(interim_path)
+    token = f"{os.getpid()}-{uuid4().hex}"
+    temporary_parquet = interim_path.with_name(f".{interim_path.name}.{token}.tmp")
+    temporary_metadata = metadata_path.with_name(f".{metadata_path.name}.{token}.tmp")
+    try:
+        hourly.to_parquet(temporary_parquet, index=False)
+        with temporary_metadata.open("w", encoding="utf-8") as file_handle:
+            json.dump(metadata, file_handle, separators=(",", ":"), sort_keys=True)
+        os.replace(temporary_parquet, interim_path)
+        os.replace(temporary_metadata, metadata_path)
+    finally:
+        temporary_parquet.unlink(missing_ok=True)
+        temporary_metadata.unlink(missing_ok=True)
+
+
+def _load_reusable_interim(
+    archive_path: Path,
+    interim_path: Path,
+    *,
+    expected_metadata: dict[str, object],
+    year: int,
+    month: int,
+) -> pd.DataFrame | None:
+    if not interim_path.is_file():
+        return None
+    metadata_path = _interim_metadata_path(interim_path)
+    if metadata_path.is_file():
+        try:
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            logger.warning("Cannot read cache metadata %s: %s", metadata_path, error)
+            return None
+        if metadata != expected_metadata:
+            logger.info("Cache metadata changed; rebuilding %s", interim_path.name)
+            return None
+    elif interim_path.stat().st_mtime_ns < archive_path.stat().st_mtime_ns:
+        logger.info("Legacy cache predates its source archive; rebuilding %s", interim_path.name)
+        return None
+
+    try:
+        hourly = _load_validated_hourly_histogram(interim_path, year=year, month=month)
+    except (OSError, ValueError) as error:
+        logger.warning("Invalid hourly histogram cache %s: %s", interim_path, error)
+        return None
+
+    if not metadata_path.is_file():
+        logger.info("Adopting validated legacy cache: %s", interim_path)
+        _write_interim_cache(hourly, interim_path, expected_metadata)
+    else:
+        logger.info("Reusing hourly histogram cache: %s", interim_path)
+    return hourly
+
+
+def _materialize_monthly_histogram(
+    task: tuple[Path, Path, str, int, int, float, int, bool],
+) -> Path:
+    archive_path, interim_path, symbol, year, month, bin_bps, chunksize, force_rebuild = task
+    binner = LogPriceBinner(bin_bps=bin_bps)
+    metadata = _expected_interim_metadata(
+        archive_path,
+        symbol=symbol,
+        year=year,
+        month=month,
+        binner=binner,
+    )
+    if not force_rebuild:
+        cached = _load_reusable_interim(
+            archive_path,
+            interim_path,
+            expected_metadata=metadata,
+            year=year,
+            month=month,
+        )
+        if cached is not None:
+            return interim_path
+
+    logger.info("Building hourly aggTrades histogram: %s", archive_path.name)
+    hourly = build_hourly_histogram(archive_path, binner, chunksize=chunksize)
+    if hourly.empty:
+        raise ValueError(f"Archive {archive_path.name} contains no aggTrades")
+    hourly = _validate_hourly_histogram(
+        hourly,
+        source=archive_path,
+        year=year,
+        month=month,
+    )
+    _write_interim_cache(hourly, interim_path, metadata)
+    return interim_path
+
+
 class RollingVolumeProfile:
     def __init__(
         self,
@@ -276,11 +470,62 @@ def build_profiles_for_archives(
     windows: tuple[int, ...] = DEFAULT_WINDOWS,
     value_area_fraction: float = DEFAULT_VALUE_AREA_FRACTION,
     chunksize: int = 1_000_000,
+    workers: int = 1,
+    force_rebuild: bool = False,
 ) -> pd.DataFrame:
     if not archive_paths:
         raise ValueError("No aggTrades archives provided")
+    if workers <= 0:
+        raise ValueError("workers must be positive")
     symbol, parsed = _validate_consecutive_archives(archive_paths)
     binner = LogPriceBinner(bin_bps=bin_bps)
+    symbol_interim = interim_dir / symbol
+    symbol_interim.mkdir(parents=True, exist_ok=True)
+    tasks = [
+        (
+            archive_path,
+            symbol_interim / f"{year}-{month:02d}-{bin_bps:g}bps.parquet",
+            symbol,
+            year,
+            month,
+            bin_bps,
+            chunksize,
+            force_rebuild,
+        )
+        for archive_path, year, month in parsed
+    ]
+    logger.info(
+        "Preparing %d monthly histogram(s) for %s with %d worker(s)",
+        len(tasks),
+        symbol,
+        workers,
+    )
+    interim_paths: list[Path] = []
+    if workers == 1:
+        for position, task in enumerate(tasks, start=1):
+            interim_path = _materialize_monthly_histogram(task)
+            interim_paths.append(interim_path)
+            logger.info(
+                "Monthly histogram ready (%d/%d): %s",
+                position,
+                len(tasks),
+                interim_path.name,
+            )
+    else:
+        with ProcessPoolExecutor(max_workers=workers) as executor:
+            for position, interim_path in enumerate(
+                executor.map(_materialize_monthly_histogram, tasks),
+                start=1,
+            ):
+                interim_paths.append(interim_path)
+                logger.info(
+                    "Monthly histogram ready (%d/%d): %s",
+                    position,
+                    len(tasks),
+                    interim_path.name,
+                )
+
+    logger.info("Building chronological rolling Volume Profiles for %s", symbol)
     engine = RollingVolumeProfile(
         binner,
         windows=windows,
@@ -288,17 +533,12 @@ def build_profiles_for_archives(
     )
     rows: list[dict[str, float | pd.Timestamp]] = []
     hours_without_trades: dict[str, int] = {}
-    symbol_interim = interim_dir / symbol
-    symbol_interim.mkdir(parents=True, exist_ok=True)
 
-    for archive_path, year, month in parsed:
-        logger.info("Building hourly aggTrades histogram: %s", archive_path.name)
-        hourly = build_hourly_histogram(archive_path, binner, chunksize=chunksize)
+    for (archive_path, year, month), interim_path in zip(parsed, interim_paths, strict=True):
+        hourly = _load_validated_hourly_histogram(interim_path, year=year, month=month)
         month_start = pd.Timestamp(year=year, month=month, day=1, tz="UTC")
         month_end = month_start + pd.offsets.MonthBegin(1)
         expected_hours = pd.date_range(month_start, month_end, freq="1h", inclusive="left")
-        if hourly.empty:
-            raise ValueError(f"Archive {archive_path.name} contains no aggTrades")
         observed_hours = pd.DatetimeIndex(hourly["hour"].drop_duplicates())
         missing_hours = expected_hours.difference(observed_hours)
         if len(missing_hours) > 0:
@@ -311,8 +551,6 @@ def build_profiles_for_archives(
                 len(missing_hours),
                 missing_hours[0],
             )
-        interim_path = symbol_interim / f"{year}-{month:02d}-{bin_bps:g}bps.parquet"
-        hourly.to_parquet(interim_path, index=False)
         grouped = {
             cast(pd.Timestamp, hour): dict(
                 zip(group["bin_index"], group["base_volume"], strict=True)
@@ -337,6 +575,7 @@ def build_profiles_for_archives(
         "volume_weight": "base_quantity",
         "row_semantics": "open_time=t uses trades in [t+1h-window,t+1h)",
         "hours_without_trades": hours_without_trades,
+        "hourly_cache_version": INTERIM_CACHE_VERSION,
     }
     with output_path.with_suffix(".metadata.json").open("w", encoding="utf-8") as file_handle:
         json.dump(metadata, file_handle, separators=(",", ":"), sort_keys=True)
