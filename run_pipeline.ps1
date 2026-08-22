@@ -1,0 +1,334 @@
+<#
+.SYNOPSIS
+    Runs every phase of the thesis pipeline end to end, in order.
+
+.DESCRIPTION
+    PowerShell counterpart of run_parity_pipeline.sh, extended with the volume-profile
+    stages and the phase-3 walk-forward.
+
+    Feature building and alignment always produce BOTH variants, because align_feature_sets
+    needs both to trim them to a common index - comparing a baseline scored on more rows than
+    the volume-profile variant would not be a comparison. Everything downstream of alignment
+    runs for the variant named by -Variant.
+
+.PARAMETER Variant
+    Which feature set to carry through labels, training and evaluation.
+    baseline = the frozen 21-feature set; vp = baseline plus volume-profile features.
+
+.PARAMETER From
+    Start at this stage and run everything after it. Earlier stages are skipped, not re-run.
+
+.PARAMETER Only
+    Run just this one stage.
+
+.PARAMETER Symbols
+    Restrict training and evaluation to these symbols. Omit for all of them.
+
+.PARAMETER SkipDownload
+    Skip both download stages regardless of -From.
+
+.PARAMETER DryRun
+    Print the stages and commands without executing anything.
+
+.EXAMPLE
+    .\run_pipeline.ps1 -DryRun
+    See what would run, in order, without touching anything.
+
+.EXAMPLE
+    .\run_pipeline.ps1 -From profiles -Variant vp
+    Data is already downloaded and preprocessed; build profiles onward for the VP variant.
+
+.EXAMPLE
+    .\run_pipeline.ps1 -From walkforward -Symbols BTCUSDT-1h
+    Re-run only the phase-3 evaluation, for one symbol.
+#>
+
+[CmdletBinding()]
+param(
+    [ValidateSet('baseline', 'vp')]
+    [string]$Variant = 'baseline',
+
+    [string]$From = 'download',
+
+    [string]$Only,
+
+    [string[]]$Symbols,
+
+    [switch]$SkipDownload,
+
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = 'Stop'
+Set-Location -Path $PSScriptRoot
+
+# torch.onnx export writes non-ASCII to stdout and dies on the default Windows console
+# codepage. Every child process inherits this.
+$env:PYTHONIOENCODING = 'utf-8'
+
+$Stages = @(
+    'download'
+    'aggtrades'
+    'preprocess'
+    'validate'
+    'profiles'
+    'features'
+    'align'
+    'labels'
+    'train'
+    'export'
+    'parity'
+    'backtest'
+    'crosscheck'
+    'walkforward'
+    'select'
+    'aggregate'
+    'plots'
+)
+
+if ($Only) {
+    if ($Stages -notcontains $Only) {
+        throw "Unknown stage '$Only'. Valid stages: $($Stages -join ', ')"
+    }
+}
+if ($Stages -notcontains $From) {
+    throw "Unknown stage '$From'. Valid stages: $($Stages -join ', ')"
+}
+
+$FromIndex = [array]::IndexOf($Stages, $From)
+
+# Feature and label directories are per variant so the two experiments never overwrite
+# each other's data.
+$FeaturesBaseline = 'data/features_baseline'
+$FeaturesVp = 'data/features_vp'
+$AlignedRoot = 'data/features_experiments'
+
+if ($Variant -eq 'vp') {
+    $AlignedFeatures = "$AlignedRoot/volume_profile"
+    $LabeledDir = 'data/labeled_vp'
+    $WalkforwardDir = 'artifacts/walkforward_vp'
+    $BundlesDir = 'artifacts/bundles_vp'
+    $ModelsDir = 'artifacts/models_vp'
+    $ScalersDir = 'artifacts/scalers_vp'
+    $BacktestDir = 'artifacts/backtests_vp'
+}
+else {
+    $AlignedFeatures = "$AlignedRoot/baseline"
+    $LabeledDir = 'data/labeled'
+    $WalkforwardDir = 'artifacts/walkforward'
+    $BundlesDir = 'artifacts/bundles'
+    $ModelsDir = 'artifacts/models'
+    $ScalersDir = 'artifacts/scalers'
+    $BacktestDir = 'artifacts/backtests'
+}
+
+$Timings = [System.Collections.Generic.List[object]]::new()
+
+function Test-ShouldRun {
+    param([string]$Stage)
+
+    if ($Only) {
+        return $Stage -eq $Only
+    }
+    if ($SkipDownload -and ($Stage -eq 'download' -or $Stage -eq 'aggtrades')) {
+        return $false
+    }
+    return ([array]::IndexOf($Stages, $Stage) -ge $FromIndex)
+}
+
+function Invoke-Stage {
+    param(
+        [string]$Stage,
+        [string]$Label,
+        [scriptblock]$Action
+    )
+
+    if (-not (Test-ShouldRun -Stage $Stage)) {
+        Write-Host ("   -- skip [{0}] {1}" -f $Stage, $Label) -ForegroundColor DarkGray
+        return
+    }
+
+    Write-Host ""
+    Write-Host ("==> [{0}] {1}" -f $Stage, $Label) -ForegroundColor Cyan
+    $started = Get-Date
+    & $Action
+    $elapsed = (Get-Date) - $started
+    $Timings.Add([pscustomobject]@{
+            Stage   = $Stage
+            Seconds = [math]::Round($elapsed.TotalSeconds, 1)
+        })
+}
+
+function Invoke-Native {
+    param([string[]]$Command)
+
+    Write-Host ("    $ {0}" -f ($Command -join ' ')) -ForegroundColor DarkGray
+    if ($DryRun) {
+        return
+    }
+
+    $exe = $Command[0]
+    $rest = @()
+    if ($Command.Count -gt 1) {
+        $rest = $Command[1..($Command.Count - 1)]
+    }
+    & $exe @rest
+    if ($LASTEXITCODE -ne 0) {
+        throw "Command failed with exit code ${LASTEXITCODE}: $($Command -join ' ')"
+    }
+}
+
+function Get-SymbolArgs {
+    if ($Symbols) {
+        return @('--symbols') + $Symbols
+    }
+    return @()
+}
+
+foreach ($tool in @('uv', 'cargo')) {
+    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+        throw "Required tool '$tool' is not on PATH"
+    }
+}
+
+Write-Host ("Variant: {0}   labeled: {1}   walk-forward: {2}" -f $Variant, $LabeledDir, $WalkforwardDir)
+if ($DryRun) {
+    Write-Host "DRY RUN - nothing will be executed" -ForegroundColor Yellow
+}
+
+$PipelineStarted = Get-Date
+
+Invoke-Stage download 'Download raw klines' {
+    Invoke-Native @('uv', 'run', 'python', 'research/scripts/download_data.py')
+}
+
+Invoke-Stage aggtrades 'Download aggTrades archives (large; volume profile needs them)' {
+    Invoke-Native @('uv', 'run', 'python', 'research/scripts/download_agg_trades.py')
+}
+
+Invoke-Stage preprocess 'Preprocess raw -> processed' {
+    Invoke-Native @('uv', 'run', 'python', 'research/scripts/preprocess_data.py')
+}
+
+Invoke-Stage validate 'Validate processed data' {
+    Invoke-Native @('uv', 'run', 'python', 'research/scripts/validate_processed_data.py')
+}
+
+Invoke-Stage profiles 'Build rolling volume profiles from aggTrades' {
+    Invoke-Native @('uv', 'run', 'python', 'research/scripts/build_volume_profiles.py')
+}
+
+Invoke-Stage features 'Build both feature sets (baseline and volume profile)' {
+    Invoke-Native @('uv', 'run', 'python', 'research/build_features.py',
+        '--output', $FeaturesBaseline)
+    Invoke-Native @('uv', 'run', 'python', 'research/build_features.py',
+        '--output', $FeaturesVp,
+        '--volume-profile-dir', 'data/volume_profile')
+}
+
+Invoke-Stage align 'Trim both feature sets to a common index' {
+    Invoke-Native @('uv', 'run', 'python', 'research/scripts/align_feature_sets.py',
+        '--baseline', $FeaturesBaseline,
+        '--volume-profile', $FeaturesVp,
+        '--output-root', $AlignedRoot)
+}
+
+Invoke-Stage labels "Build labels for the '$Variant' variant" {
+    Invoke-Native @('uv', 'run', 'python', 'research/scripts/build_labels.py',
+        '--input', $AlignedFeatures,
+        '--output', $LabeledDir)
+}
+
+Invoke-Stage train 'Train the single-split model (phase 1/2 reference)' {
+    $command = @('uv', 'run', 'python', 'research/scripts/train_lstm.py',
+        '--labeled-dir', $LabeledDir,
+        '--models-dir', $ModelsDir,
+        '--scalers-dir', $ScalersDir) + (Get-SymbolArgs)
+    Invoke-Native $command
+}
+
+Invoke-Stage export 'Export ONNX bundles' {
+    $command = @('uv', 'run', 'python', 'research/scripts/export_onnx.py',
+        '--labeled-dir', $LabeledDir,
+        '--models-dir', $ModelsDir,
+        '--scalers-dir', $ScalersDir,
+        '--bundles-dir', $BundlesDir) + (Get-SymbolArgs)
+    Invoke-Native $command
+}
+
+Invoke-Stage parity 'Phase 1: Torch <-> ONNX parity in the Rust engine' {
+    Push-Location engine
+    try {
+        Invoke-Native @('cargo', 'test', '--locked', '--release', '--test', 'parity', '--', '--ignored')
+    }
+    finally {
+        Pop-Location
+    }
+}
+
+Invoke-Stage backtest 'Phase 2: single-window backtest against the baselines' {
+    if ($DryRun) {
+        Write-Host "    (one cargo run per bundle in $BundlesDir)" -ForegroundColor DarkGray
+        return
+    }
+    $bundles = Get-ChildItem -Path $BundlesDir -Directory -ErrorAction Stop
+    foreach ($bundle in $bundles) {
+        $data = Join-Path $LabeledDir "$($bundle.Name).parquet"
+        if (-not (Test-Path $data)) {
+            throw "Bundle $($bundle.Name) has no labeled data at $data"
+        }
+        Push-Location engine
+        try {
+            Invoke-Native @('cargo', 'run', '--release', '--locked', '--quiet', '--',
+                'backtest',
+                '--bundle', "../$BundlesDir/$($bundle.Name)",
+                '--data', "../$data",
+                '--out', "../$BacktestDir")
+        }
+        finally {
+            Pop-Location
+        }
+    }
+}
+
+Invoke-Stage crosscheck 'Cross-check the engine accounting against Python' {
+    Invoke-Native @('uv', 'run', 'python', 'research/scripts/crosscheck_backtest.py',
+        '--reports', $BacktestDir,
+        '--data', $LabeledDir)
+}
+
+Invoke-Stage walkforward 'Phase 3: walk-forward, one model per window' {
+    $command = @('uv', 'run', 'python', 'research/scripts/walkforward.py',
+        '--labeled-dir', $LabeledDir,
+        '--out', $WalkforwardDir) + (Get-SymbolArgs)
+    Invoke-Native $command
+}
+
+Invoke-Stage select 'Pick thresholds on each validation span, score them on its test span' {
+    $command = @('uv', 'run', 'python', 'research/scripts/select_thresholds.py',
+        '--labeled-dir', $LabeledDir,
+        '--out', $WalkforwardDir) + (Get-SymbolArgs)
+    Invoke-Native $command
+}
+
+Invoke-Stage aggregate 'Flatten every run into one tidy table' {
+    Invoke-Native @('uv', 'run', 'python', 'research/scripts/aggregate_results.py',
+        '--root', $WalkforwardDir,
+        '--feature-set', $Variant)
+}
+
+Invoke-Stage plots 'Draw the evaluation figures' {
+    Invoke-Native @('uv', 'sync', '--group', 'plots')
+    Invoke-Native @('uv', 'run', 'python', 'research/scripts/plot_results.py',
+        '--root', $WalkforwardDir,
+        '--labeled-dir', $LabeledDir,
+        '--out', "$WalkforwardDir/figures")
+}
+
+$Total = (Get-Date) - $PipelineStarted
+
+Write-Host ""
+if ($Timings.Count -gt 0) {
+    $Timings | Format-Table -AutoSize
+}
+Write-Host ("Pipeline finished in {0:n1}s" -f $Total.TotalSeconds) -ForegroundColor Green
