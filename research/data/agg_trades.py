@@ -117,9 +117,7 @@ def _expected_csv_member(archive: ZipFile, archive_path: Path) -> ZipInfo:
         if not info.is_dir() and Path(info.filename).name == expected_name
     ]
     if not matches:
-        raise ValueError(
-            f"Expected {expected_name} in {archive_path.name}, found 0 matching files"
-        )
+        raise ValueError(f"Expected {expected_name} in {archive_path.name}, found 0 matching files")
     if len(matches) == 1:
         return matches[0]
 
