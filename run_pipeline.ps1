@@ -172,7 +172,18 @@ function Invoke-Native {
     if ($Command.Count -gt 1) {
         $rest = $Command[1..($Command.Count - 1)]
     }
-    & $exe @rest
+
+    # cargo and uv write progress to stderr on success. Under $ErrorActionPreference = 'Stop'
+    # PowerShell turns any native stderr line into a terminating NativeCommandError, so a
+    # healthy build would abort the pipeline. The exit code is the real verdict.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $exe @rest
+    }
+    finally {
+        $ErrorActionPreference = $previous
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "Command failed with exit code ${LASTEXITCODE}: $($Command -join ' ')"
     }
