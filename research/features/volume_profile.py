@@ -608,8 +608,6 @@ def add_volume_profile_features(
         width = vah - val
         prefix = f"vp_{window}h"
         result[f"{prefix}_dist_poc_pct"] = (close - poc) / close
-        result[f"{prefix}_dist_vah_pct"] = (close - vah) / close
-        result[f"{prefix}_dist_val_pct"] = (close - val) / close
         result[f"{prefix}_va_width_pct"] = width / close
 
         position = (close - val) / width.where(width != 0)

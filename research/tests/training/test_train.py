@@ -7,7 +7,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from research.training import train as train_module
 from research.training.evaluate import EvaluationMetrics
-from research.training.train import train_model, train_one_epoch
+from research.training.train import resolve_device, train_model, train_one_epoch
 
 
 def _metrics(loss: float) -> EvaluationMetrics:
@@ -124,3 +124,21 @@ class TestTrainModelEarlyStopping:
         )
 
         assert epochs_run["count"] == 4
+
+
+class TestResolveDevice:
+    def test_auto_falls_back_to_cpu_when_cuda_is_absent(self, monkeypatch):
+        monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+
+        assert resolve_device("auto").type == "cpu"
+
+    def test_demanding_cuda_without_a_gpu_raises_instead_of_falling_back(self, monkeypatch):
+        monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+
+        with pytest.raises(RuntimeError, match="CUDA was requested"):
+            resolve_device("cuda")
+
+    def test_cpu_is_honoured_even_when_a_gpu_exists(self, monkeypatch):
+        monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+
+        assert resolve_device("cpu").type == "cpu"

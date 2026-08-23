@@ -12,6 +12,7 @@ from research.scripts.walkforward import ENGINE_DIR, LABELED_DATA_DIR, Walkforwa
 
 DESCRIPTION = "Pick thresholds on a validation sweep and score them on the test span."
 logger = logging.getLogger(__name__)
+FROZEN_LSTM_STEM = "lstm_0.45_0.55"
 
 
 def select_threshold(sweep_path: Path, objective: str = "sharpe") -> tuple[float, float]:
@@ -25,6 +26,15 @@ def select_threshold(sweep_path: Path, objective: str = "sharpe") -> tuple[float
         raise ValueError(f"{sweep_path}: no admissible grid point with a {objective}")
     best = max(candidates, key=lambda p: (p["metrics"][objective], -p["p_hi"], -p["p_lo"]))
     return best["p_lo"], best["p_hi"]
+
+
+def remove_stale_selected_reports(report_dir: Path) -> None:
+    if not report_dir.is_dir():
+        return
+    frozen_names = {f"{FROZEN_LSTM_STEM}.json", f"{FROZEN_LSTM_STEM}_equity.csv"}
+    for path in report_dir.glob("lstm_*"):
+        if path.is_file() and path.name not in frozen_names:
+            path.unlink()
 
 
 def selection_command(
@@ -80,6 +90,7 @@ def main(args: argparse.Namespace) -> int:
             if not sweep_path.is_file():
                 logger.warning("%s %s: no sweep, skipping", window.window_id, symbol)
                 continue
+            remove_stale_selected_reports(paths.backtests(window.window_id) / symbol)
             command = selection_command(sweep_path, window, symbol, paths, args.labeled_dir)
             logger.info("%s %s: %s", window.window_id, symbol, " ".join(command))
             subprocess.run(command, check=True)

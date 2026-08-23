@@ -99,8 +99,6 @@ class TestGetFeatureColumns:
     def test_includes_derived_volume_profile_features_in_order(self):
         vp_columns = [
             "vp_24h_dist_poc_pct",
-            "vp_24h_dist_vah_pct",
-            "vp_24h_dist_val_pct",
             "vp_24h_va_width_pct",
             "vp_24h_position",
         ]

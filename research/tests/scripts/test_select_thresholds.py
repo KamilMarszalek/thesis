@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from research.scripts.select_thresholds import select_threshold
+from research.scripts.select_thresholds import remove_stale_selected_reports, select_threshold
 
 
 def _metrics(sharpe: float, n_trades: int, exposure: float) -> dict:
@@ -129,3 +129,23 @@ class TestSelectThreshold:
 
         with pytest.raises(ValueError, match="admissible"):
             select_threshold(path)
+
+
+def test_stale_selected_reports_are_removed_without_touching_frozen_or_baselines(tmp_path):
+    names = [
+        "lstm_0.45_0.55.json",
+        "lstm_0.45_0.55_equity.csv",
+        "lstm_0.4_0.6.json",
+        "lstm_0.4_0.6_equity.csv",
+        "buy_and_hold.json",
+    ]
+    for name in names:
+        (tmp_path / name).write_text("stale", encoding="utf-8")
+
+    remove_stale_selected_reports(tmp_path)
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "buy_and_hold.json",
+        "lstm_0.45_0.55.json",
+        "lstm_0.45_0.55_equity.csv",
+    ]

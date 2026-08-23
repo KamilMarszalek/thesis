@@ -33,7 +33,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--embargo-bars", type=int, default=0)
     parser.add_argument("--symbols", nargs="*", default=None)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--learning-rate", type=float, default=None)
+    parser.add_argument("--patience", type=int, default=None)
+    parser.add_argument(
+        "--device",
+        choices=("auto", "cuda", "cpu"),
+        default="auto",
+        help="cuda fails fast when unavailable, instead of quietly training on the CPU.",
+    )
     return parser.parse_args()
+
 
 
 def set_random_seed(seed: int) -> None:
@@ -48,6 +57,16 @@ def main(args: argparse.Namespace) -> None:
     set_random_seed(args.seed)
     arch_config = LSTMArchConfig()
     training_config = LSTMTrainingConfig()
+    if args.learning_rate is not None:
+        training_config.learning_rate = args.learning_rate
+    if args.patience is not None:
+        training_config.patience = args.patience
+    logging.info(
+        "Training config: lr=%s patience=%s weight_decay=%s",
+        training_config.learning_rate,
+        training_config.patience,
+        training_config.weight_decay,
+    )
     datasets = create_datasets(
         seq_length=SEQUENCE_LENGTH,
         labeled_dir=args.labeled_dir,
@@ -86,6 +105,7 @@ def main(args: argparse.Namespace) -> None:
             patience=training_config.patience,
             min_delta=training_config.min_delta,
             threshold=training_config.threshold,
+            device=args.device,
         )
 
         model_path = args.models_dir / f"{symbol}_lstm.pt"

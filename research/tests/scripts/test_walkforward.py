@@ -111,3 +111,43 @@ class TestIsComplete:
             (reports / name).write_text("{}", encoding="utf-8")
 
         assert is_complete(WINDOW, "BTCUSDT-1h", paths)
+
+
+class TestTrainingHyperparameters:
+    def _train_command(self, **kwargs) -> list[str]:
+        return plan_commands(
+            WINDOW,
+            "BTCUSDT-1h",
+            WalkforwardPaths(root=Path("wf")),
+            Path("data/labeled"),
+            **kwargs,
+        )[0]
+
+    def test_the_frozen_configuration_passes_no_overrides(self):
+        train = self._train_command()
+
+        assert "--learning-rate" not in train
+        assert "--patience" not in train
+
+    def test_an_override_reaches_the_training_command(self):
+        train = self._train_command(learning_rate=1e-4, patience=20)
+
+        assert train[train.index("--learning-rate") + 1] == "0.0001"
+        assert train[train.index("--patience") + 1] == "20"
+
+    def test_each_override_travels_independently(self):
+        only_rate = self._train_command(learning_rate=3e-5)
+        only_patience = self._train_command(patience=30)
+
+        assert "--learning-rate" in only_rate and "--patience" not in only_rate
+        assert "--patience" in only_patience and "--learning-rate" not in only_patience
+
+    def test_the_device_defaults_to_auto(self):
+        train = self._train_command()
+
+        assert train[train.index("--device") + 1] == "auto"
+
+    def test_demanding_cuda_reaches_the_training_command(self):
+        train = self._train_command(device="cuda")
+
+        assert train[train.index("--device") + 1] == "cuda"

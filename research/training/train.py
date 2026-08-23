@@ -10,6 +10,18 @@ from research.training.evaluate import EvaluationMetrics, evaluate_model
 logger = logging.getLogger(__name__)
 
 
+def resolve_device(requested: str) -> torch.device:
+    """Fail loudly when GPU training was asked for and is not available."""
+    if requested == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError(
+            "CUDA was requested but torch reports it unavailable. "
+            f"Installed build: {torch.__version__}"
+        )
+    if requested == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    return torch.device(requested)
+
+
 def train_one_epoch(
     model: nn.Module,
     train_loader: DataLoader,
@@ -54,8 +66,9 @@ def train_model(
     min_delta: float = 1e-4,
     threshold: float = 0.5,
     weight_decay: float = 0.0,
+    device: str = "auto",
 ) -> nn.Module:
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = resolve_device(device)
     logger.info("Using device: %s", device)
 
     model.to(device)

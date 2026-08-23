@@ -141,6 +141,11 @@ def test_derived_features_are_finite_and_raw_levels_are_removed():
     result = add_volume_profile_features(frame, profiles, windows=(1,))
 
     assert "vp_poc_1h" not in result
+    assert result.filter(like="vp_").columns.tolist() == [
+        "vp_1h_dist_poc_pct",
+        "vp_1h_va_width_pct",
+        "vp_1h_position",
+    ]
     assert result.iloc[0]["vp_1h_dist_poc_pct"] == pytest.approx(0.0)
     assert result.iloc[0]["vp_1h_va_width_pct"] == pytest.approx(0.1)
     assert result.iloc[0]["vp_1h_position"] == pytest.approx(0.5)
