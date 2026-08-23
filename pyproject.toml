@@ -36,6 +36,19 @@ plots = [
     "pyarrow>=24.0.0",
 ]
 
+# RTX 50-series is Blackwell (sm_120) and needs CUDA >= 12.8, so cu126 would install and then
+# fail with "no kernel image is available for execution on the device". For cp314/Windows the
+# only torch 2.13.0 builds published are cu126 and cu130; cu130 is the one that covers sm_120.
+# Scoped to win32 because the default PyPI wheel already carries CUDA on Linux - WSL and the
+# ubuntu CI runners must keep resolving exactly as they do today.
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32'" }]
+
 [tool.pytest.ini_options]
 testpaths = ["research/tests"]
 
