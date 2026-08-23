@@ -30,6 +30,25 @@
 .PARAMETER DryRun
     Print the stages and commands without executing anything.
 
+.PARAMETER Tag
+    Suffix for every label and artifact directory, so an experiment cannot overwrite the
+    frozen baseline. Required in practice for anything that is not the frozen configuration.
+
+.PARAMETER LearningRate
+    Override the frozen learning rate for both the single-split and walk-forward training.
+
+.PARAMETER Patience
+    Override the frozen early-stopping patience.
+
+.PARAMETER Device
+    auto (default), cuda or cpu. 'cuda' fails fast when torch reports no GPU, instead of
+    silently training on the CPU for hours - which is exactly how a whole walk-forward run
+    was spent before anyone read the log.
+
+.PARAMETER LabelThreshold
+    Log return a bar must exceed to be labelled positive. 0 is the frozen setting; 0.01
+    labels only moves above one percent, which raises the signal-to-noise of the label.
+
 .PARAMETER LogFile
     Transcript of the whole run, including child-process output. Appended, never
     truncated - a multi-hour run's log is not worth losing to the next invocation.
@@ -64,6 +83,17 @@ param(
     [switch]$SkipDownload,
 
     [switch]$DryRun,
+
+    [string]$Tag,
+
+    [double]$LearningRate,
+
+    [int]$Patience,
+
+    [ValidateSet('auto', 'cuda', 'cpu')]
+    [string]$Device = 'auto',
+
+    [double]$LabelThreshold,
 
     [string]$LogFile = 'log.txt',
 
@@ -131,6 +161,34 @@ else {
     $ModelsDir = 'artifacts/models'
     $ScalersDir = 'artifacts/scalers'
     $BacktestDir = 'artifacts/backtests'
+}
+
+if ($Tag) {
+    foreach ($name in 'LabeledDir', 'WalkforwardDir', 'BundlesDir', 'ModelsDir', 'ScalersDir', 'BacktestDir') {
+        Set-Variable -Name $name -Value ("{0}_{1}" -f (Get-Variable -Name $name -ValueOnly), $Tag)
+    }
+}
+
+# Only forward an override the caller actually set, so an unset switch keeps the frozen value
+# rather than passing PowerShell's zero default as a real learning rate.
+function Format-Invariant {
+    param([double]$Value)
+    return $Value.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+$TrainingOverrides = @()
+if ($PSBoundParameters.ContainsKey('LearningRate')) {
+    $TrainingOverrides += @('--learning-rate', (Format-Invariant $LearningRate))
+}
+if ($PSBoundParameters.ContainsKey('Patience')) {
+    $TrainingOverrides += @('--patience', $Patience.ToString())
+}
+if ($Device -ne 'auto') {
+    $TrainingOverrides += @('--device', $Device)
+}
+$LabelOverrides = @()
+if ($PSBoundParameters.ContainsKey('LabelThreshold')) {
+    $LabelOverrides += @('--threshold', (Format-Invariant $LabelThreshold))
 }
 
 $Timings = [System.Collections.Generic.List[object]]::new()
@@ -214,6 +272,9 @@ foreach ($tool in @('uv', 'cargo')) {
 }
 
 Write-Host ("Variant: {0}   labeled: {1}   walk-forward: {2}" -f $Variant, $LabeledDir, $WalkforwardDir)
+if ($TrainingOverrides -or $LabelOverrides) {
+    Write-Host ("Overrides: {0}" -f (($TrainingOverrides + $LabelOverrides) -join ' ')) -ForegroundColor Yellow
+}
 if ($DryRun) {
     Write-Host "DRY RUN - nothing will be executed" -ForegroundColor Yellow
 }
@@ -266,16 +327,16 @@ Invoke-Stage align 'Trim both feature sets to a common index' {
 }
 
 Invoke-Stage labels "Build labels for the '$Variant' variant" {
-    Invoke-Native @('uv', 'run', 'python', 'research/scripts/build_labels.py',
-        '--input', $AlignedFeatures,
-        '--output', $LabeledDir)
+    Invoke-Native (@('uv', 'run', 'python', 'research/scripts/build_labels.py',
+            '--input', $AlignedFeatures,
+            '--output', $LabeledDir) + $LabelOverrides)
 }
 
 Invoke-Stage train 'Train the single-split model (phase 1/2 reference)' {
     $command = @('uv', 'run', 'python', 'research/scripts/train_lstm.py',
         '--labeled-dir', $LabeledDir,
         '--models-dir', $ModelsDir,
-        '--scalers-dir', $ScalersDir) + (Get-SymbolArgs)
+        '--scalers-dir', $ScalersDir) + (Get-SymbolArgs) + $TrainingOverrides
     Invoke-Native $command
 }
 
@@ -348,6 +409,12 @@ Invoke-Stage walkforward 'Phase 3: walk-forward, one model per window' {
     $command = @('uv', 'run', 'python', 'research/scripts/walkforward.py',
         '--labeled-dir', $LabeledDir,
         '--out', $WalkforwardDir) + (Get-SymbolArgs)
+    # Earlier stages may have changed the feature contract while leaving complete-looking
+    # reports behind. In that case every window must be retrained instead of being skipped.
+    if (-not $Only -and $FromIndex -lt [array]::IndexOf($Stages, 'walkforward')) {
+        $command += '--force'
+    }
+    $command += $TrainingOverrides
     Invoke-Native $command
 }
 
