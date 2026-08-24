@@ -1,1 +1,1 @@
-HORIZON = 24
+HORIZON = 1
