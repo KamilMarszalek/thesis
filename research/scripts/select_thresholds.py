@@ -83,6 +83,8 @@ def parse_args() -> argparse.Namespace:
 def main(args: argparse.Namespace) -> int:
     paths = WalkforwardPaths(root=args.out)
     symbols = args.symbols or sorted(path.stem for path in args.labeled_dir.glob("*.parquet"))
+    selected = 0
+    without_admissible: list[str] = []
     for symbol in symbols:
         index = pd.read_parquet(args.labeled_dir / f"{symbol}.parquet", columns=["close"]).index
         for window in generate_windows(index.min(), index.max()):
@@ -91,9 +93,24 @@ def main(args: argparse.Namespace) -> int:
                 logger.warning("%s %s: no sweep, skipping", window.window_id, symbol)
                 continue
             remove_stale_selected_reports(paths.backtests(window.window_id) / symbol)
-            command = selection_command(sweep_path, window, symbol, paths, args.labeled_dir)
+            try:
+                command = selection_command(sweep_path, window, symbol, paths, args.labeled_dir)
+            except ValueError as exc:
+                without_admissible.append(f"{window.window_id}/{symbol}")
+                logger.warning("%s %s: %s", window.window_id, symbol, exc)
+                continue
             logger.info("%s %s: %s", window.window_id, symbol, " ".join(command))
             subprocess.run(command, check=True)
+            selected += 1
+
+    logger.info("Thresholds selected for %d window/symbol pair(s)", selected)
+    if without_admissible:
+        logger.warning(
+            "No admissible configuration in %d of %d pair(s): %s",
+            len(without_admissible),
+            selected + len(without_admissible),
+            ", ".join(without_admissible),
+        )
     return 0
 
 

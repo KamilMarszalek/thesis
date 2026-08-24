@@ -44,7 +44,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-
 def set_random_seed(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)

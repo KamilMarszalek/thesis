@@ -149,3 +149,76 @@ def test_stale_selected_reports_are_removed_without_touching_frozen_or_baselines
         "lstm_0.45_0.55.json",
         "lstm_0.45_0.55_equity.csv",
     ]
+
+
+class TestMainSurvivesWindowsWithNothingAdmissible:
+    def _tree(self, tmp_path, admissible_windows):
+        import pandas as pd
+
+        labeled = tmp_path / "labeled"
+        labeled.mkdir()
+        index = pd.DatetimeIndex(["2019-01-08", "2025-12-30 23:00"], tz="UTC")
+        pd.DataFrame({"close": [1.0, 2.0]}, index=index).to_parquet(labeled / "BTCUSDT-1h.parquet")
+
+        out = tmp_path / "wf"
+        for window_id in [
+            "w1_2023H1",
+            "w2_2023H2",
+            "w3_2024H1",
+            "w4_2024H2",
+            "w5_2025H1",
+            "w6_2025H2",
+        ]:
+            directory = out / "backtests" / window_id / "BTCUSDT-1h"
+            directory.mkdir(parents=True)
+            good = window_id in admissible_windows
+            _sweep(
+                directory.parent,
+                [
+                    {
+                        "p_lo": 0.45,
+                        "p_hi": 0.55,
+                        "metrics": _metrics(0.8, 40 if good else 2, 0.7 if good else 0.01),
+                        "admissible": good,
+                    }
+                ],
+            )
+            (directory.parent / "sweep.json").replace(directory / "sweep.json")
+        return labeled, out
+
+    def _run(self, tmp_path, monkeypatch, admissible_windows):
+        import argparse
+
+        from research.scripts import select_thresholds
+
+        calls = []
+        monkeypatch.setattr(
+            select_thresholds.subprocess, "run", lambda command, **kw: calls.append(command)
+        )
+        labeled, out = self._tree(tmp_path, admissible_windows)
+        code = select_thresholds.main(
+            argparse.Namespace(labeled_dir=labeled, out=out, symbols=["BTCUSDT-1h"])
+        )
+        return code, calls
+
+    def test_a_window_without_an_admissible_point_does_not_stop_the_others(
+        self, tmp_path, monkeypatch
+    ):
+        code, calls = self._run(tmp_path, monkeypatch, {"w3_2024H1", "w5_2025H1"})
+
+        assert code == 0
+        assert len(calls) == 2
+
+    def test_no_admissible_point_anywhere_still_returns_cleanly(self, tmp_path, monkeypatch):
+        code, calls = self._run(tmp_path, monkeypatch, set())
+
+        assert code == 0
+        assert calls == []
+
+    def test_the_skipped_windows_are_reported(self, tmp_path, monkeypatch, caplog):
+        import logging
+
+        with caplog.at_level(logging.WARNING):
+            self._run(tmp_path, monkeypatch, {"w1_2023H1"})
+
+        assert "No admissible configuration in 5 of 6" in caplog.text
