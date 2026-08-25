@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from pathlib import Path
 
 import joblib
@@ -171,4 +172,39 @@ def create_datasets_for_symbol(
         },
         feature_cols,
         scaler,
+    )
+
+
+@dataclass(frozen=True)
+class TabularSplit:
+    train_x: np.ndarray
+    train_y: np.ndarray
+    val_x: np.ndarray
+    val_y: np.ndarray
+    train_index: pd.DatetimeIndex
+    val_index: pd.DatetimeIndex
+    feature_cols: list[str]
+
+
+def create_tabular_split(
+    df: pd.DataFrame,
+    val_start: str,
+    test_start: str,
+    embargo_bars: int = 0,
+    train_start: str | None = None,
+) -> TabularSplit:
+    if train_start is not None:
+        df = df[df.index >= train_start]
+    train_df, val_df, _ = split_data(df, val_start, test_start)
+    train_df = apply_embargo(train_df, embargo_bars)
+    val_df = apply_embargo(val_df, embargo_bars)
+    feature_cols = get_feature_columns(train_df)
+    return TabularSplit(
+        train_x=train_df[feature_cols].to_numpy(dtype=np.float64),
+        train_y=train_df[TARGET_COL].to_numpy(),
+        val_x=val_df[feature_cols].to_numpy(dtype=np.float64),
+        val_y=val_df[TARGET_COL].to_numpy(),
+        train_index=train_df.index,
+        val_index=val_df.index,
+        feature_cols=feature_cols,
     )

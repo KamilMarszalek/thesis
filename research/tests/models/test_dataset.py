@@ -6,6 +6,7 @@ import torch
 from research.models.dataset import (
     CryptoDataset,
     create_datasets_for_symbol,
+    create_tabular_split,
     get_feature_columns,
     normalize_data,
     split_data,
@@ -263,3 +264,59 @@ class TestCreateDatasetsForSymbol:
         splits_default, _, _ = create_datasets_for_symbol(frame, seq_length=8)
 
         assert len(splits_default["train"]) == len(splits_explicit["train"])
+
+
+class TestCreateTabularSplit:
+    def _labeled_frame(self, periods: int = 400) -> pd.DataFrame:
+        index = pd.date_range("2022-12-01", periods=periods, freq="1h", tz="UTC")
+        rng = np.random.default_rng(0)
+        return pd.DataFrame(
+            {
+                "close": rng.normal(size=periods),
+                "log_return_1h": rng.normal(size=periods),
+                "rsi": rng.normal(size=periods),
+                "target": rng.integers(0, 2, size=periods).astype("int8"),
+                "future_return": rng.normal(size=periods),
+            },
+            index=index,
+        )
+
+    def test_the_embargo_removes_the_last_bars_of_the_training_span(self):
+        df = self._labeled_frame()
+        val_start = df.index[200].isoformat()
+        test_start = df.index[300].isoformat()
+
+        without = create_tabular_split(df, val_start, test_start, embargo_bars=0)
+        with_embargo = create_tabular_split(df, val_start, test_start, embargo_bars=12)
+
+        assert len(with_embargo.train_x) == len(without.train_x) - 12
+
+    def test_no_training_row_survives_into_the_validation_span(self):
+        df = self._labeled_frame()
+        val_start = df.index[200]
+        test_start = df.index[300]
+
+        split = create_tabular_split(df, val_start.isoformat(), test_start.isoformat(), 12)
+
+        assert split.train_index.max() < val_start
+        assert split.val_index.min() >= val_start
+
+    def test_the_columns_match_what_the_sequence_pipeline_feeds_the_network(self):
+        df = self._labeled_frame()
+        val_start = df.index[200].isoformat()
+        test_start = df.index[300].isoformat()
+
+        split = create_tabular_split(df, val_start, test_start, embargo_bars=0)
+
+        assert split.feature_cols == get_feature_columns(df)
+        assert split.train_x.shape[1] == len(split.feature_cols)
+
+    def test_targets_line_up_with_their_own_rows(self):
+        df = self._labeled_frame()
+        val_start = df.index[200].isoformat()
+        test_start = df.index[300].isoformat()
+
+        split = create_tabular_split(df, val_start, test_start, embargo_bars=0)
+
+        expected = df.loc[split.val_index, "target"].to_numpy()
+        assert np.array_equal(split.val_y, expected)

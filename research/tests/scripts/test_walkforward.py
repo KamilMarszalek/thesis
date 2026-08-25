@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from research.analysis.windows import generate_windows
+from research.analysis.windows import EMBARGO_BARS, generate_windows
 from research.scripts.walkforward import WalkforwardPaths, is_complete, plan_commands
 
 WINDOW = generate_windows(
@@ -45,7 +45,7 @@ class TestPlanCommands:
         assert "--val-start" in train
         assert train[train.index("--val-start") + 1] == "2022-07-01"
         assert train[train.index("--test-start") + 1] == "2023-01-01"
-        assert train[train.index("--embargo-bars") + 1] == "24"
+        assert train[train.index("--embargo-bars") + 1] == str(EMBARGO_BARS)
         assert train[train.index("--seed") + 1] == "0"
 
     def test_training_is_bound_to_the_window_train_start(self):

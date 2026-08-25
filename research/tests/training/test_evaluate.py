@@ -1,9 +1,14 @@
+import numpy as np
 import pytest
 import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from research.training.evaluate import _safe_divide, evaluate_model
+from research.training.evaluate import (
+    _safe_divide,
+    evaluate_model,
+    metrics_from_probabilities,
+)
 
 
 class _LogitPassthroughModel(nn.Module):
@@ -76,3 +81,65 @@ class TestEvaluateModel:
 
         with pytest.raises(ValueError, match="empty data loader"):
             self._evaluate(loader)
+
+
+class TestMetricsFromProbabilities:
+    LOGITS = [2.5, -1.0, 0.25, -3.0, 0.75, -0.5, 4.0, -2.0]
+    TARGETS = [1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0]
+
+    def _both_paths(self, threshold: float = 0.5):
+        from_network = evaluate_model(
+            model=_LogitPassthroughModel(),
+            data_loader=_loader(self.LOGITS, self.TARGETS),
+            criterion=nn.BCEWithLogitsLoss(),
+            device=torch.device("cpu"),
+            threshold=threshold,
+        )
+        probabilities = torch.sigmoid(torch.tensor(self.LOGITS)).numpy()
+        from_probabilities = metrics_from_probabilities(
+            probabilities, np.array(self.TARGETS), threshold=threshold
+        )
+        return from_network, from_probabilities
+
+    def test_the_confusion_matrix_matches_the_network_path(self):
+        network, probabilities = self._both_paths()
+
+        assert (
+            probabilities.true_positives,
+            probabilities.false_positives,
+            probabilities.true_negatives,
+            probabilities.false_negatives,
+        ) == (
+            network.true_positives,
+            network.false_positives,
+            network.true_negatives,
+            network.false_negatives,
+        )
+
+    def test_the_loss_matches_the_network_path(self):
+        network, probabilities = self._both_paths()
+        assert probabilities.loss == pytest.approx(network.loss, rel=1e-6)
+
+    def test_the_derived_metrics_match_the_network_path(self):
+        network, probabilities = self._both_paths()
+
+        for field in (
+            "accuracy",
+            "precision",
+            "recall",
+            "f1",
+            "target_positive_rate",
+            "prediction_positive_rate",
+        ):
+            assert getattr(probabilities, field) == pytest.approx(getattr(network, field)), field
+
+    def test_a_non_default_threshold_is_honoured_the_same_way(self):
+        network, probabilities = self._both_paths(threshold=0.8)
+
+        assert probabilities.prediction_positive_rate == pytest.approx(
+            network.prediction_positive_rate
+        )
+
+    def test_an_empty_input_is_refused_like_an_empty_loader(self):
+        with pytest.raises(ValueError, match="empty"):
+            metrics_from_probabilities(np.array([]), np.array([]))

@@ -7,6 +7,7 @@ from research.analysis.windows import (
     generate_windows,
     require_enough_bars,
 )
+from research.scripts.constants import HORIZON
 
 DATA_START = pd.Timestamp("2019-01-08", tz="UTC")
 DATA_END = pd.Timestamp("2025-12-30 23:00", tz="UTC")
@@ -106,7 +107,7 @@ class TestApplyEmbargo:
             apply_embargo(self._frame(100), -1)
 
     def test_default_embargo_matches_the_label_horizon(self):
-        assert EMBARGO_BARS == 24
+        assert EMBARGO_BARS == HORIZON
 
 
 class TestRequireEnoughBars:

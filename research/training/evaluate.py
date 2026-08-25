@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 from torch import nn
 from torch.utils.data import DataLoader
@@ -83,6 +84,50 @@ def evaluate_model(
         f1=f1,
         target_positive_rate=target_positive_count / total_samples,
         prediction_positive_rate=prediction_positive_count / total_samples,
+        true_positives=true_positives,
+        false_positives=false_positives,
+        true_negatives=true_negatives,
+        false_negatives=false_negatives,
+    )
+
+
+def metrics_from_probabilities(
+    probabilities: np.ndarray,
+    targets: np.ndarray,
+    threshold: float = 0.5,
+) -> EvaluationMetrics:
+    if len(probabilities) == 0:
+        raise ValueError("Cannot evaluate a model on empty predictions")
+    if len(probabilities) != len(targets):
+        raise ValueError(
+            f"probabilities and targets must have the same length: "
+            f"{len(probabilities)} != {len(targets)}"
+        )
+
+    predictions = probabilities >= threshold
+    positives = targets == 1
+
+    true_positives = int((predictions & positives).sum())
+    false_positives = int((predictions & ~positives).sum())
+    true_negatives = int((~predictions & ~positives).sum())
+    false_negatives = int((~predictions & positives).sum())
+    total = len(probabilities)
+
+    clipped = np.clip(probabilities, np.finfo(np.float64).tiny, 1.0 - np.finfo(np.float64).eps)
+    loss = float(-np.mean(targets * np.log(clipped) + (1 - targets) * np.log(1 - clipped)))
+
+    accuracy = _safe_divide(true_positives + true_negatives, total)
+    precision = _safe_divide(true_positives, true_positives + false_positives)
+    recall = _safe_divide(true_positives, true_positives + false_negatives)
+
+    return EvaluationMetrics(
+        loss=loss,
+        accuracy=accuracy,
+        precision=precision,
+        recall=recall,
+        f1=_safe_divide(2 * precision * recall, precision + recall),
+        target_positive_rate=float(positives.mean()),
+        prediction_positive_rate=float(predictions.mean()),
         true_positives=true_positives,
         false_positives=false_positives,
         true_negatives=true_negatives,

@@ -17,6 +17,7 @@ ALWAYS_AVAILABLE = [
     "research/scripts/export_onnx.py",
     "research/scripts/select_thresholds.py",
     "research/scripts/train_lstm.py",
+    "research/scripts/train_trees.py",
     "research/scripts/walkforward.py",
 ]
 
