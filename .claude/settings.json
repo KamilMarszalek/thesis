@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "if": "Edit(*.py)",
+            "command": "ruff format \"$CLAUDE_TOOL_INPUT_FILE_PATH\" && ruff check --fix \"$CLAUDE_TOOL_INPUT_FILE_PATH\"" },
+          { "type": "command", "if": "Edit(*.rs)",
+            "command": "cargo fmt -- \"$CLAUDE_TOOL_INPUT_FILE_PATH\" && cargo clippy --all-targets -- -D warnings" },
+          { "type": "command", "if": "Edit(*.kt)",
+            "command": "ktlint -F \"$CLAUDE_TOOL_INPUT_FILE_PATH\"" }
+        ]
+      }
+    ]
+  }
+}

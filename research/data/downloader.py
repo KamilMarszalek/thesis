@@ -125,22 +125,30 @@ def _fetch_chunks(
     logger.info("Done")
 
 
-def fetch_klines(raw_dir: Path = RAW_DATA_DIR) -> None:
-    chunks: list[DownloadableChunk] = [
+def kline_chunks(
+    timeframe: Timeframe = Timeframe.H1,
+    years: range | None = None,
+) -> list[DownloadableChunk]:
+    return [
         DataChunk(
             symbol,
             MarketType.SPOT,
             TimeAgg.MONTHLY,
             MarketDataType.KLINES,
-            Timeframe.H1,
+            timeframe,
             TimeInterval(year, month),
         )
-        for year in range(MIN_YEAR, MAX_YEAR + 1)
+        for year in (years if years is not None else range(MIN_YEAR, MAX_YEAR + 1))
         for month in range(MIN_MONTH, MAX_MONTH + 1)
         for symbol in SYMBOLS
     ]
 
-    _fetch_chunks(chunks, raw_dir=raw_dir)
+
+def fetch_klines(
+    raw_dir: Path = RAW_DATA_DIR,
+    timeframe: Timeframe = Timeframe.H1,
+) -> None:
+    _fetch_chunks(kline_chunks(timeframe), raw_dir=raw_dir)
 
 
 def fetch_agg_trades(raw_dir: Path = RAW_AGG_TRADES_DIR) -> None:

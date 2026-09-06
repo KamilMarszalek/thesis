@@ -1,7 +1,9 @@
 import pandas as pd
+import pytest
 
 from research.data.preprocessor import (
     KLINES_COLUMNS,
+    frequency_for_symbol,
     get_symbol_from_filename,
     get_ts_unit,
     get_year_and_month_from_filename,
@@ -92,3 +94,44 @@ class TestPreprocess:
 class TestGetTsUnitBoundaryOrdering:
     def test_december_2024_precedes_microsecond_switch(self):
         assert get_ts_unit(2024, 12) != get_ts_unit(2025, 1)
+
+
+class TestFrequencyFollowsTheSymbol:
+    """The raw filename encodes the interval, so nothing else should have to be told twice."""
+
+    def _frame(self, freq: str, periods: int = 6) -> pd.DataFrame:
+        index = pd.date_range("2020-01-01", periods=periods, freq=freq, tz="UTC")
+        return pd.DataFrame(
+            {
+                "open_time": index,
+                "close_time": index,
+                "open": 1.0,
+                "high": 1.0,
+                "low": 1.0,
+                "close": 1.0,
+                "volume": 1.0,
+                "quote_volume": 1.0,
+                "trades_count": 1,
+                "taker_buy_base_vol": 1.0,
+                "taker_buy_quote_vol": 1.0,
+                "ignore": 0,
+            }
+        )
+
+    def test_a_five_minute_frame_keeps_five_minute_spacing(self):
+        out = preprocess(self._frame("5min"), expected_frequency="5min")
+
+        assert out.index.to_series().diff().dropna().unique() == pd.Timedelta(minutes=5)
+
+    def test_hourly_stays_the_default(self):
+        out = preprocess(self._frame("1h"))
+
+        assert out.index.to_series().diff().dropna().unique() == pd.Timedelta(hours=1)
+
+    def test_the_interval_is_read_off_the_symbol(self):
+        assert frequency_for_symbol("BTCUSDT-5m") == "5min"
+        assert frequency_for_symbol("BTCUSDT-1h") == "1h"
+
+    def test_an_unknown_suffix_is_refused_rather_than_guessed(self):
+        with pytest.raises(ValueError, match="7q"):
+            frequency_for_symbol("BTCUSDT-7q")

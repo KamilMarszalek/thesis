@@ -84,12 +84,34 @@ def load_dataframes(raw_data_dir: Path) -> dict[str, list[pd.DataFrame]]:
     return dataframes
 
 
-def preprocess(df: pd.DataFrame) -> pd.DataFrame:
+SUFFIX_TO_FREQUENCY = {
+    "1m": "1min",
+    "3m": "3min",
+    "5m": "5min",
+    "15m": "15min",
+    "30m": "30min",
+    "1h": "1h",
+    "2h": "2h",
+    "4h": "4h",
+}
+
+
+def frequency_for_symbol(symbol: str) -> str:
+    """The raw filename already carries the interval, so nothing has to be told it twice."""
+    suffix = symbol.rsplit("-", 1)[-1]
+    if suffix not in SUFFIX_TO_FREQUENCY:
+        raise ValueError(
+            f"Unknown interval '{suffix}' in symbol '{symbol}'. "
+            f"Known: {', '.join(sorted(SUFFIX_TO_FREQUENCY))}"
+        )
+    return SUFFIX_TO_FREQUENCY[suffix]
+
+
+def preprocess(df: pd.DataFrame, expected_frequency: str = "1h") -> pd.DataFrame:
     df = df.drop(columns=["close_time", "ignore"])
     df[NUMERIC_COLS] = df[NUMERIC_COLS].apply(pd.to_numeric, errors="coerce")
     df = df.set_index("open_time")
     df = df.sort_index()
-    expected_frequency = "1h"
 
     df = df.resample(expected_frequency).asfreq()
     missing_mask = df["close"].isna()
@@ -121,7 +143,7 @@ def preprocess_data() -> None:
         combined_df = pd.concat(dfs)
         combined_df = combined_df.sort_values("open_time")
         combined_df = combined_df.drop_duplicates(subset=["open_time"], keep="last")
-        processed_df = preprocess(combined_df)
+        processed_df = preprocess(combined_df, frequency_for_symbol(symbol))
         out_path = PROCESSED_DATA_DIR / f"{symbol}.parquet"
         out_path.parent.mkdir(parents=True, exist_ok=True)
         processed_df.to_parquet(out_path)

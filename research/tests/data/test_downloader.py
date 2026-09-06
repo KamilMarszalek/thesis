@@ -1,7 +1,15 @@
 from pathlib import Path
 
 from research.data import downloader
-from research.data.schema import AggTradesChunk, MarketType, TimeAgg, TimeInterval
+from research.data.downloader import kline_chunks
+from research.data.schema import (
+    SYMBOLS,
+    AggTradesChunk,
+    MarketType,
+    TimeAgg,
+    Timeframe,
+    TimeInterval,
+)
 
 
 class _Response:
@@ -85,3 +93,20 @@ def test_existing_valid_file_is_not_downloaded(tmp_path: Path, monkeypatch):
 
 def test_kline_and_agg_trades_raw_directories_are_separate():
     assert downloader.RAW_DATA_DIR != downloader.RAW_AGG_TRADES_DIR
+
+
+class TestKlineChunks:
+    def test_the_requested_timeframe_reaches_every_chunk(self):
+        chunks = kline_chunks(Timeframe.M5, years=range(2020, 2021))
+
+        assert {str(c).rsplit("/", 2)[-2] for c in chunks} == {"5m"}
+
+    def test_the_frozen_hourly_timeframe_is_still_the_default(self):
+        chunks = kline_chunks(years=range(2020, 2021))
+
+        assert {str(c).rsplit("/", 2)[-2] for c in chunks} == {"1h"}
+
+    def test_one_chunk_per_month_and_symbol(self):
+        chunks = kline_chunks(Timeframe.M5, years=range(2020, 2022))
+
+        assert len(chunks) == 2 * 12 * len(SYMBOLS)

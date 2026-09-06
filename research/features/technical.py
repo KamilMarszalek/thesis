@@ -6,14 +6,48 @@ import pandas as pd
 import ta
 
 from research.data.utils import load_dataframes
+from research.features.order_flow import ORDER_FLOW_COLUMNS, add_order_flow_features
 from research.features.volume_profile import add_volume_profile_features
 
 logger = logging.getLogger(__name__)
 
+# Windows are declared in minutes and converted to bars against the frame's own spacing, so a
+# feature called log_return_24h means twenty-four hours whether the candles are hourly or
+# five-minute. Counting in bars instead would silently rename the same numbers.
+FROZEN_RETURN_WINDOWS_MINUTES = (60, 180, 360, 720, 1440, 10080)
+SUB_HOURLY_WINDOWS_MINUTES = (5, 15, 30)
+RETURN_WINDOWS_MINUTES = SUB_HOURLY_WINDOWS_MINUTES + FROZEN_RETURN_WINDOWS_MINUTES
 
-def add_return_features(df: pd.DataFrame) -> pd.DataFrame:
-    for window in [1, 3, 6, 12, 24, 168]:
-        df[f"log_return_{window}h"] = np.log(df["close"] / df["close"].shift(window))
+VOLATILITY_WINDOWS_MINUTES = (1440, 10080)
+MACD_SLOW_MINUTES, MACD_FAST_MINUTES, MACD_SIGN_MINUTES = 26 * 60, 12 * 60, 9 * 60
+RSI_MINUTES = 14 * 60
+BOLLINGER_MINUTES = 20 * 60
+ATR_MINUTES = 14 * 60
+
+
+def window_label(minutes: int) -> str:
+    return f"{minutes}m" if minutes < 60 else f"{minutes // 60}h"
+
+
+def bars_for_minutes(index: pd.DatetimeIndex, minutes: int) -> int:
+    step = index.to_series().diff().dropna().mode()
+    if step.empty:
+        raise ValueError("Cannot infer bar spacing from fewer than two timestamps")
+    step_minutes = int(step.iloc[0].total_seconds() // 60)
+    if minutes < step_minutes:
+        raise ValueError(
+            f"Window of {minutes} minutes is shorter than one bar of {step_minutes} minutes"
+        )
+    return minutes // step_minutes
+
+
+def add_return_features(
+    df: pd.DataFrame,
+    windows_minutes: tuple[int, ...] = FROZEN_RETURN_WINDOWS_MINUTES,
+) -> pd.DataFrame:
+    for minutes in windows_minutes:
+        bars = bars_for_minutes(df.index, minutes)
+        df[f"log_return_{window_label(minutes)}"] = np.log(df["close"] / df["close"].shift(bars))
     return df
 
 
@@ -31,17 +65,18 @@ def add_candle_features(df: pd.DataFrame) -> pd.DataFrame:
 def add_volatility_features(df: pd.DataFrame) -> pd.DataFrame:
     if "log_return_1h" not in df.columns:
         raise ValueError("log_return_1h must be computed before adding volatility features")
-    df["volatility_24h"] = df["log_return_1h"].rolling(24).std()
-    df["volatility_168h"] = df["log_return_1h"].rolling(168).std()
+    for minutes in VOLATILITY_WINDOWS_MINUTES:
+        bars = bars_for_minutes(df.index, minutes)
+        df[f"volatility_{window_label(minutes)}"] = df["log_return_1h"].rolling(bars).std()
     return df
 
 
 def add_macd_features(df: pd.DataFrame) -> pd.DataFrame:
     macd = ta.trend.MACD(
         df["close"],
-        window_slow=26,
-        window_fast=12,
-        window_sign=9,
+        window_slow=bars_for_minutes(df.index, MACD_SLOW_MINUTES),
+        window_fast=bars_for_minutes(df.index, MACD_FAST_MINUTES),
+        window_sign=bars_for_minutes(df.index, MACD_SIGN_MINUTES),
     )
     df["macd"] = macd.macd()
     df["macd_signal"] = macd.macd_signal()
@@ -53,12 +88,16 @@ def add_macd_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def add_rsi_features(df: pd.DataFrame) -> pd.DataFrame:
-    df["rsi"] = ta.momentum.RSIIndicator(df["close"], window=14).rsi()
+    df["rsi"] = ta.momentum.RSIIndicator(
+        df["close"], window=bars_for_minutes(df.index, RSI_MINUTES)
+    ).rsi()
     return df
 
 
 def add_bollinger_bands_features(df: pd.DataFrame) -> pd.DataFrame:
-    bb = ta.volatility.BollingerBands(df["close"], window=20, window_dev=2)
+    bb = ta.volatility.BollingerBands(
+        df["close"], window=bars_for_minutes(df.index, BOLLINGER_MINUTES), window_dev=2
+    )
     df["bb_upper"] = bb.bollinger_hband()
     df["bb_mid"] = bb.bollinger_mavg()
     df["bb_lower"] = bb.bollinger_lband()
@@ -69,7 +108,7 @@ def add_bollinger_bands_features(df: pd.DataFrame) -> pd.DataFrame:
 
 def add_atr_features(df: pd.DataFrame) -> pd.DataFrame:
     df["atr"] = ta.volatility.AverageTrueRange(
-        df["high"], df["low"], df["close"], window=14
+        df["high"], df["low"], df["close"], window=bars_for_minutes(df.index, ATR_MINUTES)
     ).average_true_range()
     df["atr_pct"] = df["atr"] / df["close"]
     return df
@@ -84,8 +123,11 @@ def add_taker_buy_ratio(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def enrich_technical_indicators(df: pd.DataFrame) -> pd.DataFrame:
-    df = add_return_features(df)
+def enrich_technical_indicators(
+    df: pd.DataFrame,
+    return_windows_minutes: tuple[int, ...] = FROZEN_RETURN_WINDOWS_MINUTES,
+) -> pd.DataFrame:
+    df = add_return_features(df, return_windows_minutes)
     df = add_candle_features(df)
     df = add_volatility_features(df)
     df = add_macd_features(df)
@@ -105,6 +147,8 @@ def build_features(
     input_path: Path,
     output_path: Path,
     volume_profile_dir: Path | None = None,
+    order_flow_dir: Path | None = None,
+    return_windows_minutes: tuple[int, ...] = FROZEN_RETURN_WINDOWS_MINUTES,
 ) -> None:
     output_path.mkdir(parents=True, exist_ok=True)
     dataframes = load_dataframes(input_path)
@@ -112,13 +156,19 @@ def build_features(
         logger.warning("No processed Parquet files found in %s", input_path)
         return
     for symbol, df in dataframes.items():
-        enriched_df = enrich_technical_indicators(df)
+        enriched_df = enrich_technical_indicators(df, return_windows_minutes)
         if volume_profile_dir is not None:
             profile_path = volume_profile_dir / f"{symbol}.parquet"
             if not profile_path.is_file():
                 raise FileNotFoundError(f"Missing Volume Profile for {symbol}: {profile_path}")
             profiles = pd.read_parquet(profile_path)
             enriched_df = add_volume_profile_features(enriched_df, profiles)
+        if order_flow_dir is not None:
+            flow_path = order_flow_dir / f"{symbol}.parquet"
+            if not flow_path.is_file():
+                raise FileNotFoundError(f"Missing order flow for {symbol}: {flow_path}")
+            enriched_df = add_order_flow_features(enriched_df, pd.read_parquet(flow_path))
+            enriched_df = enriched_df.dropna(subset=ORDER_FLOW_COLUMNS)
         enriched_df = enriched_df.sort_index()
         enriched_df.to_parquet(output_path / f"{symbol}.parquet")
         logger.info(
