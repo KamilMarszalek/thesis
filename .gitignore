@@ -33,7 +33,13 @@ artifacts/models_vp/
 artifacts/scalers_vp/
 
 .superpowers/
-docs/
+# docs/ stays out of the repo by choice, with one exception: decisions.md is the
+# research record - every frozen methodology choice and every experiment verdict. Losing
+# it costs more than losing any generated artefact, and nothing in the code can rebuild it.
+# Excluding the contents rather than the directory is what makes the negation possible:
+# git cannot re-include a file whose parent directory is excluded.
+docs/*
+!docs/decisions.md
 
 *.zip
 *.part
