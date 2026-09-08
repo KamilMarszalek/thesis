@@ -30,6 +30,8 @@ def split_data(
 
 TARGET_COL = "target"
 RETURN_COL = "future_return"
+REALIZED_VOLATILITY_COL = "realized_volatility"
+TERMINAL_MOVE_COL = "terminal_move"
 
 RAW_PRICE_COLS = ["open", "high", "low", "close"]
 RAW_VOLUME_COLS = [
@@ -50,7 +52,10 @@ ABS_TECH_INDICATOR_COLS = [
     "atr",
 ]
 NON_FEATURE_COLS: frozenset[str] = frozenset(
-    [TARGET_COL, RETURN_COL] + RAW_PRICE_COLS + RAW_VOLUME_COLS + ABS_TECH_INDICATOR_COLS
+    [TARGET_COL, RETURN_COL, REALIZED_VOLATILITY_COL, TERMINAL_MOVE_COL]
+    + RAW_PRICE_COLS
+    + RAW_VOLUME_COLS
+    + ABS_TECH_INDICATOR_COLS
 )
 SCALERS_DIR = Path("artifacts/scalers")
 

@@ -2,7 +2,7 @@ import argparse
 import logging
 from pathlib import Path
 
-from research.features.labels import build_labels
+from research.features.labels import TARGETS, build_labels
 from research.scripts.constants import HORIZON
 
 FEATURES_DATA_DIR = Path("data/features")
@@ -14,6 +14,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--input", type=Path, default=FEATURES_DATA_DIR)
     parser.add_argument("--output", type=Path, default=LABELED_DATA_DIR)
     parser.add_argument("--horizon", type=int, default=HORIZON)
+    parser.add_argument("--target", choices=TARGETS, default="direction")
+    parser.add_argument(
+        "--intraday-dir",
+        type=Path,
+        default=None,
+        help="Finer-interval parquets used to estimate realized volatility.",
+    )
     parser.add_argument(
         "--threshold",
         type=float,
@@ -29,4 +36,11 @@ if __name__ == "__main__":
         format="%(asctime)s  %(levelname)s %(message)s",
     )
     args = parse_args()
-    build_labels(args.input, args.output, horizon=args.horizon, threshold=args.threshold)
+    build_labels(
+        args.input,
+        args.output,
+        horizon=args.horizon,
+        threshold=args.threshold,
+        target=args.target,
+        intraday_dir=args.intraday_dir,
+    )
