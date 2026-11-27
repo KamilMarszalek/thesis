@@ -1,13 +1,58 @@
+import subprocess
+import sys
 from pathlib import Path
 
 import pandas as pd
 
 from research.analysis.windows import generate_windows
-from research.scripts.walkforward import WalkforwardPaths, is_complete, plan_commands
+from research.scripts.walkforward import WalkforwardPaths, is_complete, parse_args, plan_commands
 
 WINDOW = generate_windows(
     pd.Timestamp("2019-01-08", tz="UTC"), pd.Timestamp("2025-12-30 23:00", tz="UTC")
 )[0]
+
+
+def test_parent_cli_help_runs_from_repository_root():
+    result = subprocess.run(
+        [sys.executable, "research/scripts/walkforward.py", "--help"],
+        cwd=Path(__file__).resolve().parents[3],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "--from-window" in result.stdout
+    assert "--symbols" in result.stdout
+
+
+def test_parent_parses_valid_arguments(monkeypatch, tmp_path):
+    labeled = tmp_path / "labeled"
+    out = tmp_path / "walkforward"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "walkforward.py",
+            "--labeled-dir",
+            str(labeled),
+            "--out",
+            str(out),
+            "--symbols",
+            "synthetic",
+            "--from-window",
+            "2",
+            "--force",
+        ],
+    )
+
+    args = parse_args()
+
+    assert (args.labeled_dir, args.out) == (labeled, out)
+    assert args.symbols == ["synthetic"]
+    assert args.from_window == 2
+    assert args.force is True
 
 
 class TestWalkforwardPaths:

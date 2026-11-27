@@ -1,3 +1,5 @@
+"""Train, export, and evaluate LSTM models across walk-forward windows."""
+
 import argparse
 import logging
 import subprocess
@@ -169,7 +171,7 @@ def run_window(
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--labeled-dir", type=Path, default=LABELED_DATA_DIR)
     parser.add_argument("--out", type=Path, default=WALKFORWARD_DIR)
     parser.add_argument("--symbols", nargs="*", default=None)

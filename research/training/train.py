@@ -6,6 +6,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from research.training.evaluate import EvaluationMetrics, evaluate_model
+from research.training.runtime import TrainingRuntime
 
 logger = logging.getLogger(__name__)
 
@@ -54,8 +55,11 @@ def train_model(
     min_delta: float = 1e-4,
     threshold: float = 0.5,
     weight_decay: float = 0.0,
+    *,
+    runtime: TrainingRuntime,
 ) -> nn.Module:
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    runtime.validate()
+    device = runtime.device
     logger.info("Using device: %s", device)
 
     model.to(device)
@@ -68,6 +72,7 @@ def train_model(
     epochs_without_improvement = 0
 
     for epoch in range(num_epochs):
+        runtime.validate()
         train_loss = train_one_epoch(
             model=model,
             train_loader=train_loader,
@@ -84,6 +89,7 @@ def train_model(
             threshold=threshold,
         )
 
+        runtime.validate()
         if val_metrics.loss < best_val_loss - min_delta:
             best_val_loss = val_metrics.loss
             best_model_dict = copy.deepcopy(model.state_dict())
@@ -109,6 +115,7 @@ def train_model(
             break
 
     model.load_state_dict(best_model_dict)
+    runtime.validate()
     return model
 
 

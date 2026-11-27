@@ -29,3 +29,5 @@ class LSTMTrainingConfig:
     patience: int = PATIENCE
     min_delta: float = MIN_DELTA
     threshold: float = THRESHOLD
+    seed: int = 0
+    device: str = "auto"

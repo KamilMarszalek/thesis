@@ -1,5 +1,7 @@
 import copy
+import random
 
+import numpy as np
 import pytest
 import torch
 from torch import nn
@@ -7,6 +9,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from research.training import train as train_module
 from research.training.evaluate import EvaluationMetrics
+from research.training.runtime import TrainingRuntime
 from research.training.train import train_model, train_one_epoch
 
 
@@ -72,8 +75,25 @@ class TestTrainOneEpoch:
             )
 
 
+@pytest.fixture
+def cpu_runtime():
+    python_rng, numpy_rng = random.getstate(), np.random.get_state()
+    debug_mode = torch.get_deterministic_debug_mode()
+    cudnn_deterministic = torch.backends.cudnn.deterministic
+    cudnn_benchmark = torch.backends.cudnn.benchmark
+    with torch.random.fork_rng(devices=[]):
+        try:
+            yield TrainingRuntime(device="cpu")
+        finally:
+            random.setstate(python_rng)
+            np.random.set_state(numpy_rng)
+            torch.set_deterministic_debug_mode(debug_mode)
+            torch.backends.cudnn.deterministic = cudnn_deterministic
+            torch.backends.cudnn.benchmark = cudnn_benchmark
+
+
 class TestTrainModelEarlyStopping:
-    def test_restores_weights_from_best_validation_epoch(self, monkeypatch):
+    def test_restores_weights_from_best_validation_epoch(self, monkeypatch, cpu_runtime):
         def fake_train_one_epoch(*, model, **_):
             model.value.data += 1.0
             return 0.0
@@ -94,12 +114,13 @@ class TestTrainModelEarlyStopping:
             num_epochs=10,
             learning_rate=0.1,
             patience=2,
+            runtime=cpu_runtime,
         )
 
         assert trained is model
         assert model.value.item() == pytest.approx(2.0)
 
-    def test_stops_after_patience_exhausted(self, monkeypatch):
+    def test_stops_after_patience_exhausted(self, monkeypatch, cpu_runtime):
         epochs_run = {"count": 0}
 
         def fake_train_one_epoch(*, model, **_):
@@ -121,6 +142,7 @@ class TestTrainModelEarlyStopping:
             num_epochs=10,
             learning_rate=0.1,
             patience=2,
+            runtime=cpu_runtime,
         )
 
         assert epochs_run["count"] == 4
