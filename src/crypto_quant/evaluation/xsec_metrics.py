@@ -17,6 +17,7 @@ from crypto_quant.accounting.funding.funding_events import (
     FundingStep,
     FundingTotals,
 )
+from crypto_quant.accounting.funding.verified_funding import VerifiedFundingReplay
 from crypto_quant.execution.book_replay import BookReplay
 from crypto_quant.execution.book_tracking import ONE_WAY_FEE, BookStep, PositionStep
 from crypto_quant.portfolio.sleeves.persistence import HOUR, FoldSchedule
@@ -137,6 +138,23 @@ class Contributions:
     @property
     def funding_fully_known(self) -> bool:
         return self.unknown_exposed_intervals == 0
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedFuturesAccounting:
+    """C15 unit-capital economics for an authenticated C14 result."""
+
+    funding_sha256: str
+    contributions: Contributions
+
+    @property
+    def partial_observed_net(self) -> float:
+        cells = self.contributions
+        return _finite(cells.price_movement + cells.observed_funding + cells.fee_cost)
+
+    @property
+    def complete_net(self) -> float | None:
+        return self.partial_observed_net if self.contributions.funding_fully_known else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -453,19 +471,53 @@ def _scope(ledger: LedgerFrame, spec: MetricSpec) -> tuple[tuple[FoldBinding, Fu
 
 
 def _contributions(hours: tuple[HourLedger, ...]) -> Contributions:
-    funding = tuple(h.funding.totals for h in hours)
+    return _futures_contributions(
+        tuple(hour.book for hour in hours), tuple(hour.funding.totals for hour in hours)
+    )
+
+
+def _futures_contributions(
+    steps: tuple[BookStep, ...],
+    funding: tuple[FundingTotals, ...],
+    *,
+    fold_funding: FundingTotals | None = None,
+) -> Contributions:
+    totals = funding if fold_funding is None else (fold_funding,)
     return Contributions(
-        price_movement=_sum(h.book.price_pnl for h in hours),
-        fee_cost=_sum(h.book.cost for h in hours),
-        observed_funding=_sum(f.observed_cashflow for f in funding),
-        discretionary_turnover=_sum(h.book.discretionary_turnover for h in hours),
-        forced_turnover=_sum(h.book.forced_turnover for h in hours),
-        event_count=sum(f.event_count for f in funding),
-        covered_intervals=sum(f.covered_intervals for f in funding),
-        unknown_intervals=sum(f.unknown_intervals for f in funding),
-        unknown_exposed_intervals=sum(f.unknown_exposed_intervals for f in funding),
-        unknown_gross_notional=_sum(f.unknown_gross_notional for f in funding),
+        price_movement=_sum(step.price_pnl for step in steps),
+        fee_cost=_sum(step.cost for step in steps),
+        observed_funding=_sum(f.observed_cashflow for f in totals),
+        discretionary_turnover=_sum(step.discretionary_turnover for step in steps),
+        forced_turnover=_sum(step.forced_turnover for step in steps),
+        event_count=sum(f.event_count for f in totals),
+        covered_intervals=sum(f.covered_intervals for f in totals),
+        unknown_intervals=sum(f.unknown_intervals for f in totals),
+        unknown_exposed_intervals=sum(f.unknown_exposed_intervals for f in totals),
+        unknown_gross_notional=_sum(f.unknown_gross_notional for f in totals),
         unknown_exposed_hours=sum(not f.funding_fully_known for f in funding),
+    )
+
+
+def summarize_verified_futures(
+    funding: VerifiedFundingReplay, *, expected_settlement_sha256: str
+) -> VerifiedFuturesAccounting:
+    """Summarize verified futures funding without filling unresolved cash flows or risk metrics."""
+    if type(funding) is not VerifiedFundingReplay:
+        raise ValueError("Expected the verified C14 funding result")
+    digest = funding.settlement_sha256
+    if not _digest(expected_settlement_sha256) or digest != expected_settlement_sha256:
+        raise ValueError("Verified C14 settlement digest does not match its trusted pin")
+    if tuple(step.timestamp for step in funding.steps) != tuple(
+        step.timestamp for step in funding.book.steps
+    ):
+        raise ValueError("Verified C14 and C13 accounting intervals disagree")
+    return VerifiedFuturesAccounting(
+        digest,
+        _futures_contributions(
+            funding.book.steps,
+            tuple(step.totals for step in funding.steps),
+            fold_funding=funding.totals,
+        ),
     )
 
 

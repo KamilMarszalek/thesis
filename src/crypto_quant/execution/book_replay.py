@@ -5,6 +5,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from math import isfinite
+from types import MappingProxyType
+from typing import cast
 
 import pandas as pd
 
@@ -12,8 +14,10 @@ from crypto_quant.portfolio.sleeves.persistence import HOUR, FoldSchedule
 from crypto_quant.portfolio.sleeves.sizing import CAUSAL_TIE_POLICY_ID, CAUSAL_TIE_POLICY_SHA256
 from crypto_quant.portfolio.sleeves.xsec_weights import TargetWeights, desired_futures
 from crypto_quant.predictions.contracts import canonical_metadata_bytes
+from crypto_quant.provenance.observations import MeasurementKind, ObservationKey, require_identifier
 
 from .book_tracking import BookStep, _TrackedBook
+from .instruments import InstrumentCatalog, InstrumentDecision, InstrumentRoute
 
 _ARCHIVED_CLOSE_OFFSET = HOUR - pd.Timedelta(milliseconds=1)
 
@@ -50,6 +54,35 @@ class MarketRow:
 
 
 @dataclass(frozen=True, slots=True)
+class VerifiedBookAdmission:
+    """Pins the signal identity for each C12 roster label and the book's accounting currency."""
+
+    catalog: InstrumentCatalog
+    routes: Mapping[str, InstrumentRoute]
+    settlement_asset: str
+
+    def __post_init__(self) -> None:
+        if type(self.catalog) is not InstrumentCatalog:
+            raise ValueError("Expected an authenticated instrument catalog")
+        require_identifier(self.settlement_asset)
+        routes = dict(self.routes)
+        for symbol, route in routes.items():
+            require_identifier(symbol)
+            if type(route) is not InstrumentRoute:
+                raise ValueError("Expected a typed route for each C12 roster symbol")
+        object.__setattr__(self, "routes", MappingProxyType(routes))
+
+
+@dataclass(frozen=True, slots=True)
+class MarketAdmission:
+    fold: int
+    timestamp: pd.Timestamp
+    symbol: str
+    decision: InstrumentDecision
+    market_binding_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class BookReplay:
     schedule: FoldSchedule
     symbols: tuple[str, ...]
@@ -64,6 +97,33 @@ class BookReplay:
     @property
     def forced_exits(self) -> int:
         return sum(step.forced_exits for step in self.steps)
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedBookReplay(BookReplay):
+    instrument_admissions: tuple[MarketAdmission, ...]
+
+    @property
+    def instrument_sha256(self) -> str:
+        return hashlib.sha256(
+            canonical_metadata_bytes(
+                {
+                    "schema": "CRYPTO_QUANT_C13_INSTRUMENT_ADMISSION_V1",
+                    "tape": self.tape_sha256,
+                    "desired": self.desired_sha256,
+                    "rows": [
+                        [
+                            row.fold,
+                            row.timestamp.value,
+                            row.symbol,
+                            row.decision.decision_id,
+                            row.market_binding_id,
+                        ]
+                        for row in self.instrument_admissions
+                    ],
+                }
+            )
+        ).hexdigest()
 
 
 def _utc(value: pd.Timestamp, *, hourly: bool = False) -> pd.Timestamp:
@@ -260,15 +320,87 @@ def replay(
     expected_tape_sha256: str,
     expected_desired_sha256: str,
 ) -> BookReplay:
-    """Validate a complete fold and run one joint inventory from flat.
+    """Run the existing SP550 replay using the caller's historical tape and target pins."""
+    return _replay(
+        schedule, desired, tape, sources, expected_tape_sha256, expected_desired_sha256, None
+    )
 
-    The expected digests and source mapping are caller-supplied trust pins. A positive
-    or explicitly absent tape observation needs as-of evidence at the modeled use clock.
-    """
+
+def replay_verified(
+    schedule: FoldSchedule,
+    desired: Iterable[DesiredRow],
+    tape: Iterable[MarketRow],
+    *,
+    sources: Mapping[str, str],
+    expected_tape_sha256: str,
+    expected_desired_sha256: str,
+    admission: VerifiedBookAdmission,
+) -> VerifiedBookReplay:
+    """Require as-of instrument and market receipts before the shared tracker runs."""
+    if type(admission) is not VerifiedBookAdmission:
+        raise ValueError("Verified replay requires explicit typed instrument admission")
+    return cast(
+        VerifiedBookReplay,
+        _replay(
+            schedule,
+            desired,
+            tape,
+            sources,
+            expected_tape_sha256,
+            expected_desired_sha256,
+            admission,
+        ),
+    )
+
+
+def _admit_market(
+    policy: VerifiedBookAdmission, desired: DesiredRow, market: MarketRow
+) -> MarketAdmission:
+    decision = policy.catalog.resolve(
+        policy.routes[desired.symbol], desired.use_at, desired.finalized_at
+    )
+    execution = decision.execution.record
+    if (execution.identity.symbol, execution.market_source_id) != (market.symbol, market.source_id):
+        raise ValueError("Executable instrument does not match the C13 symbol and market source")
+    if execution.settlement_asset != policy.settlement_asset:
+        raise ValueError("Executable settlement asset does not match the C13 book currency")
+    if execution.listed_at > market.timestamp:
+        raise ValueError("Execution lifecycle starts after the market candle opens")
+    key = ObservationKey(
+        market.source_id,
+        execution.identity.instrument_id,
+        market.timestamp + _ARCHIVED_CLOSE_OFFSET,
+    )
+    snapshot = policy.catalog.snapshot
+    observation = snapshot.require_observation(key, desired.use_at)
+    snapshot.payload(observation)
+    expected = ("ABSENT",) if market.price is None else float(market.price)
+    if (
+        observation.measurement_kind is not MeasurementKind.POINT
+        or observation.value != expected
+        or observation.strictly_available_at != market.available_at
+    ):
+        raise ValueError("C13 market row does not match its authenticated price or absence receipt")
+    return MarketAdmission(
+        market.fold, market.timestamp, market.symbol, decision, observation.binding_id
+    )
+
+
+def _replay(
+    schedule: FoldSchedule,
+    desired: Iterable[DesiredRow],
+    tape: Iterable[MarketRow],
+    sources: Mapping[str, str],
+    expected_tape_sha256: str,
+    expected_desired_sha256: str,
+    admission: VerifiedBookAdmission | None,
+) -> BookReplay:
     if type(schedule.fold) is not int:
         raise ValueError("Invalid fold identity")
     roster = _sources(sources)
     source_map = dict(roster)
+    if admission is not None and set(admission.routes) != set(source_map):
+        raise ValueError("Verified instrument routes must match the exact C13 roster")
     grid = schedule.grid
     hours = frozenset(grid)
     target_rows = _index_rows(desired, DesiredRow, schedule, hours, source_map)
@@ -281,6 +413,8 @@ def replay(
         raise ValueError("Desired stream digest does not match the trusted pin")
 
     symbols = tuple(symbol for symbol, _ in roster)
+    admitted = []
+    lifecycles: dict[str, tuple[str, ...]] = {}
     inputs = []
     for timestamp in grid:
         use_at = timestamp + HOUR
@@ -294,6 +428,21 @@ def replay(
             latest_finalization = max(latest_finalization, row.finalized_at)
             target.append(float(row.weight))
             market = market_rows[timestamp, symbol]
+            if admission is not None:
+                verified = _admit_market(admission, row, market)
+                execution = verified.decision.execution.record
+                identity = (
+                    execution.identity.instrument_id,
+                    execution.native_instrument_id,
+                    execution.base_asset,
+                    execution.quote_asset,
+                    execution.funding_source_id or "",
+                )
+                if lifecycles.setdefault(symbol, identity) != identity:
+                    raise ValueError(
+                        "C13 cannot carry an inventory across instrument lifecycles or terms"
+                    )
+                admitted.append(verified)
             prices.append(
                 (None if market.price is None else float(market.price), market.available_at)
             )
@@ -301,4 +450,8 @@ def replay(
 
     book = _TrackedBook(roster)
     steps = tuple(book.step(*row) for row in inputs)
+    if admission is not None:
+        return VerifiedBookReplay(
+            schedule, symbols, observed_digest, desired_digest, steps, tuple(admitted)
+        )
     return BookReplay(schedule, symbols, observed_digest, desired_digest, steps)

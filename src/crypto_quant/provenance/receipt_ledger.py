@@ -316,6 +316,27 @@ class LedgerSnapshot:
     def history(self, key: ObservationKey) -> tuple[ObservationVersion, ...]:
         return tuple(self._journal.versions.get(key, ()))
 
+    def received_history(
+        self, key: ObservationKey, cutoff: pd.Timestamp
+    ) -> tuple[ObservationVersion, ...]:
+        """Filter by authenticated ingestion, including received but unusable records."""
+        cutoff = self.require_coverage(cutoff)
+        return tuple(
+            record
+            for record in self.history(key)
+            if record.ingested_at is not None and record.ingested_at <= cutoff
+        )
+
+    def observation_keys(self, source_id: str) -> tuple[ObservationKey, ...]:
+        """Enumerate the feed's keys in the authenticated prefix for as-of selection."""
+        require_identifier(source_id)
+        return tuple(
+            sorted(
+                (key for key in self._journal.versions if key.source_id == source_id),
+                key=lambda key: (key.instrument_id, key.event_at),
+            )
+        )
+
     def payload(self, version: ObservationVersion) -> bytes:
         """Return retained, authenticated normalized bytes for an exact version."""
         known = _authenticated_observation(self._journal, version)

@@ -9,10 +9,11 @@ from math import fsum, isclose, isfinite
 
 import pandas as pd
 
-from crypto_quant.execution.book_replay import BookReplay
+from crypto_quant.execution.book_replay import BookReplay, MarketAdmission, VerifiedBookReplay
 from crypto_quant.execution.book_tracking import BookStep, PositionStep
 from crypto_quant.portfolio.sleeves.persistence import HOUR, FoldSchedule
 from crypto_quant.predictions.contracts import canonical_metadata_bytes
+from crypto_quant.provenance.observations import require_identifier
 
 _CLOSE_OFFSET = HOUR - pd.Timedelta(milliseconds=1)
 _RECONCILIATION_ATOL = 1e-12
@@ -64,6 +65,47 @@ class FundingEvent:
     timestamp: pd.Timestamp
     rate: float
     receipt: FundingReceipt
+
+
+@dataclass(frozen=True, slots=True)
+class InstrumentFundingEvent:
+    """C14 event with a source-declared canonical instrument identity."""
+
+    event: FundingEvent
+    instrument_id: str
+
+    def __post_init__(self) -> None:
+        if type(self.event) is not FundingEvent:
+            raise ValueError("Expected a typed C14 funding event")
+        require_identifier(self.instrument_id)
+
+
+def require_funding_event_instrument(
+    funding: InstrumentFundingEvent, admission: MarketAdmission
+) -> None:
+    """Check C14 event identity against selected terms without settling or assuming coverage."""
+    if type(funding) is not InstrumentFundingEvent or type(admission) is not MarketAdmission:
+        raise ValueError("Expected a funding event with explicit identity and C13 admission")
+    event = funding.event
+    execution = admission.decision.execution.record
+    execution.require_execution_terms()
+    if (
+        type(event.fold) is not int
+        or not all(_identity(value) for value in (event.symbol, event.source_id, event.epoch_id))
+        or (funding.instrument_id, event.fold, event.symbol, event.source_id, event.epoch_id)
+        != (
+            execution.identity.instrument_id,
+            admission.fold,
+            execution.identity.symbol,
+            execution.funding_source_id,
+            execution.identity.lifecycle_id,
+        )
+    ):
+        raise ValueError(
+            "Funding event does not match the admitted instrument, source, or lifecycle"
+        )
+    if not execution.valid_from <= _utc(event.timestamp) < execution.valid_to:
+        raise ValueError("Funding event falls outside the selected instrument metadata interval")
 
 
 @dataclass(frozen=True, slots=True)
@@ -438,6 +480,11 @@ def _checked_sum(values: Iterable[float]) -> float:
         raise ValueError("Funding reduction must be finite") from exc
 
 
+def _funding_cashflow(signed_notional: float, rate: float) -> float:
+    """A positive fractional rate debits longs and credits shorts."""
+    return _finite(-signed_notional * _finite(rate))
+
+
 def _totals(positions: tuple[FundingPosition, ...], observed: float) -> FundingTotals:
     unknown = tuple(p for p in positions if p.interval.coverage is not FundingCoverage.COMPLETE)
     return FundingTotals(
@@ -462,7 +509,7 @@ def _event_walk(
     for event in sorted(events, key=lambda value: (value.symbol, value.timestamp)):
         index = bisect_left(edges, event.timestamp)
         key = (grid[index], event.symbol)
-        amount = _finite(-carried[key] * _finite(event.rate))
+        amount = _funding_cashflow(carried[key], event.rate)
         by_cell.setdefault(key, []).append(Settlement(event, amount))
         cash[index] = _finite(cash[index] + amount)
     return by_cell, cash
@@ -470,6 +517,8 @@ def _event_walk(
 
 def canonical_funding(book: BookReplay, tape: FundingEvents) -> FundingReplay:
     """Apply actual settlements to a validated C13 replay without mutating its book state."""
+    if type(book) is VerifiedBookReplay:
+        raise ValueError("Verified C13 books require the W9.4B canonical_verified_funding route")
     if type(book) is not BookReplay or type(tape) is not FundingEvents:
         raise ValueError("Expected an authenticated C13 replay and C14 funding tape")
     carried = _carried(book, tape)
