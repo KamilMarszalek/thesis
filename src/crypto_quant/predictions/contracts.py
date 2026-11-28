@@ -14,6 +14,9 @@ import pyarrow.parquet as pq
 
 from crypto_quant.historical.catalog.contracts import lookup_state
 from crypto_quant.provenance.contracts import ArtifactBinding, binding_id
+from crypto_quant.provenance.contracts import (
+    canonical_metadata_bytes as _canonical_metadata_bytes,
+)
 
 EXPERIMENT_ID = "XSEC-TCN-L24-CONTROL-COMPLETION-AND-FROZEN-REPLICATION-1"
 PACKAGE_ID = "SP_550a19b500d4232b"
@@ -240,13 +243,7 @@ _RELEASE = _Release(
 
 def canonical_metadata_bytes(value: dict) -> bytes:
     """Use the C00 canonical JSON encoding for W4 metadata."""
-    return json.dumps(
-        value,
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        allow_nan=False,
-    ).encode("utf-8")
+    return _canonical_metadata_bytes(value)
 
 
 @dataclass(frozen=True, slots=True)

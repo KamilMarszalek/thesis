@@ -84,6 +84,11 @@ def apply_scaler(raw: np.ndarray, bundle: ScalerBundle) -> np.ndarray:
     return scaled.astype(np.float32)
 
 
+def model_input_batch(scaled_window: np.ndarray) -> np.ndarray:
+    """Pack oldest-to-newest rows into the canonical batch-first LSTM input."""
+    return scaled_window[np.newaxis, :, :]
+
+
 def export_onnx(
     model: LSTMModel,
     n_features: int,
@@ -117,7 +122,7 @@ def verify_parity(
         torch_logit = model(torch_input).item()
 
     ort_session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-    ort_inputs = {"input": scaled_window[np.newaxis, :, :]}
+    ort_inputs = {"input": model_input_batch(scaled_window)}
     ort_outs = ort_session.run(None, ort_inputs)
     ort_logit = float(ort_outs[0][0])
 

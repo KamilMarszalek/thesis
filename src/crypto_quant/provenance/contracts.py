@@ -102,10 +102,14 @@ def validate_binding(binding: ArtifactBinding) -> None:
         raise ValueError("Invalid source_kind")
 
 
+def canonical_metadata_bytes(value: dict) -> bytes:
+    """Canonical UTF-8 JSON used for versioned provenance identities."""
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
+
+
 def binding_id(binding: ArtifactBinding) -> str:
     """SHA256 of validated canonical UTF-8 JSON, without a trailing newline."""
     validate_binding(binding)
-    serialized = json.dumps(
-        asdict(binding), sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
-    )
-    return "sha256:" + hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    return "sha256:" + hashlib.sha256(canonical_metadata_bytes(asdict(binding))).hexdigest()
