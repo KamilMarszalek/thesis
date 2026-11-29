@@ -65,6 +65,19 @@ _F0 = Fraction(0)
 
 
 @dataclass(frozen=True, slots=True)
+class HistoricalScenario:
+    """Explicit opt-in to modeled quote evidence and optional observed-funding-only economics."""
+
+    scenario_id: str
+    assume_unobserved_funding_zero: bool = False
+
+    def __post_init__(self) -> None:
+        require_identifier(self.scenario_id)
+        if type(self.assume_unobserved_funding_zero) is not bool:
+            raise ValueError("Expected an explicit missing-funding assumption")
+
+
+@dataclass(frozen=True, slots=True)
 class CapitalTarget:
     source_target_id: str
     symbol: str
@@ -190,12 +203,14 @@ class _Capital:
         execution: ExecutionPolicy,
         marks: MarkEvidence,
         instruments: tuple[AccountInstrument, ...],
+        conditional_funding: bool = False,
     ) -> None:
         self.account_id = account_id
         self.policy = policy
         self.execution = execution
         self.marks = marks
         self.instruments = instruments
+        self.conditional_funding = conditional_funding
         self.lots: dict[InstrumentIdentity, Lot] = {}
         self.wallet = Fraction(policy.initial_capital)
         self.realized = self.fees = self.observed_funding = _F0
@@ -267,7 +282,7 @@ class _Capital:
         )
         measured = valuation(holdings)
         observed = None if measured is None else self.wallet + measured[0]
-        equity = None if funding.unresolved else observed
+        equity = None if funding.unresolved and not self.conditional_funding else observed
         gross, net = (None, None) if measured is None else measured[1:]
         used = None if gross is None else gross * Fraction(self.policy.initial_margin_fraction)
         reserves = tuple(sorted(self.reservations.values(), key=lambda row: row.target_id))
@@ -277,6 +292,8 @@ class _Capital:
         flags = []
         if funding.unresolved:
             flags.append("UNKNOWN_EXPOSED_FUNDING")
+            if self.conditional_funding:
+                flags.append("CONDITIONAL_OBSERVED_FUNDING_ONLY")
         if measured is None:
             flags.append("MISSING_MARK")
         if equity is not None and gross is not None and net is not None:
@@ -502,6 +519,7 @@ def replay_capital_account(
     book_scope_id: str,
     valuation_times: tuple[pd.Timestamp, ...],
     funding_edges: tuple[pd.Timestamp, ...],
+    scenario: HistoricalScenario | None = None,
 ) -> CapitalReplay:
     """Make decisions against information known at each cutoff, then execute through W9.5A."""
     if (
@@ -510,6 +528,8 @@ def replay_capital_account(
         or (type(risk_policy) is not RiskPolicy)
     ):
         raise ValueError("Expected authenticated capture and typed execution and risk policies")
+    if scenario is not None and type(scenario) is not HistoricalScenario:
+        raise ValueError("Expected a typed historical scenario")
     require_identifier(book_scope_id)
     times = tuple(map(utc_timestamp, valuation_times))
     if len(times) < 2 or times != tuple(sorted(set(times))):
@@ -542,6 +562,16 @@ def replay_capital_account(
             "policy": risk_policy.policy_id,
             "execution": execution_policy.policy_id,
             "catalog": catalog_source_id,
+            **(
+                {}
+                if scenario is None
+                else {
+                    "scenario": [
+                        scenario.scenario_id,
+                        scenario.assume_unobserved_funding_zero,
+                    ]
+                }
+            ),
             "roster": [
                 (
                     symbol,
@@ -555,8 +585,11 @@ def replay_capital_account(
         }
     )
     book = _ActualBook(account_id)
-    engine = _Execution(catalog, book)
-    capital = _Capital(account_id, risk_policy, execution_policy, marks, bindings)
+    engine = _Execution(
+        catalog, book, scenario_id=None if scenario is None else scenario.scenario_id
+    )
+    conditional = scenario is not None and scenario.assume_unobserved_funding_zero
+    capital = _Capital(account_id, risk_policy, execution_policy, marks, bindings, conditional)
     return _coordinate(
         book, engine, capital, funding, times, funding_edges, groups, roster, checkpoint
     )
@@ -614,6 +647,7 @@ def _coordinate(
     submitted: list[TargetPositionIntent] = []
     states: list[AccountState] = []
     valuations: list[AccountState] = []
+    funding_view: FundingView | None = None
     with execution_context():
         for cutoff in sorted(clocks):
             funding_view = funding.at(history(cutoff), cutoff)
@@ -684,6 +718,7 @@ def _coordinate(
         tuple(engine.results[x.target_id] for x in submitted), history(end), checkpoint
     )
     terminal = valuations[-1]
+    assert funding_view is not None
     reconciled = _reconcile(capital, execution.history, funding_view, times)
     final = reconciled[-1]
     if final.wallet != terminal.wallet or (
@@ -696,15 +731,20 @@ def _coordinate(
     unresolved_sizing = sum(row.admitted_target_quantity is None for row in sizing)
 
     def summary(samples: Iterable[EquitySample], complete: bool) -> AccountPerformance:
-        return summarize_account_equity(
+        performance = summarize_account_equity(
             samples,
             fills=execution.fills,
             orders=execution.orders,
             observed_funding=terminal.observed_funding,
-            funding_complete=complete,
+            funding_complete=complete or capital.conditional_funding,
             terminal_cash=terminal.wallet,
             extra_unresolved_orders=unresolved_sizing,
             admissible=not insolvent,
+        )
+        return (
+            replace(performance, complete_funding=None)
+            if capital.conditional_funding
+            else performance
         )
 
     decision = summary(
@@ -770,12 +810,14 @@ def _reconcile(
         measured = valuation(holdings)
         wallet = initial + realized - fees + funding
         unrealized, gross, net = (None, None, None) if measured is None else measured
-        equity = None if unresolved or unrealized is None else wallet + unrealized
+        funding_disqualifies = unresolved and not capital.conditional_funding
+        equity = None if funding_disqualifies or unrealized is None else wallet + unrealized
         leverage = None if equity is None or equity <= 0 or gross is None else gross / equity
         flags = [
             flag
             for flag, on in (
                 ("UNKNOWN_EXPOSED_FUNDING", unresolved),
+                ("CONDITIONAL_OBSERVED_FUNDING_ONLY", unresolved and capital.conditional_funding),
                 ("MISSING_MARK", measured is None),
                 ("INSOLVENT", equity is not None and equity <= 0),
             )

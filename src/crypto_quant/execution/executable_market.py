@@ -25,6 +25,8 @@ from crypto_quant.provenance.receipt_ledger import LedgerSnapshot
 ZERO = Decimal(0)
 QUOTE_SCHEMA = "EXECUTABLE_BBO_V1"
 TERMS_SCHEMA = "EXECUTION_CONSTRAINTS_V1"
+SCENARIO_QUOTE_SCHEMA = "MODELED_SCENARIO_BBO_V1"
+SCENARIO_TERMS_SCHEMA = "MODELED_SCENARIO_CONSTRAINTS_V1"
 _UNITS = {"price_unit": "QUOTE_PER_BASE", "quantity_unit": "BASE_ASSET"}
 
 # Executable inputs have at most 18 integer and 12 fractional digits.
@@ -113,12 +115,17 @@ class ExecutionTerms:
 
     @classmethod
     def from_receipt(
-        cls, snapshot: LedgerSnapshot, version: ObservationVersion, metadata: InstrumentMetadata
+        cls,
+        snapshot: LedgerSnapshot,
+        version: ObservationVersion,
+        metadata: InstrumentMetadata,
+        *,
+        scenario_id: str | None = None,
     ) -> ExecutionTerms:
         body = _body(
             snapshot,
             version,
-            TERMS_SCHEMA,
+            TERMS_SCHEMA if scenario_id is None else SCENARIO_TERMS_SCHEMA,
             {
                 "metadata",
                 "tick",
@@ -126,10 +133,12 @@ class ExecutionTerms:
                 "minimum_quantity",
                 "minimum_notional",
                 "maximum_quantity",
-            },
+            }
+            | ({"scenario"} if scenario_id is not None else set()),
         )
         if (
-            body["metadata"] != metadata.record_id
+            (scenario_id is not None and body["scenario"] != scenario_id)
+            or body["metadata"] != metadata.record_id
             or version.key.instrument_id != metadata.scope_id
             or version.key.event_at != metadata.valid_from
         ):
@@ -156,8 +165,32 @@ class ExecutableQuote:
     ask_size: Decimal
 
     @classmethod
-    def from_receipt(cls, snapshot: LedgerSnapshot, version: ObservationVersion) -> ExecutableQuote:
-        body = _body(snapshot, version, QUOTE_SCHEMA, {"bid", "ask", "bid_size", "ask_size"})
+    def from_receipt(
+        cls,
+        snapshot: LedgerSnapshot,
+        version: ObservationVersion,
+        *,
+        scenario_id: str | None = None,
+    ) -> ExecutableQuote:
+        fields = {"bid", "ask", "bid_size", "ask_size"}
+        if scenario_id is None:
+            body = _body(snapshot, version, QUOTE_SCHEMA, fields)
+        else:
+            body = _body(
+                snapshot,
+                version,
+                SCENARIO_QUOTE_SCHEMA,
+                fields | {"scenario", "reference_close_ns", "reference_id"},
+            )
+            reference_close = int(body["reference_close_ns"])
+            if (
+                body["scenario"] != scenario_id
+                or reference_close > version.key.event_at.value
+                or not body["reference_id"].startswith("sha256:")
+            ):
+                raise ValueError(
+                    "Modeled quote lacks the applicable scenario and causal reference binding"
+                )
         bid, ask = _parse(body["bid"]), _parse(body["ask"])
         if not ZERO < bid <= ask:
             raise ValueError("Executable prices must be positive and uncrossed")

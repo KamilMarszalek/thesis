@@ -1,5 +1,6 @@
 """Opt-in canonical execution book for bounded IOC fills and actual inventory."""
 
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -310,15 +311,69 @@ class ActualPositionHistory:
     through: pd.Timestamp
     instruments: tuple[InstrumentIdentity, ...]
     changes: tuple[PositionChange, ...]
+    # Per-instrument chronological index, a pure function of the immutable change tuple.
+    _index: dict[InstrumentIdentity, tuple[list[pd.Timestamp], list[PositionChange]]] | None = (
+        field(init=False, repr=False, compare=False)
+    )
+
+    _members: frozenset[InstrumentIdentity] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_index", None)
+        object.__setattr__(self, "_members", frozenset(self.instruments))
+
+    def _chronological(
+        self,
+    ) -> dict[InstrumentIdentity, tuple[list[pd.Timestamp], list[PositionChange]]] | None:
+        """Index changes by instrument when execution clocks never decrease, else decline."""
+        if self._index is None:
+            index: dict[InstrumentIdentity, tuple[list[pd.Timestamp], list[PositionChange]]] = {}
+            previous = None
+            for change in self.changes:
+                at = change.fill.executed_at
+                if previous is not None and at < previous:
+                    object.__setattr__(self, "_index", {})
+                    return None
+                previous = at
+                times, rows = index.setdefault(change.instrument, ([], []))
+                times.append(at)
+                rows.append(change)
+            object.__setattr__(self, "_index", index)
+        return self._index if self._index or not self.changes else None
+
+    def changes_between(
+        self, instrument: InstrumentIdentity, start: pd.Timestamp, end: pd.Timestamp
+    ) -> tuple[PositionChange, ...]:
+        """Changes of one instrument executed strictly inside ``(start, end)``, in book order."""
+        index = self._chronological()
+        if index is None:
+            return tuple(
+                change
+                for change in self.changes
+                if change.instrument == instrument and start < change.fill.executed_at < end
+            )
+        times, rows = index.get(instrument, ([], []))
+        return tuple(rows[bisect_right(times, start) : bisect_left(times, end)])
 
     def position_before(
         self, instrument: InstrumentIdentity, settlement_at: pd.Timestamp
     ) -> PositionOwnership:
         stamp = utc_timestamp(settlement_at)
-        if instrument not in self.instruments or not self.start_at <= stamp <= self.through:
+        index = self._chronological()
+        known = instrument in self.instruments if index is None else instrument in self._members
+        if not known or not self.start_at <= stamp <= self.through:
             raise ValueError("Settlement query is outside the declared actual-position history")
-        for change in reversed(self.changes):
-            if change.instrument == instrument and change.fill.executed_at < stamp:
+        if index is None:
+            for change in reversed(self.changes):
+                if change.instrument == instrument and change.fill.executed_at < stamp:
+                    return PositionOwnership(
+                        instrument, stamp, change.post_quantity, change.post_position_id
+                    )
+        else:
+            times, rows = index.get(instrument, ([], []))
+            last = bisect_left(times, stamp) - 1
+            if last >= 0:
+                change = rows[last]
                 return PositionOwnership(
                     instrument, stamp, change.post_quantity, change.post_position_id
                 )
@@ -389,8 +444,15 @@ def _same_route(left: InstrumentDecision, right: InstrumentDecision) -> bool:
 
 
 class _Execution:
-    def __init__(self, catalog: InstrumentCatalog, book: _ActualBook) -> None:
+    def __init__(
+        self,
+        catalog: InstrumentCatalog,
+        book: _ActualBook,
+        *,
+        scenario_id: str | None = None,
+    ) -> None:
         self.catalog = catalog
+        self.scenario_id = scenario_id
         self.book = book
         self.evidence = EvidenceIndex(catalog.snapshot)
         self.pending: dict[InstrumentIdentity, OrderAdmission] = {}
@@ -410,7 +472,9 @@ class _Execution:
         )
         if version is None:
             raise ValueError("Missing authenticated execution constraints")
-        return ExecutionTerms.from_receipt(self.catalog.snapshot, version, metadata)
+        return ExecutionTerms.from_receipt(
+            self.catalog.snapshot, version, metadata, scenario_id=self.scenario_id
+        )
 
     def submit(self, target: TargetPositionIntent, policy: ExecutionPolicy) -> None:
         identity, now = target.executable, target.submitted_at
@@ -526,7 +590,9 @@ class _Execution:
         except ValueError:
             return finish(OrderStatus.UNAVAILABLE, "quote_lifecycle_unavailable")
         try:
-            quote = ExecutableQuote.from_receipt(self.catalog.snapshot, market)
+            quote = ExecutableQuote.from_receipt(
+                self.catalog.snapshot, market, scenario_id=self.scenario_id
+            )
         except ValueError:
             return finish(OrderStatus.UNAVAILABLE, "invalid_quote")
 
@@ -574,7 +640,8 @@ class _Execution:
             slippage,
             sign * (price - midpoint) * quantity,
         )
-        if admit_fill is not None and (rejection := admit_fill(fill)) is not None:
+        rejection = None if admit_fill is None else admit_fill(fill)
+        if rejection is not None:
             return finish(OrderStatus.REJECTED, rejection)
         self.consumption[liquidity_key] = market.binding_id, used + quantity
         if quantity == order.requested_quantity:

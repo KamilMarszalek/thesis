@@ -4,6 +4,7 @@ import json
 from bisect import bisect_left
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import lru_cache
 from hashlib import sha256
 
 import pandas as pd
@@ -46,6 +47,19 @@ class CoverageState(StrEnum):
     UNKNOWN = "UNKNOWN"
 
 
+@lru_cache(maxsize=65536)
+def _scope_id(instrument_id: str, funding_source_id: str, retrieval_id: str) -> str:
+    """Pure canonical digest; memoized because coverage evaluation repeats it per window."""
+    return provenance_id(
+        {
+            "schema": "CRYPTO_QUANT_FUNDING_SCOPE_V1",
+            "instrument": instrument_id,
+            "source": funding_source_id,
+            "retrieval": retrieval_id,
+        }
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class FundingScope:
     """One nominated retrieval stream for one exact executable lifecycle."""
@@ -60,14 +74,7 @@ class FundingScope:
 
     @property
     def scope_id(self) -> str:
-        return provenance_id(
-            {
-                "schema": "CRYPTO_QUANT_FUNDING_SCOPE_V1",
-                "instrument": self.instrument_id,
-                "source": self.funding_source_id,
-                "retrieval": self.retrieval_id,
-            }
-        )
+        return _scope_id(self.instrument_id, self.funding_source_id, self.retrieval_id)
 
     def event_key(self, at: pd.Timestamp) -> ObservationKey:
         return ObservationKey(self.funding_source_id, "funding-event:" + self.scope_id, at)

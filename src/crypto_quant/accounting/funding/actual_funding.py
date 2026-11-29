@@ -85,10 +85,7 @@ def exposed_between(
     """
     # At the first possible settlement, opening-edge fills already belong to the position.
     return history.position_before(identity, start + _TICK).quantity != 0 or any(
-        change.instrument == identity
-        and start < change.fill.executed_at < end
-        and change.post_quantity != 0
-        for change in history.changes
+        change.post_quantity != 0 for change in history.changes_between(identity, start, end)
     )
 
 
@@ -144,6 +141,11 @@ class ActualFunding:
                 raise ValueError("Funding scope does not match the exact instrument lifecycle")
         self._scopes = tuple(sorted(scopes.items(), key=lambda item: item[0].instrument_id))
         self._keys = {scope: self._scope_keys(scope) for _, scope in self._scopes}
+        # Event lineage is a pure function of this replay's immutable snapshot, the selected
+        # receipt, its received history and the effective metadata record.
+        self._lineage: dict[
+            tuple[ObservationVersion, tuple[ObservationVersion, ...], str], _ObservedEvent
+        ] = {}
 
         # Catalog revisions can change the effective terms that qualify an earlier event,
         # so their usable-ingestion clocks are recognition clocks as well.
@@ -189,7 +191,11 @@ class ActualFunding:
             selected = _select_received(versions, key, cutoff)
             metadata = self._catalog.classify(identity, key.event_at, cutoff)
             self._require_terms(identity, scope, metadata.record)
-            observed = _event_lineage(snapshot, selected, metadata.record, versions)
+            memo = (selected, versions, metadata.record.record_id)
+            observed = self._lineage.get(memo)
+            if observed is None:
+                observed = _event_lineage(snapshot, selected, metadata.record, versions)
+                self._lineage[memo] = observed
             row = observed.event
             if row.event_id in event_ids:
                 raise ValueError("Duplicate funding event ID")

@@ -296,6 +296,14 @@ class InstrumentCatalog:
     records: tuple[CatalogRecord, ...] = field(repr=False)
     _bodies: Mapping[str, CatalogRecord] = field(init=False, repr=False, compare=False)
     _keys: tuple[ObservationKey, ...] = field(init=False, repr=False, compare=False)
+    # Visible records are a pure function of this immutable snapshot and the cutoff.
+    _visible_at: dict[
+        int,
+        tuple[
+            tuple[SelectedRecord[InstrumentMetadata], ...],
+            tuple[SelectedRecord[InstrumentMapping], ...],
+        ],
+    ] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if type(self.snapshot) is not LedgerSnapshot or type(self.records) is not tuple:
@@ -308,11 +316,23 @@ class InstrumentCatalog:
             bodies[row.record_id] = row
         object.__setattr__(self, "_bodies", MappingProxyType(bodies))
         object.__setattr__(self, "_keys", self.snapshot.observation_keys(self.source_id))
+        object.__setattr__(self, "_visible_at", {})
 
     def _visible(
         self, cutoff: pd.Timestamp
     ) -> tuple[list[SelectedRecord[InstrumentMetadata]], list[SelectedRecord[InstrumentMapping]]]:
         self.snapshot.require_coverage(cutoff)
+        stamp = utc_timestamp(cutoff).value
+        cached = self._visible_at.get(stamp)
+        if cached is None:
+            metadata, mappings = self._scan_visible(cutoff)
+            cached = tuple(metadata), tuple(mappings)
+            self._visible_at[stamp] = cached
+        return list(cached[0]), list(cached[1])
+
+    def _scan_visible(
+        self, cutoff: pd.Timestamp
+    ) -> tuple[list[SelectedRecord[InstrumentMetadata]], list[SelectedRecord[InstrumentMapping]]]:
         metadata: list[SelectedRecord[InstrumentMetadata]] = []
         mappings: list[SelectedRecord[InstrumentMapping]] = []
         for key in self._keys:
