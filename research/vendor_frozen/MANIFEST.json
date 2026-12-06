@@ -1,0 +1,120 @@
+{
+ "copied": "2026-12-06",
+ "purpose": "reference copies of frozen external sources loaded by absolute path; not imported",
+ "files": [
+  {
+   "path": "xsec_tcn_history_ablation/models.py",
+   "source": "C:/Users/kamil/.codex/worktrees/tcn_history_ablation/thesis/research/xsec_tcn_history_ablation/models.py",
+   "sha256": "6cba152c022739668563fbc5ea4cc56f494860ecf5db295cab6e6e535dd213a0",
+   "bytes": 3681
+  },
+  {
+   "path": "xsec_tcn_history_ablation/losses.py",
+   "source": "C:/Users/kamil/.codex/worktrees/tcn_history_ablation/thesis/research/xsec_tcn_history_ablation/losses.py",
+   "sha256": "43a92b7b4a938b95154d393bcbf805661fa23057ede51870407f17f24257b1f3",
+   "bytes": 4606
+  },
+  {
+   "path": "xsec_tcn_l24_causal_sequence_repair1/sequences.py",
+   "source": "C:/Users/kamil/.codex/worktrees/xsec-tcn-l24-causal-sequence-repair1/thesis/research/xsec_tcn_l24_causal_sequence_repair1/sequences.py",
+   "sha256": "06ae267002363660428e8d09379ffdced8eab2e549e3c98b3d1226e322602ee1",
+   "bytes": 3228
+  },
+  {
+   "path": "xsec_tcn_l24_control_completion_replication1/economic_helpers.py",
+   "source": "C:/Users/kamil/.codex/visualizations/2026/10/20/01a15b5d-ce29-7d10-ad04-48aa7d145c3c/XSEC-TCN-L24-CONTROL-COMPLETION-AND-FROZEN-REPLICATION-1/research/xsec_tcn_l24_control_completion_replication1/economic_helpers.py",
+   "sha256": "dd0ade73532f44d7985d0c5fa2a9f5467fff909362b600d40a82ae294be659ef",
+   "bytes": 2405
+  },
+  {
+   "path": "forward_50b8/forward/append_only/__init__.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/append_only/__init__.py",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "bytes": 0
+  },
+  {
+   "path": "forward_50b8/forward/append_only/core.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/append_only/core.py",
+   "sha256": "2ec7d1bc9a940b97425706ae4d93d14e8c71c9bcd68c5e68a4f764a75c2d56ad",
+   "bytes": 15063
+  },
+  {
+   "path": "forward_50b8/forward/append_only/phase.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/append_only/phase.py",
+   "sha256": "4d96eebf869656b2962381dab8fcf452ff2323d330a4dc0b1eae5662ab2f9d8d",
+   "bytes": 12928
+  },
+  {
+   "path": "forward_50b8/forward/append_only/runner.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/append_only/runner.py",
+   "sha256": "6916be72a7e5dc185f320398d3248a54869115dec32aade657d8896cbcdc50a7",
+   "bytes": 7830
+  },
+  {
+   "path": "forward_50b8/forward/append_only/september.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/append_only/september.py",
+   "sha256": "0429f09ba2a0ac638dc25f5fae21db06227a8f60c2f028ce5c7511e03a5eb8e1",
+   "bytes": 11478
+  },
+  {
+   "path": "forward_50b8/forward/append_only/synthetic.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/append_only/synthetic.py",
+   "sha256": "e471e30c2c3952b1188b5d42014c2a7005973cdc08cf297c46d8582d7ee8bd77",
+   "bytes": 17152
+  },
+  {
+   "path": "forward_50b8/forward/append_only/verify_phase.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/append_only/verify_phase.py",
+   "sha256": "1816c5f2a62596461c5729df06232f57e101c29f0a384aa73c988dad179a2059",
+   "bytes": 18049
+  },
+  {
+   "path": "forward_50b8/forward/append_only/wt.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/append_only/wt.py",
+   "sha256": "977395ef7c553c354a1d83ead69a7720a0db372fc4a87bd54877c0da8a76c658",
+   "bytes": 973
+  },
+  {
+   "path": "forward_50b8/forward/download_forward.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/download_forward.py",
+   "sha256": "632624d17cab9c5d20b495a7b7e103d34dbbb6ba7874121b17d6009cee631e91",
+   "bytes": 3473
+  },
+  {
+   "path": "forward_50b8/forward/monthly_scores/__init__.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/monthly_scores/__init__.py",
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "bytes": 0
+  },
+  {
+   "path": "forward_50b8/forward/monthly_scores/builder.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/monthly_scores/builder.py",
+   "sha256": "5ac191d085c6d907e87308dd6a41ad7c9a9821213a60a202c4026cc014b59b1f",
+   "bytes": 9332
+  },
+  {
+   "path": "forward_50b8/forward/monthly_scores/phase.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/monthly_scores/phase.py",
+   "sha256": "1ba7dbd2af0c2f86ad01c165885f6580cb620326b6f8849b8be4c0b8b72ca7d5",
+   "bytes": 26411
+  },
+  {
+   "path": "forward_50b8/forward/monthly_scores/synthetic.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/monthly_scores/synthetic.py",
+   "sha256": "ead5e19ab954ff176b7ad2aa5d925dd3e2b5a8c8865d7f30e504df9a468e9563",
+   "bytes": 9129
+  },
+  {
+   "path": "forward_50b8/forward/monthly_scores/verify_phase.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/monthly_scores/verify_phase.py",
+   "sha256": "44dedc406f084bc9eeacf949e30b25cd45166e71c6ccb1d802da4d405371650b",
+   "bytes": 15513
+  },
+  {
+   "path": "forward_50b8/forward/run_forward.py",
+   "source": "C:/Users/kamil/.codex/worktrees/50b8/thesis/forward/run_forward.py",
+   "sha256": "0ba76fe30453e0531daab709ffb9fdc16673fb3f8a11b5ccc1182cbda5731d14",
+   "bytes": 15210
+  }
+ ]
+}
