@@ -1,0 +1,3758 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Paper Trading TCN_L24 API",
+    "description": "Live paper trading of the TCN_L24 cross-sectional strategy. Simulation only: no endpoint places, routes or signs an order. All endpoints are read-only (GET) except PUT /api/v1/config/allocation, the capital split between the TCN and TREND sleeves (effective from the next UTC day).",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Ready",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/status": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "System Status",
+        "operationId": "system_status_api_v1_system_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SystemStatus_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/cycles": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Cycles",
+        "operationId": "cycles_api_v1_system_cycles_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 48,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "include_warmup",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Warmup"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Page_CycleInfo__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/data-quality": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Data Quality",
+        "operationId": "data_quality_api_v1_system_data_quality_get",
+        "parameters": [
+          {
+            "name": "history",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 0,
+              "description": "Also return this many past checks per dataset",
+              "default": 0,
+              "title": "History"
+            },
+            "description": "Also return this many past checks per dataset"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_DatasetStatus__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/events": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Events",
+        "operationId": "events_api_v1_system_events_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Page_EventOut__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/model": {
+      "get": {
+        "tags": [
+          "model"
+        ],
+        "summary": "Model",
+        "operationId": "model_api_v1_model_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ModelInfo_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ranking/latest": {
+      "get": {
+        "tags": [
+          "ranking"
+        ],
+        "summary": "Ranking Latest",
+        "operationId": "ranking_latest_api_v1_ranking_latest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Ranking_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ranking/history": {
+      "get": {
+        "tags": [
+          "ranking"
+        ],
+        "summary": "Ranking History",
+        "operationId": "ranking_history_api_v1_ranking_history_get",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 1,
+              "default": 500,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Page_RankingPoint__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/universe": {
+      "get": {
+        "tags": [
+          "ranking"
+        ],
+        "summary": "Universe",
+        "operationId": "universe_api_v1_universe_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Universe_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/signals/latest": {
+      "get": {
+        "tags": [
+          "ranking"
+        ],
+        "summary": "Signals Latest",
+        "operationId": "signals_latest_api_v1_signals_latest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Signals_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio": {
+      "get": {
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "Portfolio",
+        "operationId": "portfolio_api_v1_portfolio_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PortfolioSummary_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio/positions": {
+      "get": {
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "Positions",
+        "operationId": "positions_api_v1_portfolio_positions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_PositionRow__"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio/target": {
+      "get": {
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "Target",
+        "operationId": "target_api_v1_portfolio_target_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Target_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio/exposure": {
+      "get": {
+        "tags": [
+          "portfolio"
+        ],
+        "summary": "Exposure",
+        "operationId": "exposure_api_v1_portfolio_exposure_get",
+        "parameters": [
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 9600,
+              "minimum": 1,
+              "default": 336,
+              "title": "Hours"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Exposure_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "tags": [
+          "trading"
+        ],
+        "summary": "Orders",
+        "operationId": "orders_api_v1_orders_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Page_OrderRow__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trades": {
+      "get": {
+        "tags": [
+          "trading"
+        ],
+        "summary": "Trades",
+        "operationId": "trades_api_v1_trades_get",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Page_TradeRow__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/performance": {
+      "get": {
+        "tags": [
+          "performance"
+        ],
+        "summary": "Performance",
+        "operationId": "performance_api_v1_performance_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Performance_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/performance/equity": {
+      "get": {
+        "tags": [
+          "performance"
+        ],
+        "summary": "Performance Equity",
+        "operationId": "performance_equity_api_v1_performance_equity_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_EquityCurve_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/performance/drawdown": {
+      "get": {
+        "tags": [
+          "performance"
+        ],
+        "summary": "Performance Drawdown",
+        "operationId": "performance_drawdown_api_v1_performance_drawdown_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_DrawdownPoint__"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/performance/costs": {
+      "get": {
+        "tags": [
+          "performance"
+        ],
+        "summary": "Performance Costs",
+        "operationId": "performance_costs_api_v1_performance_costs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Costs_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/config/allocation": {
+      "get": {
+        "tags": [
+          "configuration"
+        ],
+        "summary": "Get Allocation",
+        "operationId": "get_allocation_api_v1_config_allocation_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_AllocationConfig_"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "configuration"
+        ],
+        "summary": "Put Allocation",
+        "description": "Set the capital split between the TCN sleeve and the TREND sleeve from the next UTC day.\n\n`tcn_share` in [0, 1]; TREND gets the rest. Setting the split already in force cancels a\npending change. Days already started keep their allocation.",
+        "operationId": "put_allocation_api_v1_config_allocation_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllocationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_AllocationConfig_"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "read-only database (replay, demo, archived session) or no session yet"
+          },
+          "422": {
+            "description": "share outside [0, 1]"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AllocationChange": {
+        "properties": {
+          "effective_day": {
+            "type": "string",
+            "title": "Effective Day"
+          },
+          "tcn": {
+            "type": "number",
+            "title": "Tcn"
+          },
+          "trend": {
+            "type": "number",
+            "title": "Trend"
+          },
+          "set_at": {
+            "type": "string",
+            "title": "Set At"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "package (default split of the model package) or user"
+          }
+        },
+        "type": "object",
+        "required": [
+          "effective_day",
+          "tcn",
+          "trend",
+          "set_at",
+          "source"
+        ],
+        "title": "AllocationChange"
+      },
+      "AllocationConfig": {
+        "properties": {
+          "editable": {
+            "type": "boolean",
+            "title": "Editable",
+            "description": "false for replay/demo or archived databases"
+          },
+          "initial_capital": {
+            "type": "number",
+            "title": "Initial Capital"
+          },
+          "default": {
+            "$ref": "#/components/schemas/AllocationSplit",
+            "description": "split of the approved product (model package)"
+          },
+          "current": {
+            "$ref": "#/components/schemas/AllocationSplit",
+            "description": "split in force today"
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AllocationSplit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "split from the next UTC day, if it differs or was set"
+          },
+          "next_effective_day": {
+            "type": "string",
+            "title": "Next Effective Day",
+            "description": "UTC day a change made now applies to"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/AllocationChange"
+            },
+            "type": "array",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "editable",
+          "initial_capital",
+          "default",
+          "current",
+          "next_effective_day",
+          "history"
+        ],
+        "title": "AllocationConfig"
+      },
+      "AllocationSplit": {
+        "properties": {
+          "tcn": {
+            "type": "number",
+            "title": "Tcn",
+            "description": "share of the capital managed by the TCN sleeve (A), 0..1"
+          },
+          "trend": {
+            "type": "number",
+            "title": "Trend",
+            "description": "share of the capital managed by the TREND sleeve (B), 0..1"
+          },
+          "effective_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Day",
+            "description": "first UTC day of this split"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tcn",
+          "trend"
+        ],
+        "title": "AllocationSplit"
+      },
+      "AllocationUpdate": {
+        "properties": {
+          "tcn_share": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Tcn Share",
+            "description": "share of the capital for the TCN sleeve; TREND gets the rest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tcn_share"
+        ],
+        "title": "AllocationUpdate"
+      },
+      "CostPoint": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "title": "Day"
+          },
+          "cost_usdt": {
+            "type": "number",
+            "title": "Cost Usdt"
+          },
+          "funding_usdt": {
+            "type": "number",
+            "title": "Funding Usdt"
+          },
+          "price_usdt": {
+            "type": "number",
+            "title": "Price Usdt"
+          },
+          "traded": {
+            "type": "number",
+            "title": "Traded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "cost_usdt",
+          "funding_usdt",
+          "price_usdt",
+          "traded"
+        ],
+        "title": "CostPoint"
+      },
+      "Costs": {
+        "properties": {
+          "total_cost_usdt": {
+            "type": "number",
+            "title": "Total Cost Usdt"
+          },
+          "total_funding_usdt": {
+            "type": "number",
+            "title": "Total Funding Usdt"
+          },
+          "total_price_usdt": {
+            "type": "number",
+            "title": "Total Price Usdt"
+          },
+          "unknown_funding_hours": {
+            "type": "integer",
+            "title": "Unknown Funding Hours"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/CostPoint"
+            },
+            "type": "array",
+            "title": "Daily"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_cost_usdt",
+          "total_funding_usdt",
+          "total_price_usdt",
+          "unknown_funding_hours",
+          "daily"
+        ],
+        "title": "Costs"
+      },
+      "CycleInfo": {
+        "properties": {
+          "cycle_id": {
+            "type": "string",
+            "title": "Cycle Id"
+          },
+          "stamp": {
+            "type": "string",
+            "title": "Stamp"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "n_universe": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Universe"
+          },
+          "n_ready": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Ready"
+          },
+          "n_scored": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Scored"
+          },
+          "n_signals": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Signals"
+          },
+          "n_orders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Orders"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds",
+            "description": "Measured compute time of the cycle (wall clock)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cycle_id",
+          "stamp",
+          "kind",
+          "status"
+        ],
+        "title": "CycleInfo"
+      },
+      "DatasetStatus": {
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "checked_at": {
+            "type": "string",
+            "title": "Checked At"
+          },
+          "symbols": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbols"
+          },
+          "complete": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complete"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          },
+          "last_timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Timestamp"
+          },
+          "expected_timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Timestamp"
+          },
+          "lag_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lag Seconds"
+          },
+          "added_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added Rows"
+          },
+          "conflicts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conflicts"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors",
+            "default": []
+          },
+          "missing_symbols": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Symbols",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset",
+          "status",
+          "checked_at"
+        ],
+        "title": "DatasetStatus"
+      },
+      "DrawdownPoint": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "title": "Day"
+          },
+          "drawdown": {
+            "type": "number",
+            "title": "Drawdown"
+          },
+          "peak": {
+            "type": "number",
+            "title": "Peak"
+          },
+          "cumulative": {
+            "type": "number",
+            "title": "Cumulative"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "drawdown",
+          "peak",
+          "cumulative"
+        ],
+        "title": "DrawdownPoint"
+      },
+      "Envelope_AllocationConfig_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AllocationConfig"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[AllocationConfig]"
+      },
+      "Envelope_Costs_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Costs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Costs]"
+      },
+      "Envelope_EquityCurve_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/EquityCurve"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[EquityCurve]"
+      },
+      "Envelope_Exposure_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Exposure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Exposure]"
+      },
+      "Envelope_ModelInfo_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ModelInfo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[ModelInfo]"
+      },
+      "Envelope_Page_CycleInfo__": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Page_CycleInfo_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Page[CycleInfo]]"
+      },
+      "Envelope_Page_EventOut__": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Page_EventOut_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Page[EventOut]]"
+      },
+      "Envelope_Page_OrderRow__": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Page_OrderRow_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Page[OrderRow]]"
+      },
+      "Envelope_Page_RankingPoint__": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Page_RankingPoint_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Page[RankingPoint]]"
+      },
+      "Envelope_Page_TradeRow__": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Page_TradeRow_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Page[TradeRow]]"
+      },
+      "Envelope_Performance_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Performance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Performance]"
+      },
+      "Envelope_PortfolioSummary_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PortfolioSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[PortfolioSummary]"
+      },
+      "Envelope_Ranking_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Ranking"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Ranking]"
+      },
+      "Envelope_Signals_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Signals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Signals]"
+      },
+      "Envelope_SystemStatus_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SystemStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[SystemStatus]"
+      },
+      "Envelope_Target_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Target"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Target]"
+      },
+      "Envelope_Universe_": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Universe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[Universe]"
+      },
+      "Envelope_list_DatasetStatus__": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetStatus"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[list[DatasetStatus]]"
+      },
+      "Envelope_list_DrawdownPoint__": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DrawdownPoint"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[list[DrawdownPoint]]"
+      },
+      "Envelope_list_PositionRow__": {
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/PositionRow"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "meta",
+          "data"
+        ],
+        "title": "Envelope[list[PositionRow]]"
+      },
+      "EquityCurve": {
+        "properties": {
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/EquityPoint"
+            },
+            "type": "array",
+            "title": "Daily"
+          },
+          "hourly_sleeve_a": {
+            "items": {
+              "$ref": "#/components/schemas/HourlyPoint"
+            },
+            "type": "array",
+            "title": "Hourly Sleeve A"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daily",
+          "hourly_sleeve_a"
+        ],
+        "title": "EquityCurve"
+      },
+      "EquityPoint": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "title": "Day"
+          },
+          "sleeve_a": {
+            "type": "number",
+            "title": "Sleeve A"
+          },
+          "sleeve_b": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleeve B"
+          },
+          "product": {
+            "type": "number",
+            "title": "Product"
+          },
+          "cumulative": {
+            "type": "number",
+            "title": "Cumulative"
+          },
+          "equity": {
+            "type": "number",
+            "title": "Equity"
+          },
+          "drawdown": {
+            "type": "number",
+            "title": "Drawdown"
+          },
+          "final": {
+            "type": "boolean",
+            "title": "Final"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "sleeve_a",
+          "sleeve_b",
+          "product",
+          "cumulative",
+          "equity",
+          "drawdown",
+          "final"
+        ],
+        "title": "EquityPoint"
+      },
+      "EventOut": {
+        "properties": {
+          "event_id": {
+            "type": "integer",
+            "title": "Event Id"
+          },
+          "at": {
+            "type": "string",
+            "title": "At"
+          },
+          "level": {
+            "type": "string",
+            "title": "Level"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "at",
+          "level",
+          "kind",
+          "message"
+        ],
+        "title": "EventOut"
+      },
+      "Exposure": {
+        "properties": {
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ExposurePoint"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "by_symbol": {
+            "items": {
+              "$ref": "#/components/schemas/PositionRow"
+            },
+            "type": "array",
+            "title": "By Symbol"
+          }
+        },
+        "type": "object",
+        "required": [
+          "series",
+          "by_symbol"
+        ],
+        "title": "Exposure"
+      },
+      "ExposurePoint": {
+        "properties": {
+          "stamp": {
+            "type": "string",
+            "title": "Stamp"
+          },
+          "gross": {
+            "type": "number",
+            "title": "Gross"
+          },
+          "net": {
+            "type": "number",
+            "title": "Net"
+          },
+          "long": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Long"
+          },
+          "short": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short"
+          },
+          "longs": {
+            "type": "integer",
+            "title": "Longs"
+          },
+          "shorts": {
+            "type": "integer",
+            "title": "Shorts"
+          },
+          "cash": {
+            "type": "number",
+            "title": "Cash"
+          },
+          "tracking_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stamp",
+          "gross",
+          "net",
+          "longs",
+          "shorts",
+          "cash"
+        ],
+        "title": "ExposurePoint"
+      },
+      "FeatureOut": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "name",
+          "group"
+        ],
+        "title": "FeatureOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HourlyPoint": {
+        "properties": {
+          "stamp": {
+            "type": "string",
+            "title": "Stamp"
+          },
+          "net_return": {
+            "type": "number",
+            "title": "Net Return"
+          },
+          "cumulative": {
+            "type": "number",
+            "title": "Cumulative"
+          },
+          "equity_sleeve_a": {
+            "type": "number",
+            "title": "Equity Sleeve A"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stamp",
+          "net_return",
+          "cumulative",
+          "equity_sleeve_a"
+        ],
+        "title": "HourlyPoint"
+      },
+      "Meta": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id",
+            "description": "Id of the last completed cycle the data reflects"
+          },
+          "decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Id",
+            "description": "Decision (cycle) id the payload belongs to, if any"
+          },
+          "decision_stamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Stamp"
+          },
+          "data_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data As Of",
+            "description": "Close time of the latest candle the data reflects"
+          },
+          "freshness_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness Seconds"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "units": {
+            "$ref": "#/components/schemas/Units"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at"
+        ],
+        "title": "Meta"
+      },
+      "Metrics": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "min_days_for_ratios": {
+            "type": "integer",
+            "title": "Min Days For Ratios"
+          },
+          "cumulative_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cumulative Return"
+          },
+          "equity": {
+            "type": "number",
+            "title": "Equity"
+          },
+          "pnl": {
+            "type": "number",
+            "title": "Pnl"
+          },
+          "max_drawdown": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Drawdown"
+          },
+          "current_drawdown": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Drawdown"
+          },
+          "sharpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharpe"
+          },
+          "sortino": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sortino"
+          },
+          "volatility_annual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volatility Annual"
+          },
+          "mean_daily": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Daily"
+          },
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Rate"
+          },
+          "best_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Day"
+          },
+          "worst_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "min_days_for_ratios",
+          "cumulative_return",
+          "equity",
+          "pnl",
+          "max_drawdown",
+          "current_drawdown",
+          "sharpe",
+          "sortino",
+          "volatility_annual",
+          "mean_daily",
+          "hit_rate",
+          "best_day",
+          "worst_day"
+        ],
+        "title": "Metrics"
+      },
+      "ModelInfo": {
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "architecture": {
+            "type": "string",
+            "title": "Architecture"
+          },
+          "architecture_config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Architecture Config"
+          },
+          "checkpoint_sha256": {
+            "type": "string",
+            "title": "Checkpoint Sha256"
+          },
+          "manifest_sha256": {
+            "type": "string",
+            "title": "Manifest Sha256"
+          },
+          "sequence_length": {
+            "type": "integer",
+            "title": "Sequence Length"
+          },
+          "num_features": {
+            "type": "integer",
+            "title": "Num Features"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureOut"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "feature_pipeline": {
+            "type": "string",
+            "title": "Feature Pipeline"
+          },
+          "score": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Score"
+          },
+          "training": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Training"
+          },
+          "synthetic": {
+            "type": "boolean",
+            "title": "Synthetic"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Provenance"
+          },
+          "strategy": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Strategy"
+          },
+          "vendor": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Vendor"
+          },
+          "inference": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Inference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_id",
+          "model_version",
+          "display_name",
+          "architecture",
+          "architecture_config",
+          "checkpoint_sha256",
+          "manifest_sha256",
+          "sequence_length",
+          "num_features",
+          "features",
+          "feature_pipeline",
+          "score",
+          "training",
+          "synthetic",
+          "provenance",
+          "strategy",
+          "vendor",
+          "inference"
+        ],
+        "title": "ModelInfo"
+      },
+      "OrderRow": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "row_stamp": {
+            "type": "string",
+            "title": "Row Stamp"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "side": {
+            "type": "string",
+            "title": "Side"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "target_weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Weight"
+          },
+          "requested_notional": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Notional"
+          },
+          "filled_notional": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filled Notional"
+          },
+          "fill_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fill Price"
+          },
+          "alpha": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alpha"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "row_stamp",
+          "created_at",
+          "symbol",
+          "side",
+          "status"
+        ],
+        "title": "OrderRow"
+      },
+      "Page_CycleInfo_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CycleInfo"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[CycleInfo]"
+      },
+      "Page_EventOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[EventOut]"
+      },
+      "Page_OrderRow_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRow"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[OrderRow]"
+      },
+      "Page_RankingPoint_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RankingPoint"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[RankingPoint]"
+      },
+      "Page_TradeRow_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TradeRow"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[TradeRow]"
+      },
+      "Performance": {
+        "properties": {
+          "product": {
+            "$ref": "#/components/schemas/Metrics"
+          },
+          "sleeve_a": {
+            "$ref": "#/components/schemas/Metrics"
+          },
+          "sleeve_b": {
+            "$ref": "#/components/schemas/Metrics"
+          },
+          "costs_usdt": {
+            "type": "number",
+            "title": "Costs Usdt"
+          },
+          "funding_usdt": {
+            "type": "number",
+            "title": "Funding Usdt"
+          },
+          "turnover": {
+            "type": "number",
+            "title": "Turnover"
+          },
+          "hours": {
+            "type": "integer",
+            "title": "Hours"
+          },
+          "funding_complete_hours": {
+            "type": "integer",
+            "title": "Funding Complete Hours"
+          },
+          "reference": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "sleeve_a",
+          "sleeve_b",
+          "costs_usdt",
+          "funding_usdt",
+          "turnover",
+          "hours",
+          "funding_complete_hours",
+          "reference"
+        ],
+        "title": "Performance"
+      },
+      "PortfolioSummary": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "initial_capital": {
+            "type": "number",
+            "title": "Initial Capital"
+          },
+          "equity_usdt": {
+            "type": "number",
+            "title": "Equity Usdt"
+          },
+          "cumulative_return": {
+            "type": "number",
+            "title": "Cumulative Return"
+          },
+          "final_days": {
+            "type": "integer",
+            "title": "Final Days"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          },
+          "sleeve_a_capital": {
+            "type": "number",
+            "title": "Sleeve A Capital"
+          },
+          "sleeve_b_capital": {
+            "type": "number",
+            "title": "Sleeve B Capital"
+          },
+          "sleeve_a_gross": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleeve A Gross"
+          },
+          "sleeve_a_net": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleeve A Net"
+          },
+          "sleeve_a_cash": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleeve A Cash"
+          },
+          "longs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longs"
+          },
+          "shorts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shorts"
+          },
+          "sleeve_b_gross": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleeve B Gross"
+          },
+          "sleeve_b_positions": {
+            "type": "integer",
+            "title": "Sleeve B Positions"
+          },
+          "last_hour_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Hour Return"
+          },
+          "today_sleeve_a_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Today Sleeve A Return"
+          },
+          "funding_complete_last_hour": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding Complete Last Hour"
+          },
+          "halted": {
+            "type": "boolean",
+            "title": "Halted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "as_of",
+          "initial_capital",
+          "equity_usdt",
+          "cumulative_return",
+          "final_days",
+          "provisional",
+          "sleeve_a_capital",
+          "sleeve_b_capital",
+          "sleeve_a_gross",
+          "sleeve_a_net",
+          "sleeve_a_cash",
+          "longs",
+          "shorts",
+          "sleeve_b_gross",
+          "sleeve_b_positions",
+          "last_hour_return",
+          "today_sleeve_a_return",
+          "funding_complete_last_hour",
+          "halted"
+        ],
+        "title": "PortfolioSummary"
+      },
+      "PositionRow": {
+        "properties": {
+          "sleeve": {
+            "type": "string",
+            "title": "Sleeve"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "weight": {
+            "type": "number",
+            "title": "Weight",
+            "description": "Signed fraction of the sleeve's reference capital"
+          },
+          "notional_usdt": {
+            "type": "number",
+            "title": "Notional Usdt"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark"
+          },
+          "target_weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Weight"
+          },
+          "tradable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tradable"
+          },
+          "unrealized_pnl_usdt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Pnl Usdt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sleeve",
+          "symbol",
+          "weight",
+          "notional_usdt"
+        ],
+        "title": "PositionRow"
+      },
+      "Ranking": {
+        "properties": {
+          "stamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stamp"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RankingRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "universe_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Universe Size"
+          },
+          "ready": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stamp",
+          "decided_at",
+          "rows"
+        ],
+        "title": "Ranking"
+      },
+      "RankingPoint": {
+        "properties": {
+          "stamp": {
+            "type": "string",
+            "title": "Stamp"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "rank_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank Pct"
+          },
+          "p_mag": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Mag"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stamp",
+          "symbol",
+          "score"
+        ],
+        "title": "RankingPoint"
+      },
+      "RankingRow": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "rank_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank Pct"
+          },
+          "return_168h_rank": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return 168H Rank"
+          },
+          "p_mag": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Mag",
+            "description": "72 h mean of the hourly cross-sectional rank (persistence)"
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          },
+          "eligible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligible"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection",
+            "description": "Quintile book weight (+ long / - short) of the TCN leg"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight",
+            "description": "Blended decision weight (0.5 TCN sized + 0.5 B3)"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "symbol",
+          "score"
+        ],
+        "title": "RankingRow"
+      },
+      "SessionInfoOut": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "start_hour": {
+            "type": "string",
+            "title": "Start Hour"
+          },
+          "chain_anchor": {
+            "type": "string",
+            "title": "Chain Anchor"
+          },
+          "trend_start": {
+            "type": "string",
+            "title": "Trend Start"
+          },
+          "initial_capital": {
+            "type": "number",
+            "title": "Initial Capital"
+          },
+          "strategy_id": {
+            "type": "string",
+            "title": "Strategy Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "mode",
+          "created_at",
+          "start_hour",
+          "chain_anchor",
+          "trend_start",
+          "initial_capital",
+          "strategy_id"
+        ],
+        "title": "SessionInfoOut"
+      },
+      "SignalRow": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "p_mag": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Mag"
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          },
+          "eligible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eligible"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selection"
+          },
+          "w_x7": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "W X7"
+          },
+          "w_b3": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "W B3"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol"
+        ],
+        "title": "SignalRow"
+      },
+      "Signals": {
+        "properties": {
+          "stamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stamp"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "longs": {
+            "type": "integer",
+            "title": "Longs"
+          },
+          "shorts": {
+            "type": "integer",
+            "title": "Shorts"
+          },
+          "gross": {
+            "type": "number",
+            "title": "Gross"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SignalRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stamp",
+          "reason",
+          "longs",
+          "shorts",
+          "gross",
+          "rows"
+        ],
+        "title": "Signals"
+      },
+      "SystemStatus": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "heartbeat_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heartbeat At"
+          },
+          "heartbeat_age_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heartbeat Age Seconds"
+          },
+          "next_cycle_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cycle At"
+          },
+          "last_cycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CycleInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cycles_completed": {
+            "type": "integer",
+            "title": "Cycles Completed"
+          },
+          "cycles_failed": {
+            "type": "integer",
+            "title": "Cycles Failed"
+          },
+          "catch_up_cycles": {
+            "type": "integer",
+            "title": "Catch Up Cycles"
+          },
+          "halted": {
+            "type": "boolean",
+            "title": "Halted"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionInfoOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schema_version": {
+            "type": "integer",
+            "title": "Schema Version"
+          },
+          "clock": {
+            "type": "string",
+            "title": "Clock"
+          },
+          "scheduler_running": {
+            "type": "boolean",
+            "title": "Scheduler Running",
+            "description": "True when this API process runs the hourly scheduler (writer); false when it only serves a database read-only (e.g. a replay)"
+          },
+          "paper_trading_only": {
+            "type": "boolean",
+            "title": "Paper Trading Only",
+            "default": true
+          },
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetStatus"
+            },
+            "type": "array",
+            "title": "Datasets",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "cycles_completed",
+          "cycles_failed",
+          "catch_up_cycles",
+          "halted",
+          "schema_version",
+          "clock",
+          "scheduler_running"
+        ],
+        "title": "SystemStatus"
+      },
+      "Target": {
+        "properties": {
+          "row_stamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Stamp"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TargetRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row_stamp",
+          "rows"
+        ],
+        "title": "Target"
+      },
+      "TargetRow": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "target_weight": {
+            "type": "number",
+            "title": "Target Weight"
+          },
+          "current_weight": {
+            "type": "number",
+            "title": "Current Weight"
+          },
+          "delta": {
+            "type": "number",
+            "title": "Delta"
+          },
+          "target_usdt": {
+            "type": "number",
+            "title": "Target Usdt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol",
+          "target_weight",
+          "current_weight",
+          "delta",
+          "target_usdt"
+        ],
+        "title": "TargetRow"
+      },
+      "TradeRow": {
+        "properties": {
+          "trade_id": {
+            "type": "string",
+            "title": "Trade Id"
+          },
+          "stamp": {
+            "type": "string",
+            "title": "Stamp"
+          },
+          "executed_at": {
+            "type": "string",
+            "title": "Executed At"
+          },
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "side": {
+            "type": "string",
+            "title": "Side"
+          },
+          "notional": {
+            "type": "number",
+            "title": "Notional"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "cost": {
+            "type": "number",
+            "title": "Cost"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trade_id",
+          "stamp",
+          "executed_at",
+          "symbol",
+          "side",
+          "notional",
+          "quantity",
+          "price",
+          "cost"
+        ],
+        "title": "TradeRow"
+      },
+      "Units": {
+        "properties": {
+          "money": {
+            "type": "string",
+            "title": "Money",
+            "default": "USDT"
+          },
+          "weights": {
+            "type": "string",
+            "title": "Weights",
+            "default": "fraction of sleeve capital (signed; + long, - short)"
+          },
+          "returns": {
+            "type": "string",
+            "title": "Returns",
+            "default": "fraction, additive on fixed reference capital"
+          },
+          "timestamps": {
+            "type": "string",
+            "title": "Timestamps",
+            "default": "ISO-8601 UTC"
+          }
+        },
+        "type": "object",
+        "title": "Units"
+      },
+      "Universe": {
+        "properties": {
+          "stamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stamp"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "members": {
+            "type": "integer",
+            "title": "Members"
+          },
+          "ready": {
+            "type": "integer",
+            "title": "Ready"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/UniverseRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "reasons": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stamp",
+          "day",
+          "members",
+          "ready",
+          "rows",
+          "reasons"
+        ],
+        "title": "Universe"
+      },
+      "UniverseRow": {
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "title": "Symbol"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "ready": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symbol"
+        ],
+        "title": "UniverseRow"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
