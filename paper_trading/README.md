@@ -75,7 +75,8 @@ Ustawienia procesu:
 Kolejność: wartości domyślne < plik JSON wskazany w `PT_CONFIG` < zmienne `PT_<POLE>`.
 Najważniejsze: `PT_VAR_DIR`, `PT_DB_PATH`, `PT_MODEL_PACKAGE`, `PT_INITIAL_CAPITAL` (10000),
 `PT_SESSION_START` (`next_hour` lub ISO), `PT_SESSION_ID`, `PT_RUN_SCHEDULER` (`false` = tylko odczyt bazy),
-`PT_HOST`/`PT_PORT`, `PT_TORCH_THREADS`, `PT_CYCLE_GRACE_SECONDS` (90), `PT_EXECUTION_DEADLINE_MINUTES` (50),
+`PT_HOST`/`PT_PORT`, `PT_ALLOWED_HOSTS` (dozwolone nagłówki `Host`, domyślnie `127.0.0.1,localhost`; chroni przed DNS rebinding — dodaj nazwę hosta, jeśli API jest otwierane pod inną nazwą),
+`PT_TORCH_THREADS`, `PT_CYCLE_GRACE_SECONDS` (90), `PT_EXECUTION_DEADLINE_MINUTES` (50),
 `PT_LOG_LEVEL`. Pełna lista: `backend/paper_trading/settings.py`.
 
 ## Replay i weryfikacja

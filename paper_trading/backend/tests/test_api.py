@@ -11,6 +11,7 @@ from paper_trading.runtime import Runtime
 from tests.synthetic import make_world
 
 HOURS = 50
+LOCAL = "http://127.0.0.1"  # TestClient's default host "testserver" is not an allowed host
 
 
 @pytest.fixture(scope="module")
@@ -23,7 +24,7 @@ def served(tmp_path_factory):
     settings = world.settings.model_copy(update={"db_path": str(db), "run_scheduler": False})
     clock = ReplayClock(world.start + pd.Timedelta(hours=HOURS, minutes=5))
     app = build_app(Runtime(settings, clock=clock), manage_runtime=False)
-    with TestClient(app) as client:
+    with TestClient(app, base_url=LOCAL) as client:
         yield client, app, world
 
 
@@ -112,6 +113,15 @@ def test_ready_is_503_without_a_session(tmp_path):
     world = make_world(tmp_path, hours=4)
     settings = world.settings.model_copy(update={"db_path": str(tmp_path / "empty.sqlite3"), "run_scheduler": False})
     app = build_app(Runtime(settings, clock=ReplayClock(world.start)), manage_runtime=False)
-    with TestClient(app) as client:
+    with TestClient(app, base_url=LOCAL) as client:
         assert client.get("/ready").status_code == 503
         assert client.get("/health").status_code == 200
+
+
+def test_foreign_host_header_is_refused(served):
+    # A page whose name was DNS-rebound to 127.0.0.1 still sends its own Host header.
+    client, _, _ = served
+    rebound = {"host": "rebind.example:8000"}
+    assert client.get("/health", headers=rebound).status_code == 400
+    assert client.put("/api/v1/config/allocation", json={"tcn_share": 0.5}, headers=rebound).status_code == 400
+    assert client.get("/health", headers={"host": "localhost:8000"}).status_code == 200

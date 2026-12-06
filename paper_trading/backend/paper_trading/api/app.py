@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Body, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
 from paper_trading.api import schemas as S
@@ -124,6 +125,7 @@ def build_app(runtime, manage_runtime=True):
                     "the capital split between the TCN and TREND sleeves (effective from the next UTC day).",
     )
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=runtime.settings.allowed_hosts)
     reader = Reader(runtime)
     router = APIRouter(prefix=API)
 

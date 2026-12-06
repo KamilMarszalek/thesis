@@ -12,6 +12,7 @@ from paper_trading.strategy import allocation
 from tests.conftest import make_orchestrator, run_hours
 from tests.synthetic import make_world
 
+LOCAL = "http://127.0.0.1"  # an allowed host (settings.allowed_hosts)
 EQUITY = "SELECT day, sleeve_a, sleeve_b, product FROM equity_daily ORDER BY day"
 
 
@@ -48,7 +49,7 @@ def test_change_applies_from_the_next_utc_day(world100, tmp_path):
     k0 = orch.session.initial_capital
     run_hours(orch, clock, 30)  # day 1 closed; now 2026-03-02 ~06:00
     runtime = _runtime(world100, db, clock)
-    with TestClient(build_app(runtime, manage_runtime=False)) as client:
+    with TestClient(build_app(runtime, manage_runtime=False), base_url=LOCAL) as client:
         body = client.put("/api/v1/config/allocation", json={"tcn_share": 0.25}).json()["data"]
         assert body["editable"] and body["current"]["tcn"] == default[0]
         assert body["pending"] == {"tcn": 0.25, "trend": 0.75, "effective_day": "2026-03-03T00:00:00Z"}
@@ -98,7 +99,7 @@ def test_read_only_database_refuses_changes(world, tmp_path):
     orch, clock = _session(world, db)
     run_hours(orch, clock, 3)
     settings = world.settings.model_copy(update={"db_path": str(db), "run_scheduler": False})
-    with TestClient(build_app(Runtime(settings, clock=clock), manage_runtime=False)) as client:
+    with TestClient(build_app(Runtime(settings, clock=clock), manage_runtime=False), base_url=LOCAL) as client:
         assert client.get("/api/v1/config/allocation").json()["data"]["editable"] is False
         response = client.put("/api/v1/config/allocation", json={"tcn_share": 0.5})
         assert response.status_code == 409 and "read-only" in response.json()["detail"]

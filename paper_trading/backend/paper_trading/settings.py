@@ -63,6 +63,8 @@ class Settings(BaseModel):
     torch_threads: int = 1
     host: str = "127.0.0.1"
     port: int = 8000
+    # Host headers the API answers (TrustedHostMiddleware): a DNS-rebound page carries its own name and is refused.
+    allowed_hosts: list[str] = Field(default_factory=lambda: ["127.0.0.1", "localhost"])
     frontend_port: int = 5173
     log_level: str = "INFO"
     # Cycle timing: wait `grace` after the candle close, retry data until `deadline`.
@@ -84,6 +86,8 @@ class Settings(BaseModel):
 
 
 def _coerce(value, current):
+    if isinstance(current, list):
+        return [part.strip() for part in value.split(",") if part.strip()]
     if isinstance(current, bool):
         return value.lower() in {"1", "true", "yes", "on"}
     if isinstance(current, int):
