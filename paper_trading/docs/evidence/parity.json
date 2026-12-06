@@ -1,0 +1,580 @@
+{
+  "generated_at": "2026-12-06T14:07:12.925411+00:00",
+  "python": "3.14.4",
+  "numpy": "2.4.6",
+  "pandas": "3.0.3",
+  "vendor": {
+    "tcn_ranknet.py": {
+      "sha256": "6cba152c022739668563fbc5ea4cc56f494860ecf5db295cab6e6e535dd213a0",
+      "origin": "C:\\Users\\kamil\\.codex\\worktrees\\tcn_history_ablation\\thesis\\research\\xsec_tcn_history_ablation\\models.py",
+      "origin_present": true,
+      "origin_matches": true
+    },
+    "sequences.py": {
+      "sha256": "06ae267002363660428e8d09379ffdced8eab2e549e3c98b3d1226e322602ee1",
+      "origin": "C:\\Users\\kamil\\.codex\\worktrees\\xsec-tcn-l24-causal-sequence-repair1\\thesis\\research\\xsec_tcn_l24_causal_sequence_repair1\\sequences.py",
+      "origin_present": true,
+      "origin_matches": true
+    },
+    "forward_core.py": {
+      "sha256": "2ec7d1bc9a940b97425706ae4d93d14e8c71c9bcd68c5e68a4f764a75c2d56ad",
+      "origin": "C:\\Users\\kamil\\.codex\\worktrees\\50b8\\thesis\\forward\\append_only\\core.py",
+      "origin_present": true,
+      "origin_matches": true
+    },
+    "carry/trend.py": {
+      "sha256": "7f5496c241770a46ab0396ce1837fb96f732afb38ec6a3b0fc9b70b8a339b1b0",
+      "origin": "C:\\Users\\kamil\\.codex\\worktrees\\50b8\\thesis\\research\\carry\\trend.py",
+      "origin_present": true,
+      "origin_matches": true
+    },
+    "carry/engine.py": {
+      "sha256": "9f174cf1db8fcb04531757505e52d3224b313a98fe6360efecbf984200e3a424",
+      "origin": "C:\\Users\\kamil\\.codex\\worktrees\\50b8\\thesis\\research\\carry\\engine.py",
+      "origin_present": true,
+      "origin_matches": true
+    }
+  },
+  "tolerances": {
+    "P1": "bitwise float32",
+    "P2_abs": 0.0001,
+    "P2_rank_corr": 0.9999,
+    "P3": 1e-12,
+    "P4": 1e-12,
+    "P6": 1e-12,
+    "P7": 1e-12
+  },
+  "stages": {
+    "P1": {
+      "status": "PASS",
+      "scope": "10 sampled days x 24 h",
+      "tolerance": "bitwise float32",
+      "days": [
+        {
+          "day": "2026-01-15",
+          "origins": 1296,
+          "ready": 1272,
+          "origins_equal": true,
+          "ready_equal": true,
+          "tensors_bitwise": true,
+          "seconds": 18.1
+        },
+        {
+          "day": "2026-02-10",
+          "origins": 1560,
+          "ready": 1537,
+          "origins_equal": true,
+          "ready_equal": true,
+          "tensors_bitwise": true,
+          "seconds": 18.7
+        },
+        {
+          "day": "2026-03-20",
+          "origins": 1152,
+          "ready": 1152,
+          "origins_equal": true,
+          "ready_equal": true,
+          "tensors_bitwise": true,
+          "seconds": 18.6
+        },
+        {
+          "day": "2026-04-05",
+          "origins": 1056,
+          "ready": 1056,
+          "origins_equal": true,
+          "ready_equal": true,
+          "tensors_bitwise": true,
+          "seconds": 17.4
+        },
+        {
+          "day": "2026-05-25",
+          "origins": 1296,
+          "ready": 1296,
+          "origins_equal": true,
+          "ready_equal": true,
+          "tensors_bitwise": true,
+          "seconds": 15.0
+        },
+        {
+          "day": "2026-06-30",
+          "origins": 1104,
+          "ready": 1083,
+          "origins_equal": true,
+          "ready_equal": true,
+          "tensors_bitwise": true,
+          "seconds": 14.7
+        },
+        {
+          "day": "2026-07-14",
+          "origins": 912,
+          "ready": 912,
+          "origins_equal": true,
+          "ready_equal": true,
+          "tensors_bitwise": true,
+          "seconds": 14.6
+        },
+        {
+          "day": "2026-08-08",
+          "origins": 816,
+          "ready": 816,
+          "origins_equal": true,
+          "ready_equal": true,
+          "tensors_bitwise": true,
+          "seconds": 15.3
+        },
+        {
+          "day": "2026-09-17",
+          "origins": 1248,
+          "ready": 1248,
+          "origins_equal": true,
+          "ready_equal": true,
+          "tensors_bitwise": true,
+          "seconds": 15.3
+        },
+        {
+          "day": "2026-10-29",
+          "origins": 1392,
+          "ready": 1392,
+          "origins_equal": true,
+          "ready_equal": true,
+          "tensors_bitwise": true,
+          "seconds": 16.3
+        }
+      ]
+    },
+    "P2": {
+      "status": "PASS",
+      "scope": "10 sampled days x 24 h",
+      "tolerance": {
+        "max_abs": 0.0001,
+        "min_rank_corr": 0.9999
+      },
+      "max_abs": 5.960464477539062e-07,
+      "min_rank_corr": 0.9999999999999998,
+      "days": [
+        {
+          "day": "2026-01-15",
+          "rows": 1272,
+          "only_app": 0,
+          "only_archive": 0,
+          "max_abs": 5.364418029785156e-07,
+          "min_rank_corr": 0.9999999999999999
+        },
+        {
+          "day": "2026-02-10",
+          "rows": 1537,
+          "only_app": 0,
+          "only_archive": 0,
+          "max_abs": 4.172325134277344e-07,
+          "min_rank_corr": 0.9999999999999998
+        },
+        {
+          "day": "2026-03-20",
+          "rows": 1152,
+          "only_app": 0,
+          "only_archive": 0,
+          "max_abs": 3.5762786865234375e-07,
+          "min_rank_corr": 1.0
+        },
+        {
+          "day": "2026-04-05",
+          "rows": 1056,
+          "only_app": 0,
+          "only_archive": 0,
+          "max_abs": 5.960464477539062e-07,
+          "min_rank_corr": 1.0
+        },
+        {
+          "day": "2026-05-25",
+          "rows": 1296,
+          "only_app": 0,
+          "only_archive": 0,
+          "max_abs": 2.384185791015625e-07,
+          "min_rank_corr": 0.9999999999999999
+        },
+        {
+          "day": "2026-06-30",
+          "rows": 1083,
+          "only_app": 0,
+          "only_archive": 0,
+          "max_abs": 3.427267074584961e-07,
+          "min_rank_corr": 0.9999999999999999
+        },
+        {
+          "day": "2026-07-14",
+          "rows": 912,
+          "only_app": 0,
+          "only_archive": 0,
+          "max_abs": 3.5762786865234375e-07,
+          "min_rank_corr": 1.0
+        },
+        {
+          "day": "2026-08-08",
+          "rows": 816,
+          "only_app": 0,
+          "only_archive": 0,
+          "max_abs": 4.76837158203125e-07,
+          "min_rank_corr": 1.0
+        },
+        {
+          "day": "2026-09-17",
+          "rows": 1248,
+          "only_app": 0,
+          "only_archive": 0,
+          "max_abs": 2.384185791015625e-07,
+          "min_rank_corr": 0.9999999999999999
+        },
+        {
+          "day": "2026-10-29",
+          "rows": 1392,
+          "only_app": 0,
+          "only_archive": 0,
+          "max_abs": 3.2782554626464844e-07,
+          "min_rank_corr": 1.0
+        }
+      ],
+      "device": "cpu, torch threads 1 (archive scored on CUDA)"
+    },
+    "P3": {
+      "status": "PASS",
+      "scope": "2026-01-01 .. 2026-10-31, every decision hour",
+      "tolerance": 1e-12,
+      "rows": 194517,
+      "reference_rows": 194517,
+      "keys_equal": true,
+      "columns": {
+        "w_x7": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "w_b3": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "weight": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        }
+      }
+    },
+    "P4": {
+      "status": "PASS",
+      "scope": "2026-01-01 .. 2026-10-31, every book row",
+      "tolerance": 1e-12,
+      "target_max_abs": 0.0,
+      "hours": 7296,
+      "columns": {
+        "price": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "funding": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "cost": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "traded": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "discretionary_traded": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "forced_traded": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "alpha": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "pre_gross": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "desired_turnover": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "gross": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "net": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "longs": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "shorts": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "largest": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "tracking_error": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "stale_gross": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "filled_orders": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "blocked_orders": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "funding_unknown_gross": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "funding_complete": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "net_return": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "net_return_complete": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        },
+        "cash": {
+          "max_abs": 0.0,
+          "nan_mismatch": 0,
+          "bitwise": true
+        }
+      },
+      "seconds": 420.7
+    },
+    "P5a_archived_scores": {
+      "db": "../var/replay/replay_2026-10_archive.sqlite3",
+      "session": "S20261001T00Z-TCN_L24_REPAIRED_FINAL_P",
+      "start": "2026-10-01 00:00:00+00:00",
+      "end": "2026-11-01 00:00:00+00:00",
+      "hours": 744,
+      "ledger": {
+        "price": {
+          "max_abs": 1.734723475976807e-18,
+          "nan_mismatch": 0
+        },
+        "funding": {
+          "max_abs": 5.421010862427522e-20,
+          "nan_mismatch": 0
+        },
+        "cost": {
+          "max_abs": 2.541098841762901e-21,
+          "nan_mismatch": 0
+        },
+        "traded": {
+          "max_abs": 1.734723475976807e-18,
+          "nan_mismatch": 0
+        },
+        "alpha": {
+          "max_abs": 6.938893903907228e-18,
+          "nan_mismatch": 0
+        },
+        "gross": {
+          "max_abs": 3.3306690738754696e-16,
+          "nan_mismatch": 0
+        },
+        "net": {
+          "max_abs": 4.85722573273506e-17,
+          "nan_mismatch": 0
+        },
+        "net_return": {
+          "max_abs": 1.734723475976807e-18,
+          "nan_mismatch": 0
+        },
+        "tracking_error": {
+          "max_abs": 3.3306690738754696e-16,
+          "nan_mismatch": 0
+        },
+        "funding_unknown_gross": {
+          "max_abs": 1.734723475976807e-18,
+          "nan_mismatch": 0
+        },
+        "cash": {
+          "max_abs": 3.3306690738754696e-16,
+          "nan_mismatch": 0
+        }
+      },
+      "count_rows_differing": {
+        "longs": 0,
+        "shorts": 0,
+        "filled_orders": 0,
+        "blocked_orders": 0
+      },
+      "sleeve_a_cumulative_app": 0.019857342232010515,
+      "sleeve_a_cumulative_research": 0.01985734223201052,
+      "product_cumulative_app": -0.004559762807598232,
+      "status": "PASS",
+      "tolerance": 1e-12
+    },
+    "P5b_model_scores": {
+      "db": "../var/replay/replay_2026-10_model.sqlite3",
+      "session": "S20261001T00Z-TCN_L24_REPAIRED_FINAL_P",
+      "start": "2026-10-01 00:00:00+00:00",
+      "end": "2026-11-01 00:00:00+00:00",
+      "hours": 744,
+      "ledger": {
+        "price": {
+          "max_abs": 8.730660968486736e-10,
+          "nan_mismatch": 0
+        },
+        "funding": {
+          "max_abs": 3.863420591472891e-11,
+          "nan_mismatch": 0
+        },
+        "cost": {
+          "max_abs": 2.541098841762901e-21,
+          "nan_mismatch": 0
+        },
+        "traded": {
+          "max_abs": 1.734723475976807e-18,
+          "nan_mismatch": 0
+        },
+        "alpha": {
+          "max_abs": 6.79935302505541e-10,
+          "nan_mismatch": 0
+        },
+        "gross": {
+          "max_abs": 1.2137548077717497e-08,
+          "nan_mismatch": 0
+        },
+        "net": {
+          "max_abs": 1.0632672971244705e-09,
+          "nan_mismatch": 0
+        },
+        "net_return": {
+          "max_abs": 8.730660968486736e-10,
+          "nan_mismatch": 0
+        },
+        "tracking_error": {
+          "max_abs": 8.745973056889511e-08,
+          "nan_mismatch": 0
+        },
+        "funding_unknown_gross": {
+          "max_abs": 9.07245832279524e-10,
+          "nan_mismatch": 0
+        },
+        "cash": {
+          "max_abs": 1.2137548077717497e-08,
+          "nan_mismatch": 0
+        }
+      },
+      "count_rows_differing": {
+        "longs": 0,
+        "shorts": 0,
+        "filled_orders": 0,
+        "blocked_orders": 0
+      },
+      "sleeve_a_cumulative_app": 0.01985734293708038,
+      "sleeve_a_cumulative_research": 0.01985734223201052,
+      "product_cumulative_app": -0.004559762335477819,
+      "decisions_at_last_stamp_excluded": 30,
+      "status": "REPORTED",
+      "criterion": "differences reported; each must follow from the P2 score differences",
+      "scores": {
+        "rows_app": 51394,
+        "only_app": 0,
+        "only_archive": 0,
+        "max_abs": 8.344650268554688e-07,
+        "min_rank_corr": 0.9999999999999998,
+        "hours": 817
+      },
+      "weights": {
+        "rows_app": 24386,
+        "rows_research": 24386,
+        "only_app": 0,
+        "only_research": 0,
+        "max_abs": 3.11792687085477e-08,
+        "sign_flips": 0
+      }
+    },
+    "P6": {
+      "status": "PASS",
+      "tolerance": 1e-12,
+      "days": 304,
+      "max_abs": 9.993633524885137e-17,
+      "nan_mismatch": 0
+    },
+    "P7": {
+      "status": "PASS",
+      "tolerance": 1e-12,
+      "days": 304,
+      "max_abs": 1.2793585635328952e-16,
+      "nan_mismatch": 0,
+      "sleeve_a_max_abs": 9.974659986866641e-17,
+      "product_cumulative": 0.21704486198179723,
+      "metrics": {
+        "days": 304.0,
+        "min_days_for_ratios": 30.0,
+        "cumulative_return": 0.21704486198179718,
+        "equity": 12170.448619817971,
+        "pnl": 2170.4486198179716,
+        "max_drawdown": -0.05498847118385546,
+        "current_drawdown": -0.014223359222564624,
+        "mean_daily": 0.0007139633617822277,
+        "volatility_annual": 0.11853604384407757,
+        "sharpe": 2.1984589547572733,
+        "sortino": 3.3914726437885863,
+        "hit_rate": 0.5460526315789473,
+        "best_day": 0.02346828459130888,
+        "worst_day": -0.023567646719162557
+      }
+    }
+  },
+  "history": [
+    {
+      "generated_at": "2026-12-06T13:56:00.132505+00:00",
+      "stages_rerun_now": [
+        "P1P2"
+      ]
+    }
+  ],
+  "seconds": {
+    "P1P2": 166.4,
+    "P3P4": 420.8,
+    "P5": 9.5,
+    "P6P7": 7.1
+  }
+}
