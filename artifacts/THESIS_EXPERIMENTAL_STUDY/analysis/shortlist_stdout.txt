@@ -1,0 +1,31 @@
+{
+ "shortlist": [
+  "GRU",
+  "TCN"
+ ],
+ "slot_log": [
+  {
+   "slot": 1,
+   "best_t_ic5": 0.1163973090301362,
+   "tied": [
+    "GRU",
+    "TCN"
+   ],
+   "chosen": "GRU"
+  },
+  {
+   "slot": 2,
+   "best_t_ic5": 0.11477433597185378,
+   "tied": [
+    "TCN"
+   ],
+   "chosen": "TCN"
+  }
+ ],
+ "gate_excluded": [],
+ "best_linear": {
+  "name": "RIDGE_DH@a1",
+  "t_ic": 0.12082094951295103
+ },
+ "linear_competitive": true
+}

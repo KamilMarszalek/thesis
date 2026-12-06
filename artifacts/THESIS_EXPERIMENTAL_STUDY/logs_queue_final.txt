@@ -1,0 +1,3 @@
+{"job": "F_CAND_GRU", "status": "COMPLETED", "minutes": 2.3, "spent_hours": 0.04}
+{"job": "F_CAND_TCN", "status": "COMPLETED", "minutes": 3.3, "spent_hours": 0.09}
+{"job": "RIDGE_DH_final", "status": "COMPLETED", "minutes": 0.1, "spent_hours": 0.1}

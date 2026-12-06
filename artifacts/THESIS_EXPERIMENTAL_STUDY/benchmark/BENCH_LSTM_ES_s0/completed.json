@@ -1,0 +1,10 @@
+{
+ "status": "COMPLETED",
+ "run_id": "BENCH_LSTM_ES_s0",
+ "folds": [
+  2
+ ],
+ "parameters": 4929,
+ "train_seconds": 31.119991299987305,
+ "optimizer_steps": 948
+}

@@ -1,0 +1,9 @@
+{"run": "P5_TCN_repF3_s0", "window": 0, "epochs": 12, "params": 1073, "train_s": 17.7}
+{"run": "P5_TCN_repF3_s0", "window": 1, "epochs": 12, "params": 1073, "train_s": 20.0}
+{"run": "P5_TCN_repF3_s0", "window": 2, "epochs": 12, "params": 1073, "train_s": 22.9}
+{"run": "P5_TCN_repF3_s1", "window": 0, "epochs": 12, "params": 1073, "train_s": 16.5}
+{"run": "P5_TCN_repF3_s1", "window": 1, "epochs": 12, "params": 1073, "train_s": 19.9}
+{"run": "P5_TCN_repF3_s1", "window": 2, "epochs": 12, "params": 1073, "train_s": 23.0}
+{"run": "P5_TCN_repF3_s2", "window": 0, "epochs": 12, "params": 1073, "train_s": 16.6}
+{"run": "P5_TCN_repF3_s2", "window": 1, "epochs": 12, "params": 1073, "train_s": 20.0}
+{"run": "P5_TCN_repF3_s2", "window": 2, "epochs": 12, "params": 1073, "train_s": 23.3}

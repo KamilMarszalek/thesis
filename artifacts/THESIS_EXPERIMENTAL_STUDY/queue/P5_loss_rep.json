@@ -1,0 +1,186 @@
+{
+ "name": "P5_loss_rep",
+ "cap_hours": 12.0,
+ "jobs": [
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_GRU_BASE_s0",
+    "P5_GRU_BASE_s1",
+    "P5_GRU_BASE_s2"
+   ],
+   "family": "GRU",
+   "variant": "BASE"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_GRU_lossL0_s0",
+    "P5_GRU_lossL0_s1",
+    "P5_GRU_lossL0_s2"
+   ],
+   "family": "GRU",
+   "variant": "lossL0"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_GRU_lossL1_s0",
+    "P5_GRU_lossL1_s1",
+    "P5_GRU_lossL1_s2"
+   ],
+   "family": "GRU",
+   "variant": "lossL1"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_GRU_lossL2_s0",
+    "P5_GRU_lossL2_s1",
+    "P5_GRU_lossL2_s2"
+   ],
+   "family": "GRU",
+   "variant": "lossL2"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_GRU_repF0_s0",
+    "P5_GRU_repF0_s1",
+    "P5_GRU_repF0_s2"
+   ],
+   "family": "GRU",
+   "variant": "repF0"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_GRU_repF2_s0",
+    "P5_GRU_repF2_s1",
+    "P5_GRU_repF2_s2"
+   ],
+   "family": "GRU",
+   "variant": "repF2"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_GRU_repF3_s0",
+    "P5_GRU_repF3_s1",
+    "P5_GRU_repF3_s2"
+   ],
+   "family": "GRU",
+   "variant": "repF3"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_GRU_repF4_s0",
+    "P5_GRU_repF4_s1",
+    "P5_GRU_repF4_s2"
+   ],
+   "family": "GRU",
+   "variant": "repF4"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_GRU_repF5_s0",
+    "P5_GRU_repF5_s1",
+    "P5_GRU_repF5_s2"
+   ],
+   "family": "GRU",
+   "variant": "repF5"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_TCN_BASE_s0",
+    "P5_TCN_BASE_s1",
+    "P5_TCN_BASE_s2"
+   ],
+   "family": "TCN",
+   "variant": "BASE"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_TCN_lossL0_s0",
+    "P5_TCN_lossL0_s1",
+    "P5_TCN_lossL0_s2"
+   ],
+   "family": "TCN",
+   "variant": "lossL0"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_TCN_lossL1_s0",
+    "P5_TCN_lossL1_s1",
+    "P5_TCN_lossL1_s2"
+   ],
+   "family": "TCN",
+   "variant": "lossL1"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_TCN_lossL2_s0",
+    "P5_TCN_lossL2_s1",
+    "P5_TCN_lossL2_s2"
+   ],
+   "family": "TCN",
+   "variant": "lossL2"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_TCN_repF0_s0",
+    "P5_TCN_repF0_s1",
+    "P5_TCN_repF0_s2"
+   ],
+   "family": "TCN",
+   "variant": "repF0"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_TCN_repF2_s0",
+    "P5_TCN_repF2_s1",
+    "P5_TCN_repF2_s2"
+   ],
+   "family": "TCN",
+   "variant": "repF2"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_TCN_repF3_s0",
+    "P5_TCN_repF3_s1",
+    "P5_TCN_repF3_s2"
+   ],
+   "family": "TCN",
+   "variant": "repF3"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_TCN_repF4_s0",
+    "P5_TCN_repF4_s1",
+    "P5_TCN_repF4_s2"
+   ],
+   "family": "TCN",
+   "variant": "repF4"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_TCN_repF5_s0",
+    "P5_TCN_repF5_s1",
+    "P5_TCN_repF5_s2"
+   ],
+   "family": "TCN",
+   "variant": "repF5"
+  }
+ ]
+}

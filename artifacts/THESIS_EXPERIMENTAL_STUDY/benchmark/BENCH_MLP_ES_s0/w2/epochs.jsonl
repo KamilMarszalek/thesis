@@ -1,0 +1,7 @@
+{"phase": "inner", "epoch": 1, "mean_loss": 0.6903513291878487, "steps": 134, "max_grad_norm_preclip": 0.05438030883669853, "seconds": 3.1573778000019956, "inner_val_ic": 0.1442412980319127, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 2, "mean_loss": 0.6875941882382578, "steps": 134, "max_grad_norm_preclip": 0.0524192675948143, "seconds": 2.713710499985609, "inner_val_ic": 0.13263438087012472, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 3, "mean_loss": 0.6857560410428403, "steps": 134, "max_grad_norm_preclip": 0.061247650533914566, "seconds": 2.6860277999949176, "inner_val_ic": 0.12662660204502835, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 4, "mean_loss": 0.68484735711297, "steps": 134, "max_grad_norm_preclip": 0.07664497196674347, "seconds": 2.709160200000042, "inner_val_ic": 0.1018088506037923, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 5, "mean_loss": 0.6839599155668002, "steps": 134, "max_grad_norm_preclip": 0.07933629304170609, "seconds": 2.8240108999889344, "inner_val_ic": 0.11721387302505866, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 6, "mean_loss": 0.6832564197369476, "steps": 134, "max_grad_norm_preclip": 0.08652345836162567, "seconds": 2.8836426000052597, "inner_val_ic": 0.12864190779610712, "inner_val_timestamps": 2136}
+{"phase": "refit", "epoch": 1, "mean_loss": 0.690140156282319, "steps": 144, "max_grad_norm_preclip": 0.047145891934633255, "seconds": 3.118090600008145}

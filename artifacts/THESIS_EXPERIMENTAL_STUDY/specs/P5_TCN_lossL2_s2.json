@@ -1,0 +1,33 @@
+{
+ "stage": "STUDY",
+ "label": "P5 TCN lossL2 at A*, L*=6",
+ "mode": "cv",
+ "family": "TCN",
+ "model": {
+  "hidden": 8,
+  "dilations": [
+   1,
+   2
+  ],
+  "kernel": 3,
+  "head": 16,
+  "dropout": 0.1
+ },
+ "representation": "F1",
+ "length": 6,
+ "common48": false,
+ "loss": "L2",
+ "lr": 0.001,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "curve",
+  "max": 12
+ },
+ "seed_set": 2,
+ "folds": [
+  0,
+  1,
+  2
+ ]
+}

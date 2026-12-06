@@ -1,0 +1,34 @@
+{
+ "name": "FINAL_w6",
+ "cap_hours": 3.0,
+ "jobs": [
+  {
+   "kind": "runs",
+   "runs": [
+    "F_CAND_GRU_s0",
+    "F_CAND_GRU_s1",
+    "F_CAND_GRU_s2",
+    "F_CAND_GRU_s3",
+    "F_CAND_GRU_s4"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "F_CAND_TCN_s0",
+    "F_CAND_TCN_s1",
+    "F_CAND_TCN_s2",
+    "F_CAND_TCN_s3",
+    "F_CAND_TCN_s4"
+   ]
+  },
+  {
+   "kind": "ridge",
+   "variant": "RIDGE_DH",
+   "folds": [
+    6
+   ],
+   "mode": "final"
+  }
+ ]
+}

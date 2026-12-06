@@ -1,0 +1,10 @@
+{
+ "status": "COMPLETED",
+ "run_id": "SMOKE_LINEAR_CURVE2_s0",
+ "folds": [
+  0
+ ],
+ "parameters": 505,
+ "train_seconds": 2.304670099983923,
+ "optimizer_steps": 210
+}

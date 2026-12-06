@@ -1,0 +1,746 @@
+{
+ "written_before_K_access": true,
+ "protocol_sha": "ee50b829870a2d9686dbda3fd130160b61c42a90fd0d24d5a81018c48ec7d0f9",
+ "groups": {
+  "CAND_GRU": {
+   "role": "candidate",
+   "family": "GRU",
+   "model": {
+    "hidden": 16,
+    "layers": 1,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "representation": "F5",
+   "length": 6,
+   "loss": "L1",
+   "lr": 0.001,
+   "E_star": 12,
+   "t_ic": 0.1306391720397223,
+   "parameters": 1873,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_CAND_GRU_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CAND_GRU_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CAND_GRU_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CAND_GRU_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CAND_GRU_s4"
+    }
+   ]
+  },
+  "CAND_TCN": {
+   "role": "candidate",
+   "family": "TCN",
+   "model": {
+    "hidden": 8,
+    "dilations": [
+     1,
+     2
+    ],
+    "kernel": 3,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "representation": "F1",
+   "length": 6,
+   "loss": "L1",
+   "lr": 0.001,
+   "E_star": 12,
+   "t_ic": 0.12931155657042376,
+   "parameters": 1137,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_CAND_TCN_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CAND_TCN_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CAND_TCN_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CAND_TCN_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CAND_TCN_s4"
+    }
+   ]
+  },
+  "BOB_GRU": {
+   "role": "best_of_budget",
+   "family": "GRU",
+   "config": "P3_GRU_M_lr1e-3",
+   "model": {
+    "hidden": 32,
+    "layers": 1,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "representation": "F1",
+   "length": 24,
+   "loss": "L3",
+   "lr": 0.001,
+   "E_star": 2,
+   "t_ic": 0.1163973090301362,
+   "parameters": 5825,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_BOB_GRU_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_GRU_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_GRU_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_GRU_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_GRU_s4"
+    }
+   ]
+  },
+  "BOB_LINEAR": {
+   "role": "best_of_budget",
+   "family": "LINEAR",
+   "config": "P3_LINEAR_M_lr3e-4",
+   "model": {},
+   "representation": "F1",
+   "length": 24,
+   "loss": "L3",
+   "lr": 0.0003,
+   "E_star": 4,
+   "t_ic": 0.10812649213195721,
+   "parameters": 505,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_BOB_LINEAR_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_LINEAR_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_LINEAR_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_LINEAR_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_LINEAR_s4"
+    }
+   ]
+  },
+  "BOB_LSTM": {
+   "role": "best_of_budget",
+   "family": "LSTM",
+   "config": "P3_LSTM_S_lr1e-3",
+   "model": {
+    "hidden": 16,
+    "layers": 1,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "representation": "F1",
+   "length": 24,
+   "loss": "L3",
+   "lr": 0.001,
+   "E_star": 1,
+   "t_ic": 0.10907528497465328,
+   "parameters": 2785,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_BOB_LSTM_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_LSTM_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_LSTM_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_LSTM_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_LSTM_s4"
+    }
+   ]
+  },
+  "BOB_MLP": {
+   "role": "best_of_budget",
+   "family": "MLP",
+   "config": "P3_MLP_M_lr3e-4",
+   "model": {
+    "hidden": [
+     10
+    ],
+    "head": 16,
+    "dropout": 0.1
+   },
+   "representation": "F1",
+   "length": 24,
+   "loss": "L3",
+   "lr": 0.0003,
+   "E_star": 2,
+   "t_ic": 0.1101093076915854,
+   "parameters": 5243,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_BOB_MLP_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_MLP_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_MLP_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_MLP_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_MLP_s4"
+    }
+   ]
+  },
+  "BOB_TCN": {
+   "role": "best_of_budget",
+   "family": "TCN",
+   "config": "P3_TCN_S_lr1e-3",
+   "model": {
+    "hidden": 8,
+    "dilations": [
+     1,
+     2,
+     4
+    ],
+    "kernel": 3,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "representation": "F1",
+   "length": 24,
+   "loss": "L3",
+   "lr": 0.001,
+   "E_star": 3,
+   "t_ic": 0.11477433597185378,
+   "parameters": 1537,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_BOB_TCN_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_TCN_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_TCN_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_TCN_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_TCN_s4"
+    }
+   ]
+  },
+  "BOB_TRANSFORMER": {
+   "role": "best_of_budget",
+   "family": "TRANSFORMER",
+   "config": "P3_TRANSFORMER_L_lr1e-3",
+   "model": {
+    "d_model": 32,
+    "layers": 2,
+    "heads": 4,
+    "ffn": 64,
+    "head": 16,
+    "dropout": 0.1,
+    "pos": "sinusoidal"
+   },
+   "representation": "F1",
+   "length": 24,
+   "loss": "L3",
+   "lr": 0.001,
+   "E_star": 1,
+   "t_ic": 0.11003511716813293,
+   "parameters": 18401,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_BOB_TRANSFORMER_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_TRANSFORMER_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_TRANSFORMER_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_TRANSFORMER_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_BOB_TRANSFORMER_s4"
+    }
+   ]
+  },
+  "CTRL_LINEAR": {
+   "role": "controlled",
+   "family": "LINEAR",
+   "model": {},
+   "lr": 0.001,
+   "E_star": "historical",
+   "parameters": 505,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_LINEAR_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_LINEAR_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_LINEAR_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_LINEAR_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_LINEAR_s4"
+    }
+   ]
+  },
+  "CTRL_MLP": {
+   "role": "controlled",
+   "family": "MLP",
+   "model": {
+    "hidden": [
+     10
+    ],
+    "head": 16,
+    "dropout": 0.1
+   },
+   "lr": 0.001,
+   "E_star": "historical",
+   "parameters": 5243,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_MLP_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_MLP_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_MLP_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_MLP_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_MLP_s4"
+    }
+   ]
+  },
+  "CTRL_LSTM": {
+   "role": "controlled",
+   "family": "LSTM",
+   "model": {
+    "hidden": 24,
+    "layers": 1,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "lr": 0.001,
+   "E_star": "historical",
+   "parameters": 4929,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_LSTM_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_LSTM_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_LSTM_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_LSTM_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_LSTM_s4"
+    }
+   ]
+  },
+  "CTRL_GRU": {
+   "role": "controlled",
+   "family": "GRU",
+   "model": {
+    "hidden": 32,
+    "layers": 1,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "lr": 0.001,
+   "E_star": "historical",
+   "parameters": 5825,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_GRU_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_GRU_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_GRU_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_GRU_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_GRU_s4"
+    }
+   ]
+  },
+  "CTRL_TCN": {
+   "role": "controlled",
+   "family": "TCN",
+   "model": {
+    "hidden": 16,
+    "dilations": [
+     1,
+     2,
+     4
+    ],
+    "kernel": 3,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "lr": 0.001,
+   "E_star": "historical",
+   "parameters": 5345,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_TCN_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_TCN_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_TCN_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_TCN_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_TCN_s4"
+    }
+   ]
+  },
+  "CTRL_TRANSFORMER": {
+   "role": "controlled",
+   "family": "TRANSFORMER",
+   "model": {
+    "d_model": 16,
+    "layers": 2,
+    "heads": 2,
+    "ffn": 32,
+    "head": 16,
+    "dropout": 0.1,
+    "pos": "sinusoidal"
+   },
+   "lr": 0.001,
+   "E_star": "historical",
+   "parameters": 5121,
+   "sources": [
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_TRANSFORMER_s0"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_TRANSFORMER_s1"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_TRANSFORMER_s2"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_TRANSFORMER_s3"
+    },
+    {
+     "kind": "run",
+     "run_id": "K_CTRL_TRANSFORMER_s4"
+    }
+   ]
+  },
+  "RIDGE_BEST": {
+   "role": "linear",
+   "family": "RIDGE",
+   "variant": "RIDGE_DH",
+   "alpha": 1.0,
+   "t_ic": 0.12082094951295103,
+   "parameters": 22,
+   "sources": [
+    {
+     "kind": "ridge",
+     "variant": "RIDGE_DH",
+     "alpha": 1.0
+    }
+   ]
+  },
+  "RIDGE_SEQ": {
+   "role": "linear",
+   "family": "RIDGE",
+   "variant": "RIDGE_SEQ",
+   "alpha": 10.0,
+   "t_ic": 0.11719412422084557,
+   "parameters": 505,
+   "sources": [
+    {
+     "kind": "ridge",
+     "variant": "RIDGE_SEQ",
+     "alpha": 10.0
+    }
+   ]
+  },
+  "MOMENTUM": {
+   "role": "momentum",
+   "family": "MOMENTUM",
+   "channel": "return_24h_rank",
+   "t_ic": -0.009352910427956536,
+   "parameters": 0,
+   "sources": [
+    {
+     "kind": "momentum",
+     "channel": "return_24h_rank"
+    }
+   ]
+  },
+  "HIST_RIDGE_XSEC6": {
+   "role": "historical",
+   "family": "HIST",
+   "sources": [
+    {
+     "kind": "hist",
+     "name": "RIDGE_XSEC6"
+    }
+   ]
+  },
+  "HIST_MLP_XSEC_DL1": {
+   "role": "historical",
+   "family": "HIST",
+   "sources": [
+    {
+     "kind": "hist",
+     "name": "MLP_XSEC_DL1"
+    }
+   ]
+  },
+  "HIST_EXEC_RANK": {
+   "role": "historical",
+   "family": "HIST",
+   "sources": [
+    {
+     "kind": "hist",
+     "name": "EXEC_RANK"
+    }
+   ]
+  },
+  "TCN_REF_F0": {
+   "role": "reference",
+   "family": "TCN",
+   "model": {
+    "hidden": 16,
+    "dilations": [
+     1,
+     2,
+     4
+    ],
+    "kernel": 3,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "representation": "F0",
+   "E_star": "historical",
+   "parameters": 5361,
+   "sources": [
+    {
+     "kind": "ablation",
+     "variant": "A",
+     "seed": 0
+    },
+    {
+     "kind": "ablation",
+     "variant": "A",
+     "seed": 1
+    },
+    {
+     "kind": "ablation",
+     "variant": "A",
+     "seed": 2
+    },
+    {
+     "kind": "ablation",
+     "variant": "A",
+     "seed": 3
+    },
+    {
+     "kind": "ablation",
+     "variant": "A",
+     "seed": 4
+    }
+   ]
+  },
+  "TCN_REF_F1": {
+   "role": "reference",
+   "family": "TCN",
+   "model": {
+    "hidden": 16,
+    "dilations": [
+     1,
+     2,
+     4
+    ],
+    "kernel": 3,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "representation": "F1",
+   "E_star": "historical",
+   "parameters": 5345,
+   "sources": [
+    {
+     "kind": "ablation",
+     "variant": "B",
+     "seed": 0
+    },
+    {
+     "kind": "ablation",
+     "variant": "B",
+     "seed": 1
+    },
+    {
+     "kind": "ablation",
+     "variant": "B",
+     "seed": 2
+    },
+    {
+     "kind": "ablation",
+     "variant": "B",
+     "seed": 3
+    },
+    {
+     "kind": "ablation",
+     "variant": "B",
+     "seed": 4
+    }
+   ]
+  }
+ },
+ "decision": {
+  "reference": "TCN_REF_F0",
+  "final_decision_candidates": [
+   "CAND_GRU",
+   "CAND_TCN",
+   "RIDGE_BEST"
+  ],
+  "final_decision_note": "CAND per finalist + the best linear benchmark by T-IC (protocol: the linear model is kept as a full candidate-benchmark in phase 8); select.final_decision unchanged",
+  "second_family": {
+   "deep": "CAND_GRU",
+   "versus": [
+    "RIDGE_BEST",
+    "MOMENTUM"
+   ],
+   "test": "superiority, one-sided block bootstrap, Holm"
+  },
+  "ic_aggregation": "hourly Rank IC per seed (execution_72h, >= 20 assets) averaged over the seeds of a group per hour; differences paired hour by hour on common hours; fold means over K hours of each fold",
+  "sharpe_aggregation": "SLEEVE Sharpe of the daily net returns concatenated over K, per seed, averaged over seeds",
+  "exploratory": "every other group vs TCN_REF_F0 with 95 % CI, no significance claims"
+ },
+ "queue": "K_confirm",
+ "priority": [
+  "CAND_GRU",
+  "CAND_TCN",
+  "BOB_GRU",
+  "BOB_LINEAR",
+  "BOB_LSTM",
+  "BOB_MLP",
+  "BOB_TCN",
+  "BOB_TRANSFORMER",
+  "CTRL_LINEAR",
+  "CTRL_MLP",
+  "CTRL_LSTM",
+  "CTRL_GRU",
+  "CTRL_TCN",
+  "CTRL_TRANSFORMER"
+ ]
+}

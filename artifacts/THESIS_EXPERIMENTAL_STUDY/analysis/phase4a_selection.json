@@ -1,0 +1,431 @@
+{
+ "GRU": {
+  "ref": "P3_GRU_M_lr1e-3",
+  "ref_value": {
+   "E_star": 2,
+   "t_ic": 0.11594982922666423,
+   "smoothed": 0.11453305904186671,
+   "curve_mean": [
+    0.11269544707100507,
+    0.11594982922666423,
+    0.11495390082793083,
+    0.0862506248848955,
+    0.09206687473903333,
+    0.07328554500046602,
+    0.07275644975635179,
+    0.07132939258089405,
+    0.07522790119051555,
+    0.0678793213131329,
+    0.06844509657101082,
+    0.06751073936834624
+   ],
+   "fold_ic": [
+    0.13510028650031233,
+    0.11649235588551231,
+    0.09625684529416811
+   ],
+   "seed_ic": [
+    0.11227723129874467,
+    0.11538605007345616,
+    0.1201862063077919
+   ],
+   "seed_sd": 0.003984514603264423,
+   "all_folds_positive": true,
+   "seeds": 3
+  },
+  "candidates": [
+   {
+    "name": "REF",
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.11594982922666423,
+    "E_star": 2,
+    "complexity": [
+     5825
+    ]
+   },
+   {
+    "name": "hidden16",
+    "model": {
+     "hidden": 16,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.11301836435556854,
+    "E_star": 2,
+    "complexity": [
+     2161
+    ]
+   },
+   {
+    "name": "hidden64",
+    "model": {
+     "hidden": 64,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.10897847955108084,
+    "E_star": 1,
+    "complexity": [
+     17761
+    ]
+   },
+   {
+    "name": "hidden128",
+    "model": {
+     "hidden": 128,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.10612596842854102,
+    "E_star": 1,
+    "complexity": [
+     60065
+    ]
+   },
+   {
+    "name": "layers2",
+    "model": {
+     "hidden": 32,
+     "layers": 2,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.10976349509945504,
+    "E_star": 2,
+    "complexity": [
+     12161
+    ]
+   },
+   {
+    "name": "layers3",
+    "model": {
+     "hidden": 32,
+     "layers": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.11009666813213775,
+    "E_star": 1,
+    "complexity": [
+     18497
+    ]
+   },
+   {
+    "name": "dropout0",
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.0
+    },
+    "t_ic": 0.11237581659827425,
+    "E_star": 1,
+    "complexity": [
+     5825
+    ]
+   },
+   {
+    "name": "dropout0.2",
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.2
+    },
+    "t_ic": 0.11517621603759884,
+    "E_star": 2,
+    "complexity": [
+     5825
+    ]
+   },
+   {
+    "name": "head0",
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 0,
+     "dropout": 0.1
+    },
+    "t_ic": 0.11587755938305426,
+    "E_star": 1,
+    "complexity": [
+     5313
+    ]
+   },
+   {
+    "name": "head32",
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 32,
+     "dropout": 0.1
+    },
+    "t_ic": 0.11297926923005439,
+    "E_star": 1,
+    "complexity": [
+     6369
+    ]
+   }
+  ],
+  "improving_dims": {},
+  "combos": []
+ },
+ "TCN": {
+  "ref": "P3_TCN_S_lr1e-3",
+  "ref_value": {
+   "E_star": 3,
+   "t_ic": 0.11448348633911097,
+   "smoothed": 0.11192748692073023,
+   "curve_mean": [
+    0.1075755670504897,
+    0.11090523250385721,
+    0.11448348633911097,
+    0.11039374191922253,
+    0.10987794481140019,
+    0.10405720846590852,
+    0.09941560905631099,
+    0.09547966907129557,
+    0.09475041578644666,
+    0.09519513860697905,
+    0.09413315280508437,
+    0.08866684301654426
+   ],
+   "fold_ic": [
+    0.13484306676043195,
+    0.1095540270335601,
+    0.09905336522334086
+   ],
+   "seed_ic": [
+    0.11378532954500438,
+    0.11398020719547353,
+    0.11568492227685502
+   ],
+   "seed_sd": 0.0010450265829347494,
+   "all_folds_positive": true,
+   "seeds": 3
+  },
+  "candidates": [
+   {
+    "name": "REF",
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.11448348633911097,
+    "E_star": 3,
+    "complexity": [
+     1537
+    ]
+   },
+   {
+    "name": "hidden16",
+    "model": {
+     "hidden": 16,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.11243946755045152,
+    "E_star": 1,
+    "complexity": [
+     5345
+    ]
+   },
+   {
+    "name": "hidden32",
+    "model": {
+     "hidden": 32,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.10977432211144024,
+    "E_star": 1,
+    "complexity": [
+     19873
+    ]
+   },
+   {
+    "name": "hidden64",
+    "model": {
+     "hidden": 64,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.10946985846316382,
+    "E_star": 1,
+    "complexity": [
+     76577
+    ]
+   },
+   {
+    "name": "blocks2",
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      2
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.11361525744817122,
+    "E_star": 4,
+    "complexity": [
+     1137
+    ]
+   },
+   {
+    "name": "blocks4",
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      2,
+      4,
+      8
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.10818360205777601,
+    "E_star": 2,
+    "complexity": [
+     1937
+    ]
+   },
+   {
+    "name": "kernel2",
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 2,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.11632292605615827,
+    "E_star": 4,
+    "complexity": [
+     1153
+    ]
+   },
+   {
+    "name": "kernel5",
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 5,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.10872065417791112,
+    "E_star": 2,
+    "complexity": [
+     2305
+    ]
+   },
+   {
+    "name": "dil111",
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      1,
+      1
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "t_ic": 0.11368941920920274,
+    "E_star": 4,
+    "complexity": [
+     1537
+    ]
+   },
+   {
+    "name": "dropout0",
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.0
+    },
+    "t_ic": 0.10929399558588564,
+    "E_star": 2,
+    "complexity": [
+     1537
+    ]
+   },
+   {
+    "name": "dropout0.2",
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.2
+    },
+    "t_ic": 0.11363162884887894,
+    "E_star": 4,
+    "complexity": [
+     1537
+    ]
+   }
+  ],
+  "improving_dims": {
+   "kernel": "kernel2"
+  },
+  "combos": []
+ }
+}

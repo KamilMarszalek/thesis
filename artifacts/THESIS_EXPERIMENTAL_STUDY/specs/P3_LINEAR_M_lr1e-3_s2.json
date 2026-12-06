@@ -1,0 +1,24 @@
+{
+ "stage": "STUDY",
+ "label": "P3 screening LINEAR M lr1e-3",
+ "mode": "cv",
+ "family": "LINEAR",
+ "model": {},
+ "representation": "F1",
+ "length": 24,
+ "common48": false,
+ "loss": "L3",
+ "lr": 0.001,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "curve",
+  "max": 12
+ },
+ "seed_set": 2,
+ "folds": [
+  0,
+  1,
+  2
+ ]
+}

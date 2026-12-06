@@ -1,0 +1,58 @@
+{
+ "kind": "rehearsal on scratch (not part of the test): pretend start 2026-09, reference truncated at 2026-09-01",
+ "steps": [
+  "predict 2026-09",
+  "predict 2026-10",
+  "evaluate 2026-09"
+ ],
+ "pipeline_code_sha256": "a78717735f3c63706427aa5aa42beeb0da43b900fc97300dba2784aa23fdd997",
+ "results": {
+  "pred EXISTING_FINAL_A_1735 2026-09": {
+   "only_ref": 0,
+   "only_new": 0,
+   "max_abs": 1.1920928955078125e-07
+  },
+  "pred EXISTING_FINAL_A_1735 2026-10": {
+   "only_ref": 0,
+   "only_new": 0,
+   "max_abs": 5.960464477539063e-08
+  },
+  "pred CAND_GRU_ENS5 2026-09": {
+   "only_ref": 0,
+   "only_new": 0,
+   "max_abs": 1.8381913768905633e-07
+  },
+  "pred CAND_GRU_ENS5 2026-10": {
+   "only_ref": 0,
+   "only_new": 0,
+   "max_abs": 0.0
+  },
+  "pred RIDGE_BEST 2026-09": {
+   "only_ref": 0,
+   "only_new": 0,
+   "max_abs": 0.0
+  },
+  "pred RIDGE_BEST 2026-10": {
+   "only_ref": 0,
+   "only_new": 0,
+   "max_abs": 0.0
+  },
+  "pred TCN_REF_F0_ENS5 2026-09": {
+   "only_ref": 0,
+   "only_new": 0,
+   "max_abs": 2.9088102193597365e-07
+  },
+  "pred TCN_REF_F0_ENS5 2026-10": {
+   "only_ref": 0,
+   "only_new": 0,
+   "max_abs": 2.720116840312925e-07
+  },
+  "daily Sep rows compared": 720,
+  "daily Sep max abs diff": 7.656552475365785e-12,
+  "IC Sep rows compared": 19440,
+  "IC Sep max abs diff": 0.0,
+  "stage2 prefix diff": 7.656552475365785e-12,
+  "state S_2026-09": true
+ },
+ "reading": "month-built predictions differ from one-pass predictions by <= 3e-7 (float32 GPU batch composition, below the 1e-6 G2 tolerance); hourly IC identical; daily returns <= 7.7e-12"
+}

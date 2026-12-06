@@ -1,0 +1,33 @@
+{
+ "recommended": "TCN_REF_F0",
+ "reason": "no candidate met its pre-registered test",
+ "tests": [
+  {
+   "name": "CAND_GRU",
+   "test": "non-inferiority",
+   "holm_p": 0.0,
+   "folds_positive": 3,
+   "sharpe_guard": false,
+   "qualifies": false,
+   "more_complex": false
+  },
+  {
+   "name": "CAND_TCN",
+   "test": "non-inferiority",
+   "holm_p": 0.0,
+   "folds_positive": 3,
+   "sharpe_guard": false,
+   "qualifies": false,
+   "more_complex": false
+  },
+  {
+   "name": "RIDGE_BEST",
+   "test": "non-inferiority",
+   "holm_p": 0.006,
+   "folds_positive": 3,
+   "sharpe_guard": false,
+   "qualifies": false,
+   "more_complex": false
+  }
+ ]
+}

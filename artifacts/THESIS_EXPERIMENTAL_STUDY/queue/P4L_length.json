@@ -1,0 +1,86 @@
+{
+ "name": "P4L_length",
+ "cap_hours": 6.0,
+ "jobs": [
+  {
+   "kind": "runs",
+   "runs": [
+    "P4L_GRU_L6_s0",
+    "P4L_GRU_L6_s1",
+    "P4L_GRU_L6_s2"
+   ],
+   "family": "GRU",
+   "variant": "L6"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4L_GRU_L12_s0",
+    "P4L_GRU_L12_s1",
+    "P4L_GRU_L12_s2"
+   ],
+   "family": "GRU",
+   "variant": "L12"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4L_GRU_L24_s0",
+    "P4L_GRU_L24_s1",
+    "P4L_GRU_L24_s2"
+   ],
+   "family": "GRU",
+   "variant": "L24"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4L_GRU_L48_s0",
+    "P4L_GRU_L48_s1",
+    "P4L_GRU_L48_s2"
+   ],
+   "family": "GRU",
+   "variant": "L48"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4L_TCN_L6_s0",
+    "P4L_TCN_L6_s1",
+    "P4L_TCN_L6_s2"
+   ],
+   "family": "TCN",
+   "variant": "L6"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4L_TCN_L12_s0",
+    "P4L_TCN_L12_s1",
+    "P4L_TCN_L12_s2"
+   ],
+   "family": "TCN",
+   "variant": "L12"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4L_TCN_L24_s0",
+    "P4L_TCN_L24_s1",
+    "P4L_TCN_L24_s2"
+   ],
+   "family": "TCN",
+   "variant": "L24"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4L_TCN_L48_s0",
+    "P4L_TCN_L48_s1",
+    "P4L_TCN_L48_s2"
+   ],
+   "family": "TCN",
+   "variant": "L48"
+  }
+ ]
+}

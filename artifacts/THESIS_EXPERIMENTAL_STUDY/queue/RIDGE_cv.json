@@ -1,0 +1,97 @@
+{
+ "name": "RIDGE_cv",
+ "cap_hours": 2.0,
+ "jobs": [
+  {
+   "kind": "ridge",
+   "variant": "RIDGE_DH",
+   "folds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "mode": "cv"
+  },
+  {
+   "kind": "ridge",
+   "variant": "RIDGE_L6",
+   "folds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "mode": "cv"
+  },
+  {
+   "kind": "ridge",
+   "variant": "RIDGE_L12",
+   "folds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "mode": "cv"
+  },
+  {
+   "kind": "ridge",
+   "variant": "RIDGE_SEQ",
+   "folds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "mode": "cv"
+  },
+  {
+   "kind": "ridge",
+   "variant": "RIDGE_DH_F3",
+   "folds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "mode": "cv"
+  },
+  {
+   "kind": "ridge",
+   "variant": "RIDGE_SEQ_F3",
+   "folds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "mode": "cv"
+  },
+  {
+   "kind": "ridge",
+   "variant": "RIDGE_SEQ_F2",
+   "folds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "mode": "cv"
+  }
+ ]
+}

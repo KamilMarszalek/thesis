@@ -1,0 +1,12 @@
+family,variant,model,parameters,E_star,t_ic,delta_vs_ref,in_near_set,selected_A_star,wariant
+TCN,kernel2,"{""dilations"": [1, 2, 4], ""dropout"": 0.1, ""head"": 16, ""hidden"": 8, ""kernel"": 2}",1153,4,0.1163229260561582,0.0018394397170472,True,False,kernel2
+TCN,REF,"{""dilations"": [1, 2, 4], ""dropout"": 0.1, ""head"": 16, ""hidden"": 8, ""kernel"": 3}",1537,3,0.1144834863391109,0.0,True,False,REF
+TCN,dil111,"{""dilations"": [1, 1, 1], ""dropout"": 0.1, ""head"": 16, ""hidden"": 8, ""kernel"": 3}",1537,4,0.1136894192092027,-0.0007940671299082,True,False,dil111
+TCN,dropout0.2,"{""dilations"": [1, 2, 4], ""dropout"": 0.2, ""head"": 16, ""hidden"": 8, ""kernel"": 3}",1537,4,0.1136316288488789,-0.000851857490232,True,False,dropout0.2
+TCN,blocks2,"{""dilations"": [1, 2], ""dropout"": 0.1, ""head"": 16, ""hidden"": 8, ""kernel"": 3}",1137,4,0.1136152574481712,-0.0008682288909397,True,True,blocks2
+TCN,hidden16,"{""dilations"": [1, 2, 4], ""dropout"": 0.1, ""head"": 16, ""hidden"": 16, ""kernel"": 3}",5345,1,0.1124394675504515,-0.0020440187886594,False,False,hidden16
+TCN,hidden32,"{""dilations"": [1, 2, 4], ""dropout"": 0.1, ""head"": 16, ""hidden"": 32, ""kernel"": 3}",19873,1,0.1097743221114402,-0.0047091642276707,False,False,hidden32
+TCN,hidden64,"{""dilations"": [1, 2, 4], ""dropout"": 0.1, ""head"": 16, ""hidden"": 64, ""kernel"": 3}",76577,1,0.1094698584631638,-0.0050136278759471,False,False,hidden64
+TCN,dropout0,"{""dilations"": [1, 2, 4], ""dropout"": 0.0, ""head"": 16, ""hidden"": 8, ""kernel"": 3}",1537,2,0.1092939955858856,-0.0051894907532253,False,False,dropout0
+TCN,kernel5,"{""dilations"": [1, 2, 4], ""dropout"": 0.1, ""head"": 16, ""hidden"": 8, ""kernel"": 5}",2305,2,0.1087206541779111,-0.0057628321611998,False,False,kernel5
+TCN,blocks4,"{""dilations"": [1, 2, 4, 8], ""dropout"": 0.1, ""head"": 16, ""hidden"": 8, ""kernel"": 3}",1937,2,0.108183602057776,-0.0062998842813349,False,False,blocks4

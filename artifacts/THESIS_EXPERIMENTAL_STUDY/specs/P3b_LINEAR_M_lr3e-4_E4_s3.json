@@ -1,0 +1,28 @@
+{
+ "stage": "STUDY",
+ "label": "P3b best-of-budget P3_LINEAR_M_lr3e-4 seeds 3-4 at E*=4",
+ "mode": "cv",
+ "family": "LINEAR",
+ "model": {},
+ "representation": "F1",
+ "length": 24,
+ "common48": false,
+ "loss": "L3",
+ "lr": 0.0003,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "fixed",
+  "epochs": {
+   "0": 4,
+   "1": 4,
+   "2": 4
+  }
+ },
+ "folds": [
+  0,
+  1,
+  2
+ ],
+ "seed_set": 3
+}

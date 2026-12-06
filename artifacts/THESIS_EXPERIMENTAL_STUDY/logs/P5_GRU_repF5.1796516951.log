@@ -1,0 +1,9 @@
+{"run": "P5_GRU_repF5_s0", "window": 0, "epochs": 12, "params": 1873, "train_s": 14.4}
+{"run": "P5_GRU_repF5_s0", "window": 1, "epochs": 12, "params": 1873, "train_s": 16.8}
+{"run": "P5_GRU_repF5_s0", "window": 2, "epochs": 12, "params": 1873, "train_s": 19.4}
+{"run": "P5_GRU_repF5_s1", "window": 0, "epochs": 12, "params": 1873, "train_s": 14.3}
+{"run": "P5_GRU_repF5_s1", "window": 1, "epochs": 12, "params": 1873, "train_s": 17.5}
+{"run": "P5_GRU_repF5_s1", "window": 2, "epochs": 12, "params": 1873, "train_s": 19.8}
+{"run": "P5_GRU_repF5_s2", "window": 0, "epochs": 12, "params": 1873, "train_s": 13.8}
+{"run": "P5_GRU_repF5_s2", "window": 1, "epochs": 12, "params": 1873, "train_s": 16.6}
+{"run": "P5_GRU_repF5_s2", "window": 2, "epochs": 12, "params": 1873, "train_s": 19.3}

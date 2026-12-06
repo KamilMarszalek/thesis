@@ -1,0 +1,37 @@
+{
+ "stage": "STUDY",
+ "label": "K confirmation CAND TCN",
+ "mode": "cv",
+ "family": "TCN",
+ "model": {
+  "hidden": 8,
+  "dilations": [
+   1,
+   2
+  ],
+  "kernel": 3,
+  "head": 16,
+  "dropout": 0.1
+ },
+ "representation": "F1",
+ "length": 6,
+ "common48": false,
+ "loss": "L1",
+ "lr": 0.001,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "fixed",
+  "epochs": {
+   "3": 12,
+   "4": 12,
+   "5": 12
+  }
+ },
+ "seed_set": 2,
+ "folds": [
+  3,
+  4,
+  5
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "frozen_at_utc": "2026-12-06T09:49:19.371657+00:00",
+ "protocol": "PERSIST-1",
+ "protocol_md_sha256": "133d067aec3c22a080e63127bd40c0a7738271b47eb16604edbd19aa863af395",
+ "accepted_by_author": "2026-12-06 ('Accept, freeze both')",
+ "frozen_after": {
+  "file": "FORWARD_SHADOW_FREEZE.json",
+  "sha256": "01f81e61754755043df8b6fcc5879aefca8923f76b72aadf32821756a120a140",
+  "frozen_at_utc": "2026-12-06T09:45:11.210318+00:00"
+ },
+ "code_sha256": {
+  "research/thesis_experimental_study/persist.py": "edd3b8415e136df3d1ba05abfe2069ef503d54ee887b571289bfad8a8f5a5383",
+  "research/tests/xsec/test_thesis_persist.py": "6b29e18ff6054214a0a38f6f3072b174fdaa2949e0cb6b31269d5c45324faa9c",
+  "research/thesis_experimental_study/econ.py": "2149d0d36dc8b955f858df6c6c30dcb77a543c3d9ee9b4178a35e7b9a4573174",
+  "research/thesis_experimental_study/evaluate.py": "60cacc144ddd235ecbb7a6911bfef1c25b6959fd59dd4fa70db2187dbb89ad35",
+  "research/thesis_experimental_study/phase7.py": "18395fdb9db016f2a7474f9cab0b94ddff39f194b4f34be39236031823c6dea8",
+  "research/tcn_l24_final_2026/causal_execution.py": "505d8cd57db761b7bc3596b91df67135ccc8a7c7a843bdb89bd60c412f4bc6ff"
+ },
+ "synthetic_transform_tests": "13 passed (research/tests/xsec/test_thesis_persist.py), no study data read",
+ "precondition": "no PERSIST-1 simulation, transformed score or study prediction read before this freeze",
+ "variants": [
+  "Z",
+  "SMOOTH6",
+  "SMOOTH24",
+  "SMOOTH72",
+  "INNOV0.5",
+  "INNOV1",
+  "INNOV2",
+  "NOISE0.5",
+  "NOISE1",
+  "NOISE2"
+ ],
+ "verdict_rule": "SUPPORTED: P1 and P2 hold and lower 95% CI of CAND_GRU SLEEVE Sharpe INNOV(1)-Z > 0; PARTIAL: P1 and P2 hold, CI contains 0; NOT SUPPORTED: P1 or P2 fails",
+ "interpretation_notes": [
+  "P1/P2 'persistence rises/falls' treated as part of the prediction (manipulation check)",
+  "Z std of a single-name hour (undefined) treated as 1, same as std 0",
+  "P3 uses Z as the common zero point of the INNOV and NOISE curves; INNOV points outside the NOISE persistence range are not evaluated",
+  "binding share = fraction of hours with replay alpha < 1"
+ ]
+}

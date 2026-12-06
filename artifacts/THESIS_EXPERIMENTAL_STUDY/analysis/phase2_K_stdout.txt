@@ -1,0 +1,16 @@
+                         mean_ic    icir  positive_share  sharpe_STANDALONE  sharpe_SLEEVE  sharpe_PRODUCT
+representation channels                                                                                   
+F0             22         0.0741  0.4197          0.6647             2.0847         2.3074          2.0571
+F1             21         0.0753  0.4262          0.6706             1.9220         2.1962          2.0261
+F2             29         0.0644  0.3987          0.6623             1.8126         2.1066          1.8482
+F3             13         0.0903  0.6006          0.7168             1.9939         2.2446          2.1758
+F4             19         0.0827  0.4949          0.6901             2.0450         2.2575          2.0939
+F5             15         0.0792  0.5103          0.6972             2.0176         2.3310          2.0527
+RIDGE_BEST 0.1004 {'STANDALONE': 0.726, 'SLEEVE': 1.007, 'PRODUCT': 1.392}
+RIDGE_SEQ 0.0993 {'STANDALONE': 0.802, 'SLEEVE': 1.11, 'PRODUCT': 1.45}
+MOMENTUM -0.0276 {'STANDALONE': 0.931, 'SLEEVE': 0.995, 'PRODUCT': 1.244}
+HIST_RIDGE_XSEC6 0.0896 {'STANDALONE': 0.888, 'SLEEVE': 1.373, 'PRODUCT': 1.477}
+HIST_MLP_XSEC_DL1 0.0937 {'STANDALONE': 1.101, 'SLEEVE': 1.634, 'PRODUCT': 1.638}
+HIST_EXEC_RANK 0.1057 {'STANDALONE': 1.179, 'SLEEVE': 1.584, 'PRODUCT': 1.788}
+TCN_REF_F1 0.0753 {'STANDALONE': 1.915, 'SLEEVE': 2.221, 'PRODUCT': 2.048}
+TCN_REF_F0 0.0741 {'STANDALONE': 2.049, 'SLEEVE': 2.299, 'PRODUCT': 2.098}

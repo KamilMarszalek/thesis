@@ -1,0 +1,12 @@
+done TCN_REF_F0
+done RIDGE_BEST
+done CAND_GRU
+{
+ "recommended": "TCN_REF_F0",
+ "models": [
+  "TCN_REF_F0",
+  "RIDGE_BEST",
+  "CAND_GRU"
+ ],
+ "rows": 516
+}

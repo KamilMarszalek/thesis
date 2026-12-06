@@ -1,0 +1,10 @@
+{
+ "status": "COMPLETED",
+ "run_id": "TIME_TCN_s0",
+ "folds": [
+  2
+ ],
+ "parameters": 5345,
+ "train_seconds": 9.84004029998323,
+ "optimizer_steps": 288
+}

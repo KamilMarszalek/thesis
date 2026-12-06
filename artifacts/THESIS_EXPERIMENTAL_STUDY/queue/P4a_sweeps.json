@@ -1,0 +1,196 @@
+{
+ "name": "P4a_sweeps",
+ "cap_hours": 14.0,
+ "jobs": [
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_GRU_S_lr1e-3_s0",
+    "P3_GRU_S_lr1e-3_s1",
+    "P3_GRU_S_lr1e-3_s2"
+   ],
+   "family": "GRU",
+   "variant": "hidden16"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_GRU_L_lr1e-3_s0",
+    "P3_GRU_L_lr1e-3_s1",
+    "P3_GRU_L_lr1e-3_s2"
+   ],
+   "family": "GRU",
+   "variant": "hidden64"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_GRU_hidden128_s0",
+    "P4_GRU_hidden128_s1",
+    "P4_GRU_hidden128_s2"
+   ],
+   "family": "GRU",
+   "variant": "hidden128"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_GRU_layers2_s0",
+    "P4_GRU_layers2_s1",
+    "P4_GRU_layers2_s2"
+   ],
+   "family": "GRU",
+   "variant": "layers2"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_GRU_layers3_s0",
+    "P4_GRU_layers3_s1",
+    "P4_GRU_layers3_s2"
+   ],
+   "family": "GRU",
+   "variant": "layers3"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_GRU_dropout0_s0",
+    "P4_GRU_dropout0_s1",
+    "P4_GRU_dropout0_s2"
+   ],
+   "family": "GRU",
+   "variant": "dropout0"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_GRU_dropout0.2_s0",
+    "P4_GRU_dropout0.2_s1",
+    "P4_GRU_dropout0.2_s2"
+   ],
+   "family": "GRU",
+   "variant": "dropout0.2"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_GRU_head0_s0",
+    "P4_GRU_head0_s1",
+    "P4_GRU_head0_s2"
+   ],
+   "family": "GRU",
+   "variant": "head0"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_GRU_head32_s0",
+    "P4_GRU_head32_s1",
+    "P4_GRU_head32_s2"
+   ],
+   "family": "GRU",
+   "variant": "head32"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_TCN_M_lr1e-3_s0",
+    "P3_TCN_M_lr1e-3_s1",
+    "P3_TCN_M_lr1e-3_s2"
+   ],
+   "family": "TCN",
+   "variant": "hidden16"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_TCN_L_lr1e-3_s0",
+    "P3_TCN_L_lr1e-3_s1",
+    "P3_TCN_L_lr1e-3_s2"
+   ],
+   "family": "TCN",
+   "variant": "hidden32"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_TCN_hidden64_s0",
+    "P4_TCN_hidden64_s1",
+    "P4_TCN_hidden64_s2"
+   ],
+   "family": "TCN",
+   "variant": "hidden64"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_TCN_blocks2_s0",
+    "P4_TCN_blocks2_s1",
+    "P4_TCN_blocks2_s2"
+   ],
+   "family": "TCN",
+   "variant": "blocks2"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_TCN_blocks4_s0",
+    "P4_TCN_blocks4_s1",
+    "P4_TCN_blocks4_s2"
+   ],
+   "family": "TCN",
+   "variant": "blocks4"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_TCN_kernel2_s0",
+    "P4_TCN_kernel2_s1",
+    "P4_TCN_kernel2_s2"
+   ],
+   "family": "TCN",
+   "variant": "kernel2"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_TCN_kernel5_s0",
+    "P4_TCN_kernel5_s1",
+    "P4_TCN_kernel5_s2"
+   ],
+   "family": "TCN",
+   "variant": "kernel5"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_TCN_dil111_s0",
+    "P4_TCN_dil111_s1",
+    "P4_TCN_dil111_s2"
+   ],
+   "family": "TCN",
+   "variant": "dil111"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_TCN_dropout0_s0",
+    "P4_TCN_dropout0_s1",
+    "P4_TCN_dropout0_s2"
+   ],
+   "family": "TCN",
+   "variant": "dropout0"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P4_TCN_dropout0.2_s0",
+    "P4_TCN_dropout0.2_s1",
+    "P4_TCN_dropout0.2_s2"
+   ],
+   "family": "TCN",
+   "variant": "dropout0.2"
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+# heavy, reproducible outputs; *.parquet and *.pt are ignored globally
+runs/
+*.npy
+followup/persist/cache/
+__pycache__/

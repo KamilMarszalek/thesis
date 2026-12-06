@@ -1,0 +1,192 @@
+{
+ "gate": "G3",
+ "arms": {
+  "EXISTING_FINAL_A_1735": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "archived_V1_ledger_max_abs": 0.0,
+   "archived_V1_ledger_index_equal": true,
+   "prefix_2026_01_09_max_abs_diff": 1.0408340855860843e-17,
+   "passed": true
+  },
+  "CAND_GRU_ENS5": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "prefix_2026_01_09_max_abs_diff": 8.673617379884035e-18,
+   "passed": true
+  },
+  "CAND_TCN_ENS5": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "passed": true
+  },
+  "TCN_REF_F0_ENS5": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "passed": true
+  },
+  "TCN_REF_F1_ENS5": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "passed": true
+  },
+  "RIDGE_BEST": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "passed": true
+  },
+  "MOMENTUM": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "passed": true
+  },
+  "CAND_GRU_s0": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "passed": true
+  },
+  "CAND_GRU_s1": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "passed": true
+  },
+  "CAND_GRU_s2": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "passed": true
+  },
+  "CAND_GRU_s3": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "passed": true
+  },
+  "CAND_GRU_s4": {
+   "SLEEVE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "STANDALONE": {
+    "days": 304,
+    "index_equal": true,
+    "max_abs_diff": 0.0,
+    "bitwise": true
+   },
+   "passed": true
+  }
+ },
+ "passed": true,
+ "note": "prefix check is reported (append-only months never recompute sealed months); not part of the tolerance",
+ "pipeline_code_sha256": "a78717735f3c63706427aa5aa42beeb0da43b900fc97300dba2784aa23fdd997"
+}

@@ -1,0 +1,29 @@
+{
+ "stage": "STUDY",
+ "label": "P3 screening LSTM M lr1e-3",
+ "mode": "cv",
+ "family": "LSTM",
+ "model": {
+  "hidden": 24,
+  "layers": 1,
+  "head": 16,
+  "dropout": 0.1
+ },
+ "representation": "F1",
+ "length": 24,
+ "common48": false,
+ "loss": "L3",
+ "lr": 0.001,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "curve",
+  "max": 12
+ },
+ "seed_set": 0,
+ "folds": [
+  0,
+  1,
+  2
+ ]
+}

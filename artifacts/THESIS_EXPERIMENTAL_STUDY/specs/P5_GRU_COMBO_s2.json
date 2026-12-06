@@ -1,0 +1,29 @@
+{
+ "stage": "STUDY",
+ "label": "P5 interaction F5 x L1",
+ "mode": "cv",
+ "family": "GRU",
+ "model": {
+  "hidden": 16,
+  "layers": 1,
+  "head": 16,
+  "dropout": 0.1
+ },
+ "representation": "F5",
+ "length": 6,
+ "common48": false,
+ "loss": "L1",
+ "lr": 0.001,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "curve",
+  "max": 12
+ },
+ "seed_set": 2,
+ "folds": [
+  0,
+  1,
+  2
+ ]
+}

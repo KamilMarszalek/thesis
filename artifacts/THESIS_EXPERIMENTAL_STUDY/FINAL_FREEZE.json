@@ -1,0 +1,120 @@
+{
+ "written_before_2026_access": true,
+ "recommended": "TCN_REF_F0",
+ "recommendation_source": "analysis/phase8_confirmation.json",
+ "recommendation_sha256": "973fb66bf281e82cffbeb9e466d0c9ce2c5c2c0d2220daa2e4e9fe29413c5e14",
+ "groups": {
+  "CAND_GRU": {
+   "config": {
+    "family": "GRU",
+    "model": {
+     "hidden": 16,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "representation": "F5",
+    "length": 6,
+    "loss": "L1",
+    "lr": 0.001,
+    "E_star": 12,
+    "parameters": 1873
+   },
+   "runs": [
+    "F_CAND_GRU_s0",
+    "F_CAND_GRU_s1",
+    "F_CAND_GRU_s2",
+    "F_CAND_GRU_s3",
+    "F_CAND_GRU_s4"
+   ],
+   "seeds": [
+    1735,
+    2735,
+    3735,
+    4735,
+    5735
+   ]
+  },
+  "CAND_TCN": {
+   "config": {
+    "family": "TCN",
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      2
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "representation": "F1",
+    "length": 6,
+    "loss": "L1",
+    "lr": 0.001,
+    "E_star": 12,
+    "parameters": 1137
+   },
+   "runs": [
+    "F_CAND_TCN_s0",
+    "F_CAND_TCN_s1",
+    "F_CAND_TCN_s2",
+    "F_CAND_TCN_s3",
+    "F_CAND_TCN_s4"
+   ],
+   "seeds": [
+    1735,
+    2735,
+    3735,
+    4735,
+    5735
+   ]
+  },
+  "RIDGE_BEST": {
+   "config": {
+    "variant": "RIDGE_DH",
+    "alpha": 1.0
+   },
+   "runs": [
+    "RIDGE_DH_FINAL"
+   ]
+  },
+  "MOMENTUM": {
+   "config": {
+    "channel": "return_24h_rank"
+   },
+   "runs": []
+  },
+  "TCN_REF_F0": {
+   "config": "existing final TCN (ablation A, 5 seeds; A_s0 == EXISTING_FINAL_A_1735)",
+   "runs": [
+    "ablation final A s0",
+    "ablation final A s1",
+    "ablation final A s2",
+    "ablation final A s3",
+    "ablation final A s4"
+   ]
+  },
+  "TCN_REF_F1": {
+   "config": "ablation B final fits",
+   "runs": [
+    "ablation final B s0",
+    "ablation final B s1",
+    "ablation final B s2",
+    "ablation final B s3",
+    "ablation final B s4"
+   ]
+  }
+ },
+ "deployment_form": "ENS5: mean over the 5 seeds of the per-hour cross-sectional z-score of the scores",
+ "reporting": "per seed and ENS5; IC on execution_72h (>= 20 assets); causal V1 SLEEVE/STANDALONE/PRODUCT",
+ "evaluation_code_sha256": {
+  "research/thesis_experimental_study/final.py": "f372c07352f5b4cf57ec42e0352854737fdeed87cabf16302ae6a4aff32432c9",
+  "research/thesis_experimental_study/evaluate.py": "60cacc144ddd235ecbb7a6911bfef1c25b6959fd59dd4fa70db2187dbb89ad35",
+  "research/tcn_input_ablation/evaluate.py": "0f88c6a9ea0c2c478b24288dc9303fb83223adfd5a4e7222f55f2e0b51edec3c",
+  "research/tcn_l24_final_2026/causal_execution.py": "505d8cd57db761b7bc3596b91df67135ccc8a7c7a843bdb89bd60c412f4bc6ff",
+  "research/tcn_l24_final_2026/backtest.py": "faf7abc06f287036c68f64fdf780ec4cd99ef8d67b594c9672aec9991e0e07fc",
+  "research/tcn_l24_final_2026/evaluate_causal_execution.py": "9b993608491363f0af7761ad2f99804a84a01d6812b8360297f88e0db80e3c96"
+ },
+ "note": "2026 is a retrospective on a previously analysed period, not an independent test; no choice depends on it"
+}

@@ -1,0 +1,48 @@
+{
+ "name": "P3b_seeds",
+ "cap_hours": 2.0,
+ "jobs": [
+  {
+   "kind": "runs",
+   "runs": [
+    "P3b_GRU_M_lr1e-3_E2_s3",
+    "P3b_GRU_M_lr1e-3_E2_s4"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3b_LINEAR_M_lr3e-4_E4_s3",
+    "P3b_LINEAR_M_lr3e-4_E4_s4"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3b_LSTM_S_lr1e-3_E1_s3",
+    "P3b_LSTM_S_lr1e-3_E1_s4"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3b_MLP_M_lr3e-4_E2_s3",
+    "P3b_MLP_M_lr3e-4_E2_s4"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3b_TCN_S_lr1e-3_E3_s3",
+    "P3b_TCN_S_lr1e-3_E3_s4"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3b_TRANSFORMER_L_lr1e-3_E1_s3",
+    "P3b_TRANSFORMER_L_lr1e-3_E1_s4"
+   ]
+  }
+ ]
+}

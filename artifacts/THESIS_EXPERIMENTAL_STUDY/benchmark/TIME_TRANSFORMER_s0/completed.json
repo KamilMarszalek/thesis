@@ -1,0 +1,10 @@
+{
+ "status": "COMPLETED",
+ "run_id": "TIME_TRANSFORMER_s0",
+ "folds": [
+  2
+ ],
+ "parameters": 5121,
+ "train_seconds": 35.285042699979385,
+ "optimizer_steps": 288
+}

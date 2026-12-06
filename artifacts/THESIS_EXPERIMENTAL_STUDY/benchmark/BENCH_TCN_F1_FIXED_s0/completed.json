@@ -1,0 +1,10 @@
+{
+ "status": "COMPLETED",
+ "run_id": "BENCH_TCN_F1_FIXED_s0",
+ "folds": [
+  2
+ ],
+ "parameters": 5345,
+ "train_seconds": 40.52533210002002,
+ "optimizer_steps": 1296
+}

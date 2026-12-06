@@ -1,0 +1,36 @@
+{
+ "name": "P2_representation",
+ "cap_hours": 3.0,
+ "jobs": [
+  {
+   "kind": "runs",
+   "runs": [
+    "P2_TCN_F3_HIST_s0",
+    "P2_TCN_F3_HIST_s1",
+    "P2_TCN_F3_HIST_s2",
+    "P2_TCN_F3_HIST_s3",
+    "P2_TCN_F3_HIST_s4"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P2_TCN_F4_HIST_s0",
+    "P2_TCN_F4_HIST_s1",
+    "P2_TCN_F4_HIST_s2",
+    "P2_TCN_F4_HIST_s3",
+    "P2_TCN_F4_HIST_s4"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P2_TCN_F5_HIST_s0",
+    "P2_TCN_F5_HIST_s1",
+    "P2_TCN_F5_HIST_s2",
+    "P2_TCN_F5_HIST_s3",
+    "P2_TCN_F5_HIST_s4"
+   ]
+  }
+ ]
+}

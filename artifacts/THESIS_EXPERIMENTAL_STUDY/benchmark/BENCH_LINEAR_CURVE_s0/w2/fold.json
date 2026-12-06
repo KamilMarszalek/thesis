@@ -1,0 +1,52 @@
+{
+ "window": 2,
+ "seed": 1731,
+ "epochs": 12,
+ "parameters": 505,
+ "describe": {
+  "parameters": 505,
+  "effective_history_hours": 24
+ },
+ "train_rows": 2340690,
+ "eval_rows": 320654,
+ "winsor_bounds": [
+  -0.0019446184650127767,
+  0.005985124300547741
+ ],
+ "inner_split": null,
+ "es": null,
+ "fit": {
+  "seconds": 75.92942089997814,
+  "steps": 1728,
+  "epochs_run": 12,
+  "target_standardization": null,
+  "rows": 2340690,
+  "timestamps": 23225,
+  "best_epoch": null,
+  "best_inner_val_ic": null
+ },
+ "final_epoch_mean_loss": 0.6891736206081178,
+ "optimizer_steps_total": 1728,
+ "train_seconds_total": 75.92942089997814,
+ "inference_seconds": 0.027054500009398907,
+ "inference_rows_per_second": 11852150.285113484,
+ "cuda_peak_memory_bytes": 1274499584,
+ "wall_seconds": 79.33594249997986,
+ "curve_epochs": 12,
+ "curve_oof_ic": [
+  0.07944261859539445,
+  0.09585707084801366,
+  0.08819969595299135,
+  0.08556674565933117,
+  0.09254964212433947,
+  0.08497941386983078,
+  0.0859058720839015,
+  0.09227551788891945,
+  0.0781367093976395,
+  0.0986892864830611,
+  0.08838452689704915,
+  0.08014298688078575
+ ],
+ "checkpoint_sha256": "81860651233896ab44f065cc412408ff22ae3f01c1ac1fa85d427eaa4379ee2b",
+ "predictions_sha256": "0b30b07a20f30710d2d6bcc17596aec1587e935638b7429274504d0b0ff7c676"
+}

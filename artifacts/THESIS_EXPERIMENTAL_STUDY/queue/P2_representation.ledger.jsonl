@@ -1,0 +1,3 @@
+{"job": "P2_TCN_F3_HIST", "status": "COMPLETED", "returncode": 0, "seconds": 1381.8261823654175, "log": "C:\\Users\\kamil\\thesis\\artifacts\\THESIS_EXPERIMENTAL_STUDY\\logs\\P2_TCN_F3_HIST.1796499089.log", "finished": "2026-12-05T20:54:31"}
+{"job": "P2_TCN_F4_HIST", "status": "COMPLETED", "returncode": 0, "seconds": 1357.0867383480072, "log": "C:\\Users\\kamil\\thesis\\artifacts\\THESIS_EXPERIMENTAL_STUDY\\logs\\P2_TCN_F4_HIST.1796500471.log", "finished": "2026-12-05T21:17:08"}
+{"job": "P2_TCN_F5_HIST", "status": "COMPLETED", "returncode": 0, "seconds": 1375.2195732593536, "log": "C:\\Users\\kamil\\thesis\\artifacts\\THESIS_EXPERIMENTAL_STUDY\\logs\\P2_TCN_F5_HIST.1796501828.log", "finished": "2026-12-05T21:40:03"}

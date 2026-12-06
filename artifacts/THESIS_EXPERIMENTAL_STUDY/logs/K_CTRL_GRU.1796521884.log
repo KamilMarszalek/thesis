@@ -1,0 +1,17 @@
+C:\Users\kamil\thesis\research\thesis_experimental_study\train.py:94: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\torch\csrc\utils\tensor_numpy.cpp:219.)
+  self.values = torch.as_tensor(self.values_np, device="cuda:0")
+{"run": "K_CTRL_GRU_s0", "window": 3, "epochs": 8, "params": 5825, "train_s": 26.3}
+{"run": "K_CTRL_GRU_s0", "window": 4, "epochs": 7, "params": 5825, "train_s": 27.2}
+{"run": "K_CTRL_GRU_s0", "window": 5, "epochs": 15, "params": 5825, "train_s": 58.1}
+{"run": "K_CTRL_GRU_s1", "window": 3, "epochs": 8, "params": 5825, "train_s": 25.0}
+{"run": "K_CTRL_GRU_s1", "window": 4, "epochs": 7, "params": 5825, "train_s": 26.9}
+{"run": "K_CTRL_GRU_s1", "window": 5, "epochs": 15, "params": 5825, "train_s": 57.8}
+{"run": "K_CTRL_GRU_s2", "window": 3, "epochs": 8, "params": 5825, "train_s": 25.0}
+{"run": "K_CTRL_GRU_s2", "window": 4, "epochs": 7, "params": 5825, "train_s": 26.9}
+{"run": "K_CTRL_GRU_s2", "window": 5, "epochs": 15, "params": 5825, "train_s": 58.1}
+{"run": "K_CTRL_GRU_s3", "window": 3, "epochs": 8, "params": 5825, "train_s": 24.9}
+{"run": "K_CTRL_GRU_s3", "window": 4, "epochs": 7, "params": 5825, "train_s": 26.9}
+{"run": "K_CTRL_GRU_s3", "window": 5, "epochs": 15, "params": 5825, "train_s": 58.0}
+{"run": "K_CTRL_GRU_s4", "window": 3, "epochs": 8, "params": 5825, "train_s": 25.0}
+{"run": "K_CTRL_GRU_s4", "window": 4, "epochs": 7, "params": 5825, "train_s": 27.0}
+{"run": "K_CTRL_GRU_s4", "window": 5, "epochs": 15, "params": 5825, "train_s": 57.9}

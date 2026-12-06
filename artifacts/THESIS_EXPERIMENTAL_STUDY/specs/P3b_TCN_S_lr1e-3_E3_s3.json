@@ -1,0 +1,38 @@
+{
+ "stage": "STUDY",
+ "label": "P3b best-of-budget P3_TCN_S_lr1e-3 seeds 3-4 at E*=3",
+ "mode": "cv",
+ "family": "TCN",
+ "model": {
+  "hidden": 8,
+  "dilations": [
+   1,
+   2,
+   4
+  ],
+  "kernel": 3,
+  "head": 16,
+  "dropout": 0.1
+ },
+ "representation": "F1",
+ "length": 24,
+ "common48": false,
+ "loss": "L3",
+ "lr": 0.001,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "fixed",
+  "epochs": {
+   "0": 3,
+   "1": 3,
+   "2": 3
+  }
+ },
+ "folds": [
+  0,
+  1,
+  2
+ ],
+ "seed_set": 3
+}

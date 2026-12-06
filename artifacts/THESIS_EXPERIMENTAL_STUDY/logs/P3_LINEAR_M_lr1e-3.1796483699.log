@@ -1,0 +1,11 @@
+C:\Users\kamil\thesis\research\thesis_experimental_study\train.py:94: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\torch\csrc\utils\tensor_numpy.cpp:219.)
+  self.values = torch.as_tensor(self.values_np, device="cuda:0")
+{"run": "P3_LINEAR_M_lr1e-3_s0", "window": 0, "epochs": 12, "params": 505, "train_s": 11.6}
+{"run": "P3_LINEAR_M_lr1e-3_s0", "window": 1, "epochs": 12, "params": 505, "train_s": 13.8}
+{"run": "P3_LINEAR_M_lr1e-3_s0", "window": 2, "epochs": 12, "params": 505, "train_s": 16.0}
+{"run": "P3_LINEAR_M_lr1e-3_s1", "window": 0, "epochs": 12, "params": 505, "train_s": 11.1}
+{"run": "P3_LINEAR_M_lr1e-3_s1", "window": 1, "epochs": 12, "params": 505, "train_s": 13.6}
+{"run": "P3_LINEAR_M_lr1e-3_s1", "window": 2, "epochs": 12, "params": 505, "train_s": 15.7}
+{"run": "P3_LINEAR_M_lr1e-3_s2", "window": 0, "epochs": 12, "params": 505, "train_s": 11.4}
+{"run": "P3_LINEAR_M_lr1e-3_s2", "window": 1, "epochs": 12, "params": 505, "train_s": 13.6}
+{"run": "P3_LINEAR_M_lr1e-3_s2", "window": 2, "epochs": 12, "params": 505, "train_s": 15.7}

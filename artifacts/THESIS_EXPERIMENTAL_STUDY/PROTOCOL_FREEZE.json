@@ -1,0 +1,31 @@
+{
+ "frozen_at_utc": "2026-12-05T15:11:09.991432+00:00",
+ "protocol_json_sha256": "ee50b829870a2d9686dbda3fd130160b61c42a90fd0d24d5a81018c48ec7d0f9",
+ "protocol_md_sha256": "3af541862294f1966e29917c2ecfefa57d5edaa99eeef2d9780fa644ff1aac49",
+ "model_configurations_sha256": "2d09b61b868289c8f7309fc01569a98d6d3300d2d289490b5a30241f8cf8e584",
+ "code_sha256": {
+  "research/thesis_experimental_study/common.py": "8e836d1d91c3c49f2d18d8d41a987fe1375e3e9ce20bfcaff2cb6024e0329c0b",
+  "research/thesis_experimental_study/data.py": "8fb6bffef1670a35c67eb65d2fa366ef41d6cf32aa5af66523217415da84abcc",
+  "research/thesis_experimental_study/models.py": "377b777ea63645187e777e8930655845c9c727d4ec554cb8e1c4bab352dd8919",
+  "research/thesis_experimental_study/losses.py": "7ecd3bedc0fe5534b091ab2ef93727e8fae88e6de678e998672c7a5f4992d525",
+  "research/thesis_experimental_study/train.py": "6697ea0cddb6b825fceef6e6a96668de83878ea613aa15edb16b41a2f6977c58",
+  "research/thesis_experimental_study/ridge.py": "060f40a1d5e6c830603d47a732e1eec54aae4532440e846a8292cc19293f7542",
+  "research/thesis_experimental_study/evaluate.py": "60cacc144ddd235ecbb7a6911bfef1c25b6959fd59dd4fa70db2187dbb89ad35",
+  "research/thesis_experimental_study/select.py": "9fc4aedb57daa49b73cd9173c923d09ddf93b55a4ba862e1b4bf479eb67f9342",
+  "research/thesis_experimental_study/labels.py": "1e237f3d36e82d3a152f1b75173fe97750a6514a1e85471fd7ebef45d79a5912",
+  "research/thesis_experimental_study/plan.py": "c5047b414d7ae8248593ea613aa00c12fed46d392402b64062fba27c52f0282b",
+  "research/thesis_experimental_study/build_inputs.py": "ae64b6728cc90149c75b686af26b09af4e6b5d2b8788e2efce9829fbbded5f5e"
+ },
+ "python": "3.14.4",
+ "environment": {
+  "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.4.6",
+  "pandas": "3.0.3",
+  "torch": "2.13.0+cu130",
+  "pyarrow": "24.0.0",
+  "scipy": "1.17.1",
+  "sklearn": "1.8.0",
+  "cublas_workspace_config": null
+ }
+}

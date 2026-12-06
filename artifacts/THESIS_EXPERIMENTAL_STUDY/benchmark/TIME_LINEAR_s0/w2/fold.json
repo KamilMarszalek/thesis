@@ -1,0 +1,39 @@
+{
+ "window": 2,
+ "seed": 1731,
+ "epochs": 2,
+ "parameters": 505,
+ "describe": {
+  "parameters": 505,
+  "effective_history_hours": 24
+ },
+ "train_rows": 2340690,
+ "eval_rows": 320654,
+ "winsor_bounds": [
+  -0.0019446184650127767,
+  0.005985124300547741
+ ],
+ "inner_split": null,
+ "es": null,
+ "fit": {
+  "seconds": 2.685675499989884,
+  "steps": 288,
+  "epochs_run": 2,
+  "target_standardization": null,
+  "rows": 2340690,
+  "timestamps": 23225,
+  "best_epoch": null,
+  "best_inner_val_ic": null
+ },
+ "final_epoch_mean_loss": 0.6897613377206855,
+ "optimizer_steps_total": 288,
+ "train_seconds_total": 2.685675499989884,
+ "inference_seconds": 0.009984100004658103,
+ "inference_rows_per_second": 32116465.164651617,
+ "cuda_peak_memory_bytes": 1269795328,
+ "wall_seconds": 4.772150100005092,
+ "curve_epochs": null,
+ "curve_oof_ic": null,
+ "checkpoint_sha256": "a80e45f8595bb37cf39c4293a0ac8f97bdf849b38ac76c384c486deba51499c8",
+ "predictions_sha256": "410a4b9e303e9326df446f1bcec451180f5956fc8db77ebcba9eb1439f80e344"
+}

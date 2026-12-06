@@ -1,0 +1,34 @@
+{
+ "stage": "STUDY",
+ "label": "K controlled comparison MLP M lr1e-3 historical epochs",
+ "mode": "cv",
+ "family": "MLP",
+ "model": {
+  "hidden": [
+   10
+  ],
+  "head": 16,
+  "dropout": 0.1
+ },
+ "representation": "F1",
+ "length": 24,
+ "common48": false,
+ "loss": "L3",
+ "lr": 0.001,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "fixed",
+  "epochs": {
+   "3": 8,
+   "4": 7,
+   "5": 15
+  }
+ },
+ "seed_set": 4,
+ "folds": [
+  3,
+  4,
+  5
+ ]
+}

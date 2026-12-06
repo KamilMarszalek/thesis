@@ -1,0 +1,60 @@
+{
+ "run_id": "BENCH_LINEAR_CURVE_s0",
+ "spec": {
+  "stage": "BENCHMARK",
+  "mode": "cv",
+  "family": "LINEAR",
+  "model": {},
+  "representation": "F1",
+  "length": 24,
+  "loss": "L3",
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "clip": 1.0,
+  "epochs": {
+   "type": "curve",
+   "max": 12
+  },
+  "seed_set": 0,
+  "folds": [
+   2
+  ]
+ },
+ "spec_sha256": "c8de96139caa398c1c562a7d23add2ce0f5de5891398cfe0a339c66b465806fb",
+ "protocol_sha256": null,
+ "runtime": {
+  "device_index": 0,
+  "gpu_name": "NVIDIA GeForce RTX 5050 Laptop GPU",
+  "compute_capability": [
+   12,
+   0
+  ],
+  "torch": "2.13.0+cu130",
+  "cuda_build_runtime": "13.0",
+  "cudnn_runtime": 92000,
+  "deterministic_algorithms": false,
+  "cudnn_deterministic": false,
+  "cudnn_benchmark": false,
+  "float32_matmul_precision": "highest",
+  "matmul_allow_tf32": false,
+  "cudnn_allow_tf32": true,
+  "autocast_cuda_enabled": false,
+  "default_dtype": "torch.float32",
+  "cpu_threads": 1,
+  "cublas_workspace_config": null,
+  "nvidia_tf32_override": null,
+  "preferred_blas": "_BlasBackend.Cublas"
+ },
+ "environment": {
+  "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.4.6",
+  "pandas": "3.0.3",
+  "torch": "2.13.0+cu130",
+  "pyarrow": "24.0.0",
+  "scipy": "1.17.1",
+  "sklearn": "1.8.0",
+  "cublas_workspace_config": null
+ },
+ "trainer_sha256": "4b6fabf98d8ad8d033d47e473d2ccce14a40bc03983112f4dfe73cf2bba48951"
+}

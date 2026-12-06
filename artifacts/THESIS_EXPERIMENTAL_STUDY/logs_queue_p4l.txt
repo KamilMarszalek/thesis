@@ -1,0 +1,8 @@
+{"job": "P4L_GRU_L6", "status": "COMPLETED", "minutes": 2.7, "spent_hours": 0.04}
+{"job": "P4L_GRU_L12", "status": "COMPLETED", "minutes": 3.3, "spent_hours": 0.1}
+{"job": "P4L_GRU_L24", "status": "COMPLETED", "minutes": 4.4, "spent_hours": 0.17}
+{"job": "P4L_GRU_L48", "status": "COMPLETED", "minutes": 6.1, "spent_hours": 0.28}
+{"job": "P4L_TCN_L6", "status": "COMPLETED", "minutes": 3.9, "spent_hours": 0.34}
+{"job": "P4L_TCN_L12", "status": "COMPLETED", "minutes": 4.2, "spent_hours": 0.41}
+{"job": "P4L_TCN_L24", "status": "COMPLETED", "minutes": 5.5, "spent_hours": 0.5}
+{"job": "P4L_TCN_L48", "status": "COMPLETED", "minutes": 9.4, "spent_hours": 0.66}

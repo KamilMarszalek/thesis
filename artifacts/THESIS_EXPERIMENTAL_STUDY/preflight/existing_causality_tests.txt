@@ -1,0 +1,13 @@
+........................................................................ [ 80%]
+.................                                                        [100%]
+============================== warnings summary ===============================
+research/tests/xsec/test_tcn_full_evaluation_causality.py::test_archived_trend_portfolio_preserves_completed_daily_prefix
+  C:\Users\kamil\.codex\worktrees\50b8\thesis\research\carry\trend.py:82: RuntimeWarning: All-NaN slice encountered
+    vol = np.nanmedian(np.where(has[t - p.volume_days:t], d.qv[t - p.volume_days:t], np.nan), axis=0)
+
+research/tests/xsec/test_tcn_full_evaluation_causality.py::test_causal_trend_applies_new_pair_at_next_month_without_rewriting_past
+  C:\Users\kamil\.codex\worktrees\50b8\thesis\forward\append_only\core.py:235: RuntimeWarning: All-NaN slice encountered
+    vol = np.nanmedian(np.where(has[t - p.volume_days:t], d.qv[t - p.volume_days:t], np.nan), axis=0)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+89 passed, 2 warnings in 57.18s

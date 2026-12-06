@@ -1,0 +1,160 @@
+{
+ "name": "K_confirm",
+ "cap_hours": 10.0,
+ "jobs": [
+  {
+   "kind": "runs",
+   "runs": [
+    "K_CAND_GRU_s0",
+    "K_CAND_GRU_s1",
+    "K_CAND_GRU_s2",
+    "K_CAND_GRU_s3",
+    "K_CAND_GRU_s4"
+   ],
+   "group": "CAND_GRU"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_CAND_TCN_s0",
+    "K_CAND_TCN_s1",
+    "K_CAND_TCN_s2",
+    "K_CAND_TCN_s3",
+    "K_CAND_TCN_s4"
+   ],
+   "group": "CAND_TCN"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_BOB_GRU_s0",
+    "K_BOB_GRU_s1",
+    "K_BOB_GRU_s2",
+    "K_BOB_GRU_s3",
+    "K_BOB_GRU_s4"
+   ],
+   "group": "BOB_GRU"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_BOB_LINEAR_s0",
+    "K_BOB_LINEAR_s1",
+    "K_BOB_LINEAR_s2",
+    "K_BOB_LINEAR_s3",
+    "K_BOB_LINEAR_s4"
+   ],
+   "group": "BOB_LINEAR"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_BOB_LSTM_s0",
+    "K_BOB_LSTM_s1",
+    "K_BOB_LSTM_s2",
+    "K_BOB_LSTM_s3",
+    "K_BOB_LSTM_s4"
+   ],
+   "group": "BOB_LSTM"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_BOB_MLP_s0",
+    "K_BOB_MLP_s1",
+    "K_BOB_MLP_s2",
+    "K_BOB_MLP_s3",
+    "K_BOB_MLP_s4"
+   ],
+   "group": "BOB_MLP"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_BOB_TCN_s0",
+    "K_BOB_TCN_s1",
+    "K_BOB_TCN_s2",
+    "K_BOB_TCN_s3",
+    "K_BOB_TCN_s4"
+   ],
+   "group": "BOB_TCN"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_BOB_TRANSFORMER_s0",
+    "K_BOB_TRANSFORMER_s1",
+    "K_BOB_TRANSFORMER_s2",
+    "K_BOB_TRANSFORMER_s3",
+    "K_BOB_TRANSFORMER_s4"
+   ],
+   "group": "BOB_TRANSFORMER"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_CTRL_LINEAR_s0",
+    "K_CTRL_LINEAR_s1",
+    "K_CTRL_LINEAR_s2",
+    "K_CTRL_LINEAR_s3",
+    "K_CTRL_LINEAR_s4"
+   ],
+   "group": "CTRL_LINEAR"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_CTRL_MLP_s0",
+    "K_CTRL_MLP_s1",
+    "K_CTRL_MLP_s2",
+    "K_CTRL_MLP_s3",
+    "K_CTRL_MLP_s4"
+   ],
+   "group": "CTRL_MLP"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_CTRL_LSTM_s0",
+    "K_CTRL_LSTM_s1",
+    "K_CTRL_LSTM_s2",
+    "K_CTRL_LSTM_s3",
+    "K_CTRL_LSTM_s4"
+   ],
+   "group": "CTRL_LSTM"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_CTRL_GRU_s0",
+    "K_CTRL_GRU_s1",
+    "K_CTRL_GRU_s2",
+    "K_CTRL_GRU_s3",
+    "K_CTRL_GRU_s4"
+   ],
+   "group": "CTRL_GRU"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_CTRL_TCN_s0",
+    "K_CTRL_TCN_s1",
+    "K_CTRL_TCN_s2",
+    "K_CTRL_TCN_s3",
+    "K_CTRL_TCN_s4"
+   ],
+   "group": "CTRL_TCN"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "K_CTRL_TRANSFORMER_s0",
+    "K_CTRL_TRANSFORMER_s1",
+    "K_CTRL_TRANSFORMER_s2",
+    "K_CTRL_TRANSFORMER_s3",
+    "K_CTRL_TRANSFORMER_s4"
+   ],
+   "group": "CTRL_TRANSFORMER"
+  }
+ ]
+}

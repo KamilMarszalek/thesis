@@ -1,0 +1,6 @@
+{
+ "rows": 4708704,
+ "finite": 2674263,
+ "sha256": "caff52f16698f77110eb985025024411d10f6dde327be08ed198c67596b99d1d",
+ "source": "research.tcn_input_ablation.evaluate.cv_labels (xsec4 execution_72h, 2022-07..2025-06)"
+}

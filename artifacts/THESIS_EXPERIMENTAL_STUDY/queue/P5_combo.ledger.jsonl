@@ -1,0 +1,2 @@
+{"job": "P5_GRU_COMBO", "status": "COMPLETED", "returncode": 0, "seconds": 146.3972613811493, "log": "C:\\Users\\kamil\\thesis\\artifacts\\THESIS_EXPERIMENTAL_STUDY\\logs\\P5_GRU_COMBO.1796518830.log", "finished": "2026-12-06T02:02:57"}
+{"job": "P5_TCN_COMBO", "status": "COMPLETED", "returncode": 0, "seconds": 181.3648030757904, "log": "C:\\Users\\kamil\\thesis\\artifacts\\THESIS_EXPERIMENTAL_STUDY\\logs\\P5_TCN_COMBO.1796518977.log", "finished": "2026-12-06T02:05:58"}

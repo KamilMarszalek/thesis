@@ -1,0 +1,325 @@
+{
+ "study": "THESIS-EXPERIMENTAL-STUDY",
+ "protocol_markdown": "EXPERIMENT_PROTOCOL.md",
+ "folds": {
+  "tuning": [
+   0,
+   1,
+   2
+  ],
+  "confirmation": [
+   3,
+   4,
+   5
+  ],
+  "final_window": 6,
+  "purge_hours": 73,
+  "historical_epochs": [
+   11,
+   8,
+   9,
+   8,
+   7,
+   15
+  ]
+ },
+ "seeds": {
+  "model_seed": "1729 + window + 1000 * k",
+  "batch_plan_seed": 1729,
+  "phase2": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "screening": [
+   0,
+   1,
+   2
+  ],
+  "best_of_budget_extra": [
+   3,
+   4
+  ],
+  "phase4_5": [
+   0,
+   1,
+   2
+  ],
+  "confirmation": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "final": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ "constants": {
+  "DELTA": 0.003,
+  "NI_MARGIN": 0.005,
+  "SHARPE_GUARD": 0.1,
+  "ALPHA": 0.05,
+  "MAX_FINALISTS": 2,
+  "E_MAX": 12,
+  "min_assets_ic": 20,
+  "ic_bootstrap": {
+   "block_hours": 336,
+   "resamples_confirmatory": 2000,
+   "seed": 0
+  },
+  "sharpe_bootstrap": "replication economic_helpers.fold_bootstrap (20-day blocks within folds)"
+ },
+ "defaults": {
+  "representation": "F1",
+  "length": 24,
+  "loss": "L3",
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "clip": 1.0
+ },
+ "representations": {
+  "F0": 22,
+  "F1": 21,
+  "F2": 29,
+  "F3": 13,
+  "F4": 19,
+  "F5": 15
+ },
+ "losses": {
+  "L0": "MSE (standardised target)",
+  "L1": "standard RankNet",
+  "L2": "RankNet |dy| (alpha_tail 0)",
+  "L3": "weighted RankNet (alpha_tail 2, system)"
+ },
+ "screening": {
+  "TCN": [
+   {
+    "capacity": "S",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.001
+   },
+   {
+    "capacity": "L",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.0003
+   }
+  ],
+  "LSTM": [
+   {
+    "capacity": "S",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.001
+   },
+   {
+    "capacity": "L",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.0003
+   }
+  ],
+  "GRU": [
+   {
+    "capacity": "S",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.001
+   },
+   {
+    "capacity": "L",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.0003
+   }
+  ],
+  "TRANSFORMER": [
+   {
+    "capacity": "S",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.001
+   },
+   {
+    "capacity": "L",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.0003
+   }
+  ],
+  "MLP": [
+   {
+    "capacity": "S",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.001
+   },
+   {
+    "capacity": "L",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.0003
+   }
+  ],
+  "LINEAR": [
+   {
+    "capacity": "M",
+    "lr": 0.001
+   },
+   {
+    "capacity": "M",
+    "lr": 0.0003
+   }
+  ]
+ },
+ "sweep_dimensions_priority": {
+  "TCN": "hidden, blocks, kernel, dilations, dropout",
+  "LSTM/GRU": "hidden, layers, dropout, head",
+  "TRANSFORMER": "d_model, layers, heads, ffn, dropout, positional encoding, head",
+  "MLP": "layers, width, dropout, head"
+ },
+ "sweep_max_variants": 14,
+ "sweep_max_combinations": 2,
+ "interaction_combinations_per_finalist": 1,
+ "sequence_lengths": [
+  6,
+  12,
+  24,
+  48
+ ],
+ "phase5": {
+  "losses": [
+   "L0",
+   "L1",
+   "L2",
+   "L3"
+  ],
+  "representations_P0": [
+   "F0",
+   "F1",
+   "F2",
+   "F3"
+  ],
+  "representations_P1": [
+   "F4",
+   "F5"
+  ]
+ },
+ "complexity_orders": {
+  "architecture": "parameters",
+  "length": "L",
+  "phase5": "(channels, loss rank L0<L1<L2<L3)",
+  "final": "(family class: momentum 0, linear 1, MLP 2, LSTM/GRU/TCN/Transformer 3; parameters)"
+ },
+ "ridge": {
+  "alphas": [
+   0.0001,
+   0.001,
+   0.01,
+   0.1,
+   1.0,
+   10.0
+  ],
+  "variants": [
+   "RIDGE_DH",
+   "RIDGE_L6",
+   "RIDGE_L12",
+   "RIDGE_SEQ",
+   "RIDGE_DH_F3",
+   "RIDGE_SEQ_F3",
+   "RIDGE_SEQ_F2"
+  ]
+ },
+ "momentum": [
+  "return_24h_rank",
+  "return_168h_rank"
+ ],
+ "historical_benchmarks": [
+  "RIDGE_XSEC6",
+  "MLP_XSEC_DL1",
+  "EXEC_RANK"
+ ],
+ "reference": {
+  "TCN_REF_F0": "TCN_L24_INPUT_REPRESENTATION_ABLATION runs A (5 seeds, historical recipe)",
+  "TCN_REF_F1": "ablation runs B"
+ },
+ "economics": {
+  "simulator": "TCN_L24_CAUSAL_EXECUTION_V1 via research.tcn_input_ablation.evaluate.simulate_fold",
+  "layers": [
+   "STANDALONE",
+   "SLEEVE",
+   "PRODUCT"
+  ],
+  "product_weights": [
+   0.669608,
+   0.330392
+  ],
+  "sensitivity": {
+   "cost_one_way_bps": [
+    0,
+    7.5,
+    15,
+    22.5,
+    30,
+    45
+   ],
+   "extra_delay_hours": [
+    0,
+    1,
+    2,
+    6
+   ],
+   "turnover_budget_multiplier": [
+    0.5,
+    1,
+    2
+   ]
+  }
+ },
+ "final": {
+  "epochs": "E* from the tuning folds",
+  "seeds": 5,
+  "deployment_form": "ENS5 (mean of per-hour z-scores)",
+  "period_2026": "2025-12-28 23:00 .. 2026-10-31 retrospective, never used for selection"
+ },
+ "budget_hours": {
+  "P2": 3,
+  "P3": 9,
+  "P3_extra_seeds": 2,
+  "P4_per_finalist": 10,
+  "P4_tcn_limited": 2,
+  "P5_per_finalist": 6,
+  "P8": 10,
+  "final": 3
+ },
+ "regression_check": "TCN M lr1e-3 F1 curve epoch 9 on w2 seed 0 within 0.002 IC of ablation B_s0 (0.0732)"
+}

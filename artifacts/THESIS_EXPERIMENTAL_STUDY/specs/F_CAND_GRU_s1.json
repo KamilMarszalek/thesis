@@ -1,0 +1,29 @@
+{
+ "stage": "STUDY",
+ "label": "final w6 CAND_GRU at E*",
+ "mode": "final",
+ "family": "GRU",
+ "model": {
+  "hidden": 16,
+  "layers": 1,
+  "head": 16,
+  "dropout": 0.1
+ },
+ "representation": "F5",
+ "length": 6,
+ "common48": false,
+ "loss": "L1",
+ "lr": 0.001,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "fixed",
+  "epochs": {
+   "6": 12
+  }
+ },
+ "seed_set": 1,
+ "folds": [
+  6
+ ]
+}

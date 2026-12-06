@@ -1,0 +1,32 @@
+C:\Users\kamil\thesis\research\thesis_experimental_study\train.py:96: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\torch\csrc\utils\tensor_numpy.cpp:219.)
+  self.windows = torch.as_tensor(np.asarray(win), device="cuda:0")
+{"run": "P2_TCN_F3_HIST_s0", "window": 0, "epochs": 11, "params": 5217, "train_s": 35.5}
+{"run": "P2_TCN_F3_HIST_s0", "window": 1, "epochs": 8, "params": 5217, "train_s": 30.9}
+{"run": "P2_TCN_F3_HIST_s0", "window": 2, "epochs": 9, "params": 5217, "train_s": 40.4}
+{"run": "P2_TCN_F3_HIST_s0", "window": 3, "epochs": 8, "params": 5217, "train_s": 39.4}
+{"run": "P2_TCN_F3_HIST_s0", "window": 4, "epochs": 7, "params": 5217, "train_s": 40.8}
+{"run": "P2_TCN_F3_HIST_s0", "window": 5, "epochs": 15, "params": 5217, "train_s": 86.4}
+{"run": "P2_TCN_F3_HIST_s1", "window": 0, "epochs": 11, "params": 5217, "train_s": 35.1}
+{"run": "P2_TCN_F3_HIST_s1", "window": 1, "epochs": 8, "params": 5217, "train_s": 30.9}
+{"run": "P2_TCN_F3_HIST_s1", "window": 2, "epochs": 9, "params": 5217, "train_s": 40.4}
+{"run": "P2_TCN_F3_HIST_s1", "window": 3, "epochs": 8, "params": 5217, "train_s": 39.8}
+{"run": "P2_TCN_F3_HIST_s1", "window": 4, "epochs": 7, "params": 5217, "train_s": 40.6}
+{"run": "P2_TCN_F3_HIST_s1", "window": 5, "epochs": 15, "params": 5217, "train_s": 86.0}
+{"run": "P2_TCN_F3_HIST_s2", "window": 0, "epochs": 11, "params": 5217, "train_s": 35.1}
+{"run": "P2_TCN_F3_HIST_s2", "window": 1, "epochs": 8, "params": 5217, "train_s": 30.7}
+{"run": "P2_TCN_F3_HIST_s2", "window": 2, "epochs": 9, "params": 5217, "train_s": 40.0}
+{"run": "P2_TCN_F3_HIST_s2", "window": 3, "epochs": 8, "params": 5217, "train_s": 39.0}
+{"run": "P2_TCN_F3_HIST_s2", "window": 4, "epochs": 7, "params": 5217, "train_s": 40.1}
+{"run": "P2_TCN_F3_HIST_s2", "window": 5, "epochs": 15, "params": 5217, "train_s": 85.0}
+{"run": "P2_TCN_F3_HIST_s3", "window": 0, "epochs": 11, "params": 5217, "train_s": 34.4}
+{"run": "P2_TCN_F3_HIST_s3", "window": 1, "epochs": 8, "params": 5217, "train_s": 30.4}
+{"run": "P2_TCN_F3_HIST_s3", "window": 2, "epochs": 9, "params": 5217, "train_s": 40.1}
+{"run": "P2_TCN_F3_HIST_s3", "window": 3, "epochs": 8, "params": 5217, "train_s": 39.1}
+{"run": "P2_TCN_F3_HIST_s3", "window": 4, "epochs": 7, "params": 5217, "train_s": 40.1}
+{"run": "P2_TCN_F3_HIST_s3", "window": 5, "epochs": 15, "params": 5217, "train_s": 85.0}
+{"run": "P2_TCN_F3_HIST_s4", "window": 0, "epochs": 11, "params": 5217, "train_s": 34.6}
+{"run": "P2_TCN_F3_HIST_s4", "window": 1, "epochs": 8, "params": 5217, "train_s": 30.5}
+{"run": "P2_TCN_F3_HIST_s4", "window": 2, "epochs": 9, "params": 5217, "train_s": 39.9}
+{"run": "P2_TCN_F3_HIST_s4", "window": 3, "epochs": 8, "params": 5217, "train_s": 39.0}
+{"run": "P2_TCN_F3_HIST_s4", "window": 4, "epochs": 7, "params": 5217, "train_s": 40.1}
+{"run": "P2_TCN_F3_HIST_s4", "window": 5, "epochs": 15, "params": 5217, "train_s": 85.1}

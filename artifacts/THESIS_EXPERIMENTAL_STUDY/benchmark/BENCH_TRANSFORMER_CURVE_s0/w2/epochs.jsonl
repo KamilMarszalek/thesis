@@ -1,0 +1,2 @@
+{"phase": "fit", "epoch": 1, "mean_loss": 0.6917739307714833, "steps": 144, "max_grad_norm_preclip": 0.03054315783083439, "seconds": 79.27805170000647, "oof_ic_execution_72h": 0.08742573396098986, "oof_ic_train_label": 0.08850579956055123, "oof_timestamps": 4416}
+{"phase": "fit", "epoch": 2, "mean_loss": 0.6900761475165685, "steps": 144, "max_grad_norm_preclip": 0.050919029861688614, "seconds": 130.00211129998206, "oof_ic_execution_72h": 0.08406664131988295, "oof_ic_train_label": 0.08538573100460685, "oof_timestamps": 4416}

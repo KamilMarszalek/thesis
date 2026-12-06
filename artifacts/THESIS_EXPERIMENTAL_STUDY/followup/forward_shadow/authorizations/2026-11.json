@@ -1,0 +1,9 @@
+{
+ "month": "2026-11",
+ "authorized_by": "author (chat)",
+ "words": "Yes, when available",
+ "context": "answer to: download the November 2026 data once the archives are published?",
+ "recorded_utc": "2026-12-06T12:08:20.683358+00:00",
+ "scope": "download spot/perp/funding + BTC/ETH metrics for 2026-11; stage 1 (predict) of 2026-11",
+ "availability_check_2026_12_06": "spot monthly 1h/1d archives 404; futures klines, funding, metrics 200 -> waiting for spot"
+}

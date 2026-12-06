@@ -1,0 +1,94 @@
+{
+ "frozen_at_utc": "2026-12-06T09:45:11.210318+00:00",
+ "protocol": "FORWARD-SHADOW-1",
+ "protocol_md_sha256": "57d88046c76a11199e02285c39b4ff2d6bda2a97d9d80681827d28486ad0ffdc",
+ "precondition_no_forward_data_read": "data/raw/forward1 contains only 2026-09 and 2026-10 at freeze; no model of the study scored any hour >= 2026-11-01",
+ "persist_protocol_frozen": false,
+ "arms": {
+  "INCUMBENT_EXISTING_FINAL_A_1735": {
+   "checkpoint_sha256": "a0202de53027b6700b69c03c67628fc8a99c3e12d61e7be4af3f0a9a9c7ffcc2"
+  },
+  "CAND_GRU_ENS5": {
+   "s0": "33bbd3cccff9f22310e914bd2998b4fbb1cbb22ecdfccce4a194cd11090c3b5f",
+   "s1": "d1e6377e7241863ad177aa4015d728d4559f2b2f0acc9c45e726512b868e20d3",
+   "s2": "23ae8b23208fde07b6a32ada1b83094fa18202d3014b693cf7657ec225ea3a8a",
+   "s3": "9b3b002838b18793d0a7a03211b617627c690ccbcf9b441e570acb7428764cfd",
+   "s4": "2590ff9827287aaed06766429af6fbcf06b3fab701f8073ed5179f41decc00f9"
+  },
+  "CAND_TCN_ENS5": {
+   "s0": "053991bb1dd184448e3d6fa8f15efe802af123bda640c66627732ad0767e3371",
+   "s1": "24c7411bce32e21a768693b1cfcfcaf4d3414583c1376b10c59aad5a94d16ef1",
+   "s2": "69e20d4da88fc4d952d55f99b7fba76fa836928ca83ff37033786abe89c67118",
+   "s3": "4b5e84b293345296a2b01a55517922df6e745a7db1fa39a322a6d39964e8ef78",
+   "s4": "92b82b96686d606200b90a2002217a4e35e80320fe3ca247ed3a4866f0f4cd05"
+  },
+  "TCN_REF_F0_ENS5": {
+   "s0": {
+    "model_w6.pt": "25e6eb8f58f9c92b2ed5225e7bc7e82e9c01f38cc8d6a176272e8d0e984a3d6a",
+    "optimizer_w6.pt": "0be1dc16ab5da2e27ee86540674fdb1bdf13d190218783f47ae832b1793c696c"
+   },
+   "s1": {
+    "model_w6.pt": "f662ff0ef1595e8d8e011528b8351be0087f9001d31a9a3c8fabae661ed149c8",
+    "optimizer_w6.pt": "7151c9cc4dfa057ac02703b871eef95c3988ab293bf04a041dd6e9e5628e7ec9"
+   },
+   "s2": {
+    "model_w6.pt": "2c5f0afaecdebc2fdd4f06db771a7f3ef1cddf70db16fc371c127daa3cc54c78",
+    "optimizer_w6.pt": "ac12193d0275c9de4bb701505be90ca4fdd34f61608b38c6cb28b417c6beda13"
+   },
+   "s3": {
+    "model_w6.pt": "01cba6a4bccfc999c19b0d6bad417250bfdda144435ecab47e9e1abb1b066e19",
+    "optimizer_w6.pt": "d36941230880ee19a91df66ffe4ef2dd046d6d606d6d2abbe2a0ff1257799089"
+   },
+   "s4": {
+    "model_w6.pt": "247e0ec059d66eb048da2e68ebf4bb0e5c987e1d17bd41effe71ac9d90fb5fed",
+    "optimizer_w6.pt": "af7985ba5cc8e6c645e37dfd37396f3bc90c0fe410bac4950bdbf4e05d94d4cd"
+   }
+  },
+  "TCN_REF_F1_ENS5": {
+   "s0": {
+    "model_w6.pt": "584ddfcdd805d927b20df1909a79c6777b6e84ef69d956f85da5624a88c18ab3",
+    "optimizer_w6.pt": "7a0680419a8906892ddbe98a842ea90f3f443a72e77e501925a7b9ec47f0dcca"
+   },
+   "s1": {
+    "model_w6.pt": "a56d784ae4d0b251d0c94f98499e9b69ef939af5f64221e63fc1723f5c727d59",
+    "optimizer_w6.pt": "ae24ae81bc604bc5aff83079add016869ed09d0727645c4ea25c00f62f04e22c"
+   },
+   "s2": {
+    "model_w6.pt": "f4464ed01b74527c423b9410ccb48dac04ec2bffcc689c0b541c59074b05a399",
+    "optimizer_w6.pt": "e6877b8e4e9d19a741fb5f98da5ce6b2d32dd86a138e7a534b266b7c143d9fe8"
+   },
+   "s3": {
+    "model_w6.pt": "cfb13b9f556e7686faf5086614e7c8a87d4a0b82e04e6cf16e3d4298c2c95c2e",
+    "optimizer_w6.pt": "1bc775671e23d1aa8fa1d896489a75093d893f9d3ebcebdd3ac68ff46d08f7e8"
+   },
+   "s4": {
+    "model_w6.pt": "a3bf6addf1846cc14bb06df9314b0bbba314fd1827a8b63e25eccbc34a0556c4",
+    "optimizer_w6.pt": "efdda1eb59ca152286fe27d22331de1dfabfe8be3314aaabc63c1ef85989ed0f"
+   }
+  },
+  "RIDGE_DH_FINAL": {
+   "scores_sha256": "a4ff11f5d2b01be542d6e0fe0a3003ce23c8183992356eb825f8bf13b070ba1c",
+   "alpha": 1.0
+  },
+  "MOMENTUM": {
+   "channel": "return_24h_rank"
+  }
+ },
+ "decision_rule": {
+  "look_decision": "after 12 months 2026-11..2027-10",
+  "look_descriptive": "after 6 months",
+  "a": "ΔIC challenger-incumbent paired hourly, 336h block bootstrap 2000 seed 0, lower95 > -0.005",
+  "b": "SLEEVE Sharpe challenger >= incumbent - 0.10 (point)",
+  "challenger": "CAND_GRU_ENS5",
+  "incumbent": "EXISTING_FINAL_A_1735"
+ },
+ "evaluation_code_sha256": {
+  "research/tcn_l24_final_2026/causal_execution.py": "505d8cd57db761b7bc3596b91df67135ccc8a7c7a843bdb89bd60c412f4bc6ff",
+  "research/tcn_l24_final_2026/backtest.py": "faf7abc06f287036c68f64fdf780ec4cd99ef8d67b594c9672aec9991e0e07fc",
+  "research/tcn_l24_final_2026/evaluate_causal_execution.py": "9b993608491363f0af7761ad2f99804a84a01d6812b8360297f88e0db80e3c96",
+  "research/tcn_input_ablation/evaluate.py": "0f88c6a9ea0c2c478b24288dc9303fb83223adfd5a4e7222f55f2e0b51edec3c",
+  "research/thesis_experimental_study/final.py": "f372c07352f5b4cf57ec42e0352854737fdeed87cabf16302ae6a4aff32432c9",
+  "research/thesis_experimental_study/models.py": "377b777ea63645187e777e8930655845c9c727d4ec554cb8e1c4bab352dd8919"
+ },
+ "note": "monthly pipeline code does not exist yet; it must pass gates G1-G4 on data <= 2026-10-31 before any month >= 2026-11 is read"
+}

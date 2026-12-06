@@ -1,0 +1,3 @@
+{"job": "F_CAND_GRU", "status": "COMPLETED", "returncode": 0, "seconds": 140.0665738582611, "log": "C:\\Users\\kamil\\thesis\\artifacts\\THESIS_EXPERIMENTAL_STUDY\\logs\\F_CAND_GRU.1796543605.log", "finished": "2026-12-06T08:55:45"}
+{"job": "F_CAND_TCN", "status": "COMPLETED", "returncode": 0, "seconds": 198.85560393333435, "log": "C:\\Users\\kamil\\thesis\\artifacts\\THESIS_EXPERIMENTAL_STUDY\\logs\\F_CAND_TCN.1796543745.log", "finished": "2026-12-06T08:59:04"}
+{"job": "RIDGE_DH_final", "status": "COMPLETED", "returncode": 0, "seconds": 8.743952512741089, "log": "C:\\Users\\kamil\\thesis\\artifacts\\THESIS_EXPERIMENTAL_STUDY\\logs\\RIDGE_DH_final.1796543944.log", "finished": "2026-12-06T08:59:13"}

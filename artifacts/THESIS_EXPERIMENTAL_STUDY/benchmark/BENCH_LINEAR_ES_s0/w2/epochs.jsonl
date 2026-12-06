@@ -1,0 +1,9 @@
+{"phase": "inner", "epoch": 1, "mean_loss": 0.6913349815269014, "steps": 134, "max_grad_norm_preclip": 0.2877405881881714, "seconds": 2.9468361000181176, "inner_val_ic": 0.12037301150250472, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 2, "mean_loss": 0.6899971503819993, "steps": 134, "max_grad_norm_preclip": 0.161431223154068, "seconds": 2.4932105999905616, "inner_val_ic": 0.1397362029938646, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 3, "mean_loss": 0.6897911949833827, "steps": 134, "max_grad_norm_preclip": 0.1379076987504959, "seconds": 2.395089099998586, "inner_val_ic": 0.13734391094143344, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 4, "mean_loss": 0.689701887209024, "steps": 134, "max_grad_norm_preclip": 0.18084025382995605, "seconds": 2.4453034000180196, "inner_val_ic": 0.12970740727374325, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 5, "mean_loss": 0.689666756053469, "steps": 134, "max_grad_norm_preclip": 0.18883633613586426, "seconds": 2.512692899996182, "inner_val_ic": 0.13498462364219868, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 6, "mean_loss": 0.6895444304195802, "steps": 134, "max_grad_norm_preclip": 0.14893613755702972, "seconds": 2.7518480000144336, "inner_val_ic": 0.13296265943053787, "inner_val_timestamps": 2136}
+{"phase": "inner", "epoch": 7, "mean_loss": 0.6895261678233076, "steps": 134, "max_grad_norm_preclip": 0.15114150941371918, "seconds": 2.64974570000777, "inner_val_ic": 0.12127065272595773, "inner_val_timestamps": 2136}
+{"phase": "refit", "epoch": 1, "mean_loss": 0.6908487247096168, "steps": 144, "max_grad_norm_preclip": 0.20338700711727142, "seconds": 2.755624399986118}
+{"phase": "refit", "epoch": 2, "mean_loss": 0.6897613377206855, "steps": 144, "max_grad_norm_preclip": 0.13847559690475464, "seconds": 2.093943499989109}

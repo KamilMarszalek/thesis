@@ -1,0 +1,11 @@
+C:\Users\kamil\thesis\research\thesis_experimental_study\train.py:94: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\torch\csrc\utils\tensor_numpy.cpp:219.)
+  self.values = torch.as_tensor(self.values_np, device="cuda:0")
+{"run": "P4L_GRU_L12_s0", "window": 0, "epochs": 12, "params": 2161, "train_s": 18.0}
+{"run": "P4L_GRU_L12_s0", "window": 1, "epochs": 12, "params": 2161, "train_s": 19.9}
+{"run": "P4L_GRU_L12_s0", "window": 2, "epochs": 12, "params": 2161, "train_s": 23.1}
+{"run": "P4L_GRU_L12_s1", "window": 0, "epochs": 12, "params": 2161, "train_s": 16.7}
+{"run": "P4L_GRU_L12_s1", "window": 1, "epochs": 12, "params": 2161, "train_s": 20.0}
+{"run": "P4L_GRU_L12_s1", "window": 2, "epochs": 12, "params": 2161, "train_s": 23.0}
+{"run": "P4L_GRU_L12_s2", "window": 0, "epochs": 12, "params": 2161, "train_s": 17.2}
+{"run": "P4L_GRU_L12_s2", "window": 1, "epochs": 12, "params": 2161, "train_s": 23.6}
+{"run": "P4L_GRU_L12_s2", "window": 2, "epochs": 12, "params": 2161, "train_s": 27.4}

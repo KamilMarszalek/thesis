@@ -1,0 +1,9 @@
+{"phase": "fit", "epoch": 1, "mean_loss": 0.6912995034621822, "steps": 144, "max_grad_norm_preclip": 0.028405243530869484, "seconds": 4.954133599996567}
+{"phase": "fit", "epoch": 2, "mean_loss": 0.689309717880355, "steps": 144, "max_grad_norm_preclip": 0.052295051515102386, "seconds": 4.4697472999978345}
+{"phase": "fit", "epoch": 3, "mean_loss": 0.688329953700304, "steps": 144, "max_grad_norm_preclip": 0.05121316760778427, "seconds": 4.43776109997998}
+{"phase": "fit", "epoch": 4, "mean_loss": 0.6872452509899935, "steps": 144, "max_grad_norm_preclip": 0.07562588155269623, "seconds": 4.451760600000853}
+{"phase": "fit", "epoch": 5, "mean_loss": 0.6859167516231537, "steps": 144, "max_grad_norm_preclip": 0.082434743642807, "seconds": 4.45373350000591}
+{"phase": "fit", "epoch": 6, "mean_loss": 0.6849343118568262, "steps": 144, "max_grad_norm_preclip": 0.10427053272724152, "seconds": 4.429973099991912}
+{"phase": "fit", "epoch": 7, "mean_loss": 0.6838084090914991, "steps": 144, "max_grad_norm_preclip": 0.10319343209266663, "seconds": 4.439998999994714}
+{"phase": "fit", "epoch": 8, "mean_loss": 0.6828000342680348, "steps": 144, "max_grad_norm_preclip": 0.11930935829877853, "seconds": 4.439702300005592}
+{"phase": "fit", "epoch": 9, "mean_loss": 0.6818462974495358, "steps": 144, "max_grad_norm_preclip": 0.1205006018280983, "seconds": 4.447748700011289}

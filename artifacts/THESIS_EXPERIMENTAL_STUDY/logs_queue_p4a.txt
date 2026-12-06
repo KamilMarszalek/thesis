@@ -1,0 +1,15 @@
+{"job": "P4_GRU_hidden128", "status": "COMPLETED", "minutes": 20.7, "spent_hours": 0.34}
+{"job": "P4_GRU_layers2", "status": "FAILED", "minutes": 7.6, "spent_hours": 0.47}
+{"job": "P4_GRU_layers3", "status": "FAILED", "minutes": 9.9, "spent_hours": 0.64}
+{"job": "P4_GRU_dropout0", "status": "COMPLETED", "minutes": 5.4, "spent_hours": 0.73}
+{"job": "P4_GRU_dropout0.2", "status": "COMPLETED", "minutes": 5.6, "spent_hours": 0.82}
+{"job": "P4_GRU_head0", "status": "COMPLETED", "minutes": 5.5, "spent_hours": 0.91}
+{"job": "P4_GRU_head32", "status": "COMPLETED", "minutes": 5.6, "spent_hours": 1.0}
+{"job": "P4_TCN_hidden64", "status": "COMPLETED", "minutes": 28.7, "spent_hours": 1.48}
+{"job": "P4_TCN_blocks2", "status": "COMPLETED", "minutes": 4.3, "spent_hours": 1.55}
+{"job": "P4_TCN_blocks4", "status": "COMPLETED", "minutes": 5.9, "spent_hours": 1.65}
+{"job": "P4_TCN_kernel2", "status": "COMPLETED", "minutes": 4.9, "spent_hours": 1.73}
+{"job": "P4_TCN_kernel5", "status": "COMPLETED", "minutes": 6.0, "spent_hours": 1.83}
+{"job": "P4_TCN_dil111", "status": "COMPLETED", "minutes": 5.0, "spent_hours": 1.92}
+{"job": "P4_TCN_dropout0", "status": "COMPLETED", "minutes": 4.7, "spent_hours": 2.0}
+{"job": "P4_TCN_dropout0.2", "status": "COMPLETED", "minutes": 4.8, "spent_hours": 2.08}

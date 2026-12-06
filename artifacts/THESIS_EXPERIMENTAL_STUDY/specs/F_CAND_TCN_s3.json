@@ -1,0 +1,33 @@
+{
+ "stage": "STUDY",
+ "label": "final w6 CAND_TCN at E*",
+ "mode": "final",
+ "family": "TCN",
+ "model": {
+  "hidden": 8,
+  "dilations": [
+   1,
+   2
+  ],
+  "kernel": 3,
+  "head": 16,
+  "dropout": 0.1
+ },
+ "representation": "F1",
+ "length": 6,
+ "common48": false,
+ "loss": "L1",
+ "lr": 0.001,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "fixed",
+  "epochs": {
+   "6": 12
+  }
+ },
+ "seed_set": 3,
+ "folds": [
+  6
+ ]
+}

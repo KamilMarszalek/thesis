@@ -1,0 +1,10 @@
+{
+ "status": "COMPLETED",
+ "run_id": "TIME_LSTM_s0",
+ "folds": [
+  2
+ ],
+ "parameters": 4929,
+ "train_seconds": 5.657196799991652,
+ "optimizer_steps": 288
+}

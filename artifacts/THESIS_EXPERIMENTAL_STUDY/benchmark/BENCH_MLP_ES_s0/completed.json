@@ -1,0 +1,10 @@
+{
+ "status": "COMPLETED",
+ "run_id": "BENCH_MLP_ES_s0",
+ "folds": [
+  2
+ ],
+ "parameters": 5243,
+ "train_seconds": 20.650661900028354,
+ "optimizer_steps": 948
+}

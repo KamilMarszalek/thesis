@@ -1,0 +1,43 @@
+{
+ "best_by_K_PRODUCT_sharpe": "CTRL_TRANSFORMER",
+ "versus": "TCN_REF_F0",
+ "note": "descriptive; seed-averaged daily series",
+ "layers": {
+  "STANDALONE": {
+   "sharpe_difference": -0.009242661663952875,
+   "ci95": [
+    -0.4146717559404808,
+    0.403369845132317
+   ],
+   "annual_return_difference": 0.019353768837509857,
+   "annual_return_difference_ci95": [
+    -0.032781176686075185,
+    0.0741130544617507
+   ]
+  },
+  "SLEEVE": {
+   "sharpe_difference": 0.030008134227920043,
+   "ci95": [
+    -0.2683322007981253,
+    0.3163329431529876
+   ],
+   "annual_return_difference": 0.010991087607814653,
+   "annual_return_difference_ci95": [
+    -0.01464163408161708,
+    0.03829031203892474
+   ]
+  },
+  "PRODUCT": {
+   "sharpe_difference": 0.08331439765854036,
+   "ci95": [
+    -0.09909007740171377,
+    0.2969541574305859
+   ],
+   "annual_return_difference": 0.007359720190893587,
+   "annual_return_difference_ci95": [
+    -0.009804155314123394,
+    0.025639499263760333
+   ]
+  }
+ }
+}

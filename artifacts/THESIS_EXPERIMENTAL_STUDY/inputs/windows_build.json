@@ -1,0 +1,66 @@
+{
+ "cv": {
+  "builder_reproduces_frozen_L24_bitwise": true,
+  "frozen_L24_sha256": "146c15a77591ea4761de3b1d653e72ad96992b4b912841a9719c94da8be9c220",
+  "L48_valid_rows": 4336347,
+  "L24_valid_rows": 4424981,
+  "L48_valid_and_input_ready": 4336347,
+  "input_ready_rows": 4424981,
+  "L48_suffix_equals_L24": true,
+  "L48_path": "C:\\Users\\kamil\\thesis\\data\\processed\\thesis_experimental_study\\cv\\windows_L48.npy",
+  "L48_sha256": "797b314b58f5676c0b04ceff5c341304d0e8a9a59746cb5a5cc6ba2d7b4b6625",
+  "w0": {
+   "train": 1709219,
+   "train_L48": 1658401,
+   "oof": 317210,
+   "oof_L48": 314638
+  },
+  "w1": {
+   "train": 2030512,
+   "train_L48": 1977194,
+   "oof": 319026,
+   "oof_L48": 310704
+  },
+  "w2": {
+   "train": 2340690,
+   "train_L48": 2279136,
+   "oof": 320654,
+   "oof_L48": 315393
+  },
+  "w3": {
+   "train": 2578109,
+   "train_L48": 2516664,
+   "oof": 640559,
+   "oof_L48": 634114
+  },
+  "w4": {
+   "train": 2758631,
+   "train_L48": 2713414,
+   "oof": 543756,
+   "oof_L48": 536967
+  },
+  "w5": {
+   "train": 2666740,
+   "train_L48": 2633734,
+   "oof": 500146,
+   "oof_L48": 497040
+  }
+ },
+ "final": {
+  "builder_reproduces_frozen_L24_bitwise": true,
+  "frozen_L24_sha256": "64c0a2d377fe41544ee9bb38e4ca0008354de494a8070b8bb3fbd6d67afa7a89",
+  "L48_valid_rows": 3015350,
+  "L24_valid_rows": 3053310,
+  "L48_valid_and_input_ready": 3015350,
+  "input_ready_rows": 3053310,
+  "L48_suffix_equals_L24": true,
+  "L48_path": "C:\\Users\\kamil\\thesis\\data\\processed\\thesis_experimental_study\\final\\windows_L48.npy",
+  "L48_sha256": "88f152edd60e4d04c878c76395b4210147174b57d0e0726f726e231ff3fea672",
+  "w6": {
+   "train": 2680289,
+   "train_L48": 2646074,
+   "infer": 364192,
+   "infer_L48": 360535
+  }
+ }
+}

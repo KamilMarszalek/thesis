@@ -1,0 +1,77 @@
+{
+ "gate": "G4",
+ "months": {
+  "2026-01": {
+   "rows": 88826,
+   "keys_equal": true,
+   "values_bitwise": true,
+   "finite": 88826,
+   "passed": true
+  },
+  "2026-02": {
+   "rows": 81275,
+   "keys_equal": true,
+   "values_bitwise": true,
+   "finite": 81275,
+   "passed": true
+  },
+  "2026-03": {
+   "rows": 90789,
+   "keys_equal": true,
+   "values_bitwise": true,
+   "finite": 90789,
+   "passed": true
+  },
+  "2026-04": {
+   "rows": 88560,
+   "keys_equal": true,
+   "values_bitwise": true,
+   "finite": 88560,
+   "passed": true
+  },
+  "2026-05": {
+   "rows": 91512,
+   "keys_equal": true,
+   "values_bitwise": true,
+   "finite": 91512,
+   "passed": true
+  },
+  "2026-06": {
+   "rows": 91185,
+   "keys_equal": true,
+   "values_bitwise": true,
+   "finite": 91112,
+   "passed": true
+  },
+  "2026-07": {
+   "rows": 98289,
+   "keys_equal": true,
+   "values_bitwise": true,
+   "finite": 98289,
+   "passed": true
+  },
+  "2026-08": {
+   "rows": 99696,
+   "keys_equal": true,
+   "values_bitwise": true,
+   "finite": 99696,
+   "passed": true
+  },
+  "2026-09": {
+   "rows": 96480,
+   "keys_equal": true,
+   "values_bitwise": true,
+   "finite": 96480,
+   "passed": true
+  },
+  "2026-10": {
+   "rows": 99696,
+   "keys_equal": true,
+   "values_bitwise": true,
+   "finite": 89914,
+   "passed": true
+  }
+ },
+ "passed": true,
+ "pipeline_code_sha256": "a78717735f3c63706427aa5aa42beeb0da43b900fc97300dba2784aa23fdd997"
+}

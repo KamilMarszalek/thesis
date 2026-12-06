@@ -1,0 +1,6 @@
+{"job": "P3b_GRU_M_lr1e-3_E2", "status": "COMPLETED", "minutes": 0.7, "spent_hours": 0.01}
+{"job": "P3b_LINEAR_M_lr3e-4_E4", "status": "COMPLETED", "minutes": 0.5, "spent_hours": 0.02}
+{"job": "P3b_LSTM_S_lr1e-3_E1", "status": "COMPLETED", "minutes": 0.4, "spent_hours": 0.03}
+{"job": "P3b_MLP_M_lr3e-4_E2", "status": "COMPLETED", "minutes": 0.4, "spent_hours": 0.03}
+{"job": "P3b_TCN_S_lr1e-3_E3", "status": "COMPLETED", "minutes": 0.9, "spent_hours": 0.05}
+{"job": "P3b_TRANSFORMER_L_lr1e-3_E1", "status": "COMPLETED", "minutes": 2.8, "spent_hours": 0.09}

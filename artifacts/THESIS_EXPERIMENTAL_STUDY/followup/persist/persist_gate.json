@@ -1,0 +1,49 @@
+{
+ "gate": "PASS",
+ "checks": [
+  {
+   "model": "TCN_REF_F0",
+   "fold": 0,
+   "seed": 0,
+   "layer": "STANDALONE",
+   "days": 184,
+   "daily_max_abs_diff": 0.0,
+   "index_equal": true,
+   "hourly_index_equal": true,
+   "hourly_columns_equal": true
+  },
+  {
+   "model": "TCN_REF_F0",
+   "fold": 0,
+   "seed": 0,
+   "layer": "SLEEVE",
+   "days": 184,
+   "daily_max_abs_diff": 0.0,
+   "index_equal": true,
+   "hourly_index_equal": true,
+   "hourly_columns_equal": true
+  },
+  {
+   "model": "CAND_GRU",
+   "fold": 3,
+   "seed": 0,
+   "layer": "STANDALONE",
+   "days": 182,
+   "daily_max_abs_diff": 0.0,
+   "index_equal": true,
+   "hourly_index_equal": true,
+   "hourly_columns_equal": true
+  },
+  {
+   "model": "CAND_GRU",
+   "fold": 3,
+   "seed": 0,
+   "layer": "SLEEVE",
+   "days": 182,
+   "daily_max_abs_diff": 0.0,
+   "index_equal": true,
+   "hourly_index_equal": true,
+   "hourly_columns_equal": true
+  }
+ ]
+}

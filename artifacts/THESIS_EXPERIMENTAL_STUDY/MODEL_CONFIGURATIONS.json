@@ -1,0 +1,931 @@
+{
+ "defaults": {
+  "representation": "F1",
+  "length": 24,
+  "loss": "L3",
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "clip": 1.0
+ },
+ "curve": {
+  "type": "curve",
+  "max": 12
+ },
+ "historical_epochs": {
+  "type": "fixed",
+  "epochs": {
+   "0": 11,
+   "1": 8,
+   "2": 9,
+   "3": 8,
+   "4": 7,
+   "5": 15
+  }
+ },
+ "screen": {
+  "TCN": {
+   "S_lr1e-3": {
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 1537,
+    "receptive_field": 29,
+    "effective_history_hours": 24
+   },
+   "M_lr1e-3": {
+    "model": {
+     "hidden": 16,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 5345,
+    "receptive_field": 29,
+    "effective_history_hours": 24
+   },
+   "L_lr1e-3": {
+    "model": {
+     "hidden": 32,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 19873,
+    "receptive_field": 29,
+    "effective_history_hours": 24
+   },
+   "M_lr3e-4": {
+    "model": {
+     "hidden": 16,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.0003,
+    "parameters": 5345,
+    "receptive_field": 29,
+    "effective_history_hours": 24
+   }
+  },
+  "LSTM": {
+   "S_lr1e-3": {
+    "model": {
+     "hidden": 16,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 2785,
+    "effective_history_hours": 24
+   },
+   "M_lr1e-3": {
+    "model": {
+     "hidden": 24,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 4929,
+    "effective_history_hours": 24
+   },
+   "L_lr1e-3": {
+    "model": {
+     "hidden": 56,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 18625,
+    "effective_history_hours": 24
+   },
+   "M_lr3e-4": {
+    "model": {
+     "hidden": 24,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.0003,
+    "parameters": 4929,
+    "effective_history_hours": 24
+   }
+  },
+  "GRU": {
+   "S_lr1e-3": {
+    "model": {
+     "hidden": 16,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 2161,
+    "effective_history_hours": 24
+   },
+   "M_lr1e-3": {
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 5825,
+    "effective_history_hours": 24
+   },
+   "L_lr1e-3": {
+    "model": {
+     "hidden": 64,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 17761,
+    "effective_history_hours": 24
+   },
+   "M_lr3e-4": {
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.0003,
+    "parameters": 5825,
+    "effective_history_hours": 24
+   }
+  },
+  "TRANSFORMER": {
+   "S_lr1e-3": {
+    "model": {
+     "d_model": 8,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 16,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "lr": 0.001,
+    "parameters": 1553,
+    "effective_history_hours": 24
+   },
+   "M_lr1e-3": {
+    "model": {
+     "d_model": 16,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 32,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "lr": 0.001,
+    "parameters": 5121,
+    "effective_history_hours": 24
+   },
+   "L_lr1e-3": {
+    "model": {
+     "d_model": 32,
+     "layers": 2,
+     "heads": 4,
+     "ffn": 64,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "lr": 0.001,
+    "parameters": 18401,
+    "effective_history_hours": 24
+   },
+   "M_lr3e-4": {
+    "model": {
+     "d_model": 16,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 32,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "lr": 0.0003,
+    "parameters": 5121,
+    "effective_history_hours": 24
+   }
+  },
+  "MLP": {
+   "S_lr1e-3": {
+    "model": {
+     "hidden": [
+      4
+     ],
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 2117,
+    "effective_history_hours": 24
+   },
+   "M_lr1e-3": {
+    "model": {
+     "hidden": [
+      10
+     ],
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 5243,
+    "effective_history_hours": 24
+   },
+   "L_lr1e-3": {
+    "model": {
+     "hidden": [
+      36
+     ],
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.001,
+    "parameters": 18789,
+    "effective_history_hours": 24
+   },
+   "M_lr3e-4": {
+    "model": {
+     "hidden": [
+      10
+     ],
+     "head": 16,
+     "dropout": 0.1
+    },
+    "lr": 0.0003,
+    "parameters": 5243,
+    "effective_history_hours": 24
+   }
+  },
+  "LINEAR": {
+   "M_lr1e-3": {
+    "model": {},
+    "lr": 0.001,
+    "parameters": 505,
+    "effective_history_hours": 24
+   },
+   "M_lr3e-4": {
+    "model": {},
+    "lr": 0.0003,
+    "parameters": 505,
+    "effective_history_hours": 24
+   }
+  }
+ },
+ "sweep_examples": {
+  "TCN": {
+   "hidden8": {
+    "model": {
+     "hidden": 8,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 1537,
+    "receptive_field": 29,
+    "effective_history_hours": 24
+   },
+   "hidden32": {
+    "model": {
+     "hidden": 32,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 19873,
+    "receptive_field": 29,
+    "effective_history_hours": 24
+   },
+   "hidden64": {
+    "model": {
+     "hidden": 64,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 76577,
+    "receptive_field": 29,
+    "effective_history_hours": 24
+   },
+   "blocks2": {
+    "model": {
+     "hidden": 16,
+     "dilations": [
+      1,
+      2
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 3777,
+    "receptive_field": 13,
+    "effective_history_hours": 13
+   },
+   "blocks4": {
+    "model": {
+     "hidden": 16,
+     "dilations": [
+      1,
+      2,
+      4,
+      8
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 6913,
+    "receptive_field": 61,
+    "effective_history_hours": 24
+   },
+   "kernel2": {
+    "model": {
+     "hidden": 16,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 2,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 3809,
+    "receptive_field": 15,
+    "effective_history_hours": 15
+   },
+   "kernel5": {
+    "model": {
+     "hidden": 16,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 5,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 8417,
+    "receptive_field": 57,
+    "effective_history_hours": 24
+   },
+   "dil111": {
+    "model": {
+     "hidden": 16,
+     "dilations": [
+      1,
+      1,
+      1
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 5345,
+    "receptive_field": 13,
+    "effective_history_hours": 13
+   },
+   "dropout0": {
+    "model": {
+     "hidden": 16,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.0
+    },
+    "parameters": 5345,
+    "receptive_field": 29,
+    "effective_history_hours": 24
+   },
+   "dropout0.2": {
+    "model": {
+     "hidden": 16,
+     "dilations": [
+      1,
+      2,
+      4
+     ],
+     "kernel": 3,
+     "head": 16,
+     "dropout": 0.2
+    },
+    "parameters": 5345,
+    "receptive_field": 29,
+    "effective_history_hours": 24
+   }
+  },
+  "LSTM": {
+   "hidden16": {
+    "model": {
+     "hidden": 16,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 2785,
+    "effective_history_hours": 24
+   },
+   "hidden32": {
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 7585,
+    "effective_history_hours": 24
+   },
+   "hidden64": {
+    "model": {
+     "hidden": 64,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 23329,
+    "effective_history_hours": 24
+   },
+   "hidden128": {
+    "model": {
+     "hidden": 128,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 79393,
+    "effective_history_hours": 24
+   },
+   "layers2": {
+    "model": {
+     "hidden": 24,
+     "layers": 2,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 9729,
+    "effective_history_hours": 24
+   },
+   "layers3": {
+    "model": {
+     "hidden": 24,
+     "layers": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 14529,
+    "effective_history_hours": 24
+   },
+   "dropout0": {
+    "model": {
+     "hidden": 24,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.0
+    },
+    "parameters": 4929,
+    "effective_history_hours": 24
+   },
+   "dropout0.2": {
+    "model": {
+     "hidden": 24,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.2
+    },
+    "parameters": 4929,
+    "effective_history_hours": 24
+   },
+   "head0": {
+    "model": {
+     "hidden": 24,
+     "layers": 1,
+     "head": 0,
+     "dropout": 0.1
+    },
+    "parameters": 4537,
+    "effective_history_hours": 24
+   },
+   "head32": {
+    "model": {
+     "hidden": 24,
+     "layers": 1,
+     "head": 32,
+     "dropout": 0.1
+    },
+    "parameters": 5345,
+    "effective_history_hours": 24
+   }
+  },
+  "GRU": {
+   "hidden16": {
+    "model": {
+     "hidden": 16,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 2161,
+    "effective_history_hours": 24
+   },
+   "hidden64": {
+    "model": {
+     "hidden": 64,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 17761,
+    "effective_history_hours": 24
+   },
+   "hidden128": {
+    "model": {
+     "hidden": 128,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 60065,
+    "effective_history_hours": 24
+   },
+   "layers2": {
+    "model": {
+     "hidden": 32,
+     "layers": 2,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 12161,
+    "effective_history_hours": 24
+   },
+   "layers3": {
+    "model": {
+     "hidden": 32,
+     "layers": 3,
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 18497,
+    "effective_history_hours": 24
+   },
+   "dropout0": {
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.0
+    },
+    "parameters": 5825,
+    "effective_history_hours": 24
+   },
+   "dropout0.2": {
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 16,
+     "dropout": 0.2
+    },
+    "parameters": 5825,
+    "effective_history_hours": 24
+   },
+   "head0": {
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 0,
+     "dropout": 0.1
+    },
+    "parameters": 5313,
+    "effective_history_hours": 24
+   },
+   "head32": {
+    "model": {
+     "hidden": 32,
+     "layers": 1,
+     "head": 32,
+     "dropout": 0.1
+    },
+    "parameters": 6369,
+    "effective_history_hours": 24
+   }
+  },
+  "TRANSFORMER": {
+   "dmodel32": {
+    "model": {
+     "d_model": 32,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 64,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "parameters": 18401,
+    "effective_history_hours": 24
+   },
+   "dmodel64": {
+    "model": {
+     "d_model": 64,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 128,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "parameters": 69537,
+    "effective_history_hours": 24
+   },
+   "layers1": {
+    "model": {
+     "d_model": 16,
+     "layers": 1,
+     "heads": 2,
+     "ffn": 32,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "parameters": 2897,
+    "effective_history_hours": 24
+   },
+   "layers3": {
+    "model": {
+     "d_model": 16,
+     "layers": 3,
+     "heads": 2,
+     "ffn": 32,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "parameters": 7345,
+    "effective_history_hours": 24
+   },
+   "heads1": {
+    "model": {
+     "d_model": 16,
+     "layers": 2,
+     "heads": 1,
+     "ffn": 32,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "parameters": 5121,
+    "effective_history_hours": 24
+   },
+   "heads4": {
+    "model": {
+     "d_model": 16,
+     "layers": 2,
+     "heads": 4,
+     "ffn": 32,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "parameters": 5121,
+    "effective_history_hours": 24
+   },
+   "ffn4x": {
+    "model": {
+     "d_model": 16,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 64,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "parameters": 7233,
+    "effective_history_hours": 24
+   },
+   "dropout0": {
+    "model": {
+     "d_model": 16,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 32,
+     "head": 16,
+     "dropout": 0.0,
+     "pos": "sinusoidal"
+    },
+    "parameters": 5121,
+    "effective_history_hours": 24
+   },
+   "dropout0.2": {
+    "model": {
+     "d_model": 16,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 32,
+     "head": 16,
+     "dropout": 0.2,
+     "pos": "sinusoidal"
+    },
+    "parameters": 5121,
+    "effective_history_hours": 24
+   },
+   "pos_learned": {
+    "model": {
+     "d_model": 16,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 32,
+     "head": 16,
+     "dropout": 0.1,
+     "pos": "learned"
+    },
+    "parameters": 5505,
+    "effective_history_hours": 24
+   },
+   "head0": {
+    "model": {
+     "d_model": 16,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 32,
+     "head": 0,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "parameters": 4849,
+    "effective_history_hours": 24
+   },
+   "head32": {
+    "model": {
+     "d_model": 16,
+     "layers": 2,
+     "heads": 2,
+     "ffn": 32,
+     "head": 32,
+     "dropout": 0.1,
+     "pos": "sinusoidal"
+    },
+    "parameters": 5409,
+    "effective_history_hours": 24
+   }
+  },
+  "MLP": {
+   "layers2": {
+    "model": {
+     "hidden": [
+      10,
+      10
+     ],
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 5353,
+    "effective_history_hours": 24
+   },
+   "layers3": {
+    "model": {
+     "hidden": [
+      10,
+      10,
+      10
+     ],
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 5463,
+    "effective_history_hours": 24
+   },
+   "width4": {
+    "model": {
+     "hidden": [
+      4
+     ],
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 2117,
+    "effective_history_hours": 24
+   },
+   "width36": {
+    "model": {
+     "hidden": [
+      36
+     ],
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 18789,
+    "effective_history_hours": 24
+   },
+   "width128": {
+    "model": {
+     "hidden": [
+      128
+     ],
+     "head": 16,
+     "dropout": 0.1
+    },
+    "parameters": 66721,
+    "effective_history_hours": 24
+   },
+   "dropout0": {
+    "model": {
+     "hidden": [
+      10
+     ],
+     "head": 16,
+     "dropout": 0.0
+    },
+    "parameters": 5243,
+    "effective_history_hours": 24
+   },
+   "dropout0.2": {
+    "model": {
+     "hidden": [
+      10
+     ],
+     "head": 16,
+     "dropout": 0.2
+    },
+    "parameters": 5243,
+    "effective_history_hours": 24
+   },
+   "head0": {
+    "model": {
+     "hidden": [
+      10
+     ],
+     "head": 0,
+     "dropout": 0.1
+    },
+    "parameters": 5061,
+    "effective_history_hours": 24
+   },
+   "head32": {
+    "model": {
+     "hidden": [
+      10
+     ],
+     "head": 32,
+     "dropout": 0.1
+    },
+    "parameters": 5435,
+    "effective_history_hours": 24
+   }
+  }
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "stage": "STUDY",
+ "label": "K confirmation best-of-budget P3_GRU_M_lr1e-3",
+ "mode": "cv",
+ "family": "GRU",
+ "model": {
+  "hidden": 32,
+  "layers": 1,
+  "head": 16,
+  "dropout": 0.1
+ },
+ "representation": "F1",
+ "length": 24,
+ "common48": false,
+ "loss": "L3",
+ "lr": 0.001,
+ "weight_decay": 0.0001,
+ "clip": 1.0,
+ "epochs": {
+  "type": "fixed",
+  "epochs": {
+   "3": 2,
+   "4": 2,
+   "5": 2
+  }
+ },
+ "seed_set": 3,
+ "folds": [
+  3,
+  4,
+  5
+ ]
+}

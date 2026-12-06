@@ -1,0 +1,136 @@
+{
+ "generated_utc": "2026-12-06T08:20:49.325152+00:00",
+ "checks": [
+  {
+   "check": "protocol_json_unchanged",
+   "status": "PASS"
+  },
+  {
+   "check": "protocol_md_unchanged",
+   "status": "PASS"
+  },
+  {
+   "check": "frozen_code_unchanged",
+   "status": "PASS",
+   "changed": []
+  },
+  {
+   "check": "study_runs_after_protocol_freeze",
+   "status": "PASS",
+   "early": [],
+   "runs": 302
+  },
+  {
+   "check": "K_runs_after_candidates_frozen",
+   "status": "PASS",
+   "k_runs": 70,
+   "before": [],
+   "candidates_frozen_at": "2026-12-06T01:06:23.974446+00:00"
+  },
+  {
+   "check": "K_evaluation_after_candidates_frozen",
+   "status": "PASS",
+   "files": 1503,
+   "early": [],
+   "first_K_evaluation": "2026-12-06T01:06:46.582209+00:00"
+  },
+  {
+   "check": "learning_curves_on_tuning_folds_only",
+   "status": "PASS",
+   "offending": []
+  },
+  {
+   "check": "seed_convention_1729_w_1000k",
+   "status": "PASS",
+   "folds_checked": 931,
+   "offending": []
+  },
+  {
+   "check": "purge_gap_at_least_73h",
+   "status": "PASS",
+   "folds": [
+    {
+     "window": 0,
+     "train_last": "2022-06-27 22:00:00+00:00",
+     "eval_first": "2022-07-01 00:00:00+00:00",
+     "gap_hours": 74.0
+    },
+    {
+     "window": 1,
+     "train_last": "2022-12-28 22:00:00+00:00",
+     "eval_first": "2023-01-01 00:00:00+00:00",
+     "gap_hours": 74.0
+    },
+    {
+     "window": 2,
+     "train_last": "2023-06-27 22:00:00+00:00",
+     "eval_first": "2023-07-01 00:00:00+00:00",
+     "gap_hours": 74.0
+    },
+    {
+     "window": 3,
+     "train_last": "2023-12-28 22:00:00+00:00",
+     "eval_first": "2024-01-01 00:00:00+00:00",
+     "gap_hours": 74.0
+    },
+    {
+     "window": 4,
+     "train_last": "2024-06-27 22:00:00+00:00",
+     "eval_first": "2024-07-01 00:00:00+00:00",
+     "gap_hours": 74.0
+    },
+    {
+     "window": 5,
+     "train_last": "2024-12-28 22:00:00+00:00",
+     "eval_first": "2025-01-01 00:00:00+00:00",
+     "gap_hours": 74.0
+    },
+    {
+     "window": 6,
+     "train_last": "2025-12-28 22:00:00+00:00",
+     "inference_first": "2025-12-28 23:00:00+00:00",
+     "eval_first": "2026-01-01 00:00:00+00:00",
+     "gap_hours": 74.0,
+     "note": "rows 2025-12-28 23:00..2025-12-31 are persistence warm-up only; not evaluated"
+    }
+   ]
+  },
+  {
+   "check": "final_freeze_before_2026_evaluation",
+   "status": "PASS",
+   "final_freeze": "2026-12-06T07:53:19.655994+00:00",
+   "eval_2026": "2026-12-06T07:59:39.894436+00:00"
+  },
+  {
+   "check": "existing_final_tcn_reproduces_archived_V1_ledger",
+   "status": "PASS",
+   "max_abs": 0.0
+  },
+  {
+   "check": "ablation_A_s0_equals_existing_final_2026",
+   "status": "PASS",
+   "sharpe_abs_diff": 0.000131098244295913
+  },
+  {
+   "check": "final_decision_fixed_before_2026",
+   "status": "PASS"
+  },
+  {
+   "check": "pytest_study_tests_post",
+   "status": "PASS",
+   "summary": "53 passed in 4.82s"
+  },
+  {
+   "check": "pytest_existing_causality_tests_post",
+   "status": "PASS",
+   "summary": "63 passed, 2 warnings in 51.07s"
+  },
+  {
+   "check": "pytest_input_ablation_tests_post",
+   "status": "PASS",
+   "summary": "26 passed in 27.73s"
+  }
+ ],
+ "passed": 16,
+ "failed": 0
+}

@@ -1,0 +1,26 @@
+{
+ "name": "P5_combo",
+ "cap_hours": 4.0,
+ "jobs": [
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_GRU_COMBO_s0",
+    "P5_GRU_COMBO_s1",
+    "P5_GRU_COMBO_s2"
+   ],
+   "family": "GRU",
+   "variant": "COMBO"
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P5_TCN_COMBO_s0",
+    "P5_TCN_COMBO_s1",
+    "P5_TCN_COMBO_s2"
+   ],
+   "family": "TCN",
+   "variant": "COMBO"
+  }
+ ]
+}

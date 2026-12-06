@@ -1,0 +1,5 @@
+{"run": "F_CAND_GRU_s0", "window": 6, "epochs": 12, "params": 1873, "train_s": 23.1}
+{"run": "F_CAND_GRU_s1", "window": 6, "epochs": 12, "params": 1873, "train_s": 24.0}
+{"run": "F_CAND_GRU_s2", "window": 6, "epochs": 12, "params": 1873, "train_s": 23.9}
+{"run": "F_CAND_GRU_s3", "window": 6, "epochs": 12, "params": 1873, "train_s": 23.8}
+{"run": "F_CAND_GRU_s4", "window": 6, "epochs": 12, "params": 1873, "train_s": 26.7}

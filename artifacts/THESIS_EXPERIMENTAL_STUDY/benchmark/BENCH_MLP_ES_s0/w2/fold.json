@@ -1,0 +1,55 @@
+{
+ "window": 2,
+ "seed": 1731,
+ "epochs": 1,
+ "parameters": 5243,
+ "describe": {
+  "parameters": 5243,
+  "effective_history_hours": 24
+ },
+ "train_rows": 2340690,
+ "eval_rows": 320654,
+ "winsor_bounds": [
+  -0.0019446184650127767,
+  0.005985124300547741
+ ],
+ "inner_split": {
+  "outer_train_first": "2020-09-03 23:00:00+00:00",
+  "outer_train_last": "2023-06-27 22:00:00+00:00",
+  "inner_train_last": "2023-03-26 21:00:00+00:00",
+  "inner_val_first": "2023-03-29 23:00:00+00:00",
+  "inner_val_last": "2023-06-27 22:00:00+00:00",
+  "inner_train_rows": 2182623,
+  "inner_val_rows": 151032,
+  "purged_rows": 7035
+ },
+ "es": {
+  "seconds": 17.532473900006153,
+  "steps": 804,
+  "epochs_run": 6,
+  "target_standardization": null,
+  "rows": 2182623,
+  "timestamps": 21016,
+  "best_epoch": 1,
+  "best_inner_val_ic": 0.1442412980319127
+ },
+ "fit": {
+  "seconds": 3.118188000022201,
+  "steps": 144,
+  "epochs_run": 1,
+  "target_standardization": null,
+  "rows": 2340690,
+  "timestamps": 23225,
+  "best_epoch": null,
+  "best_inner_val_ic": null
+ },
+ "final_epoch_mean_loss": 0.690140156282319,
+ "optimizer_steps_total": 948,
+ "train_seconds_total": 20.650661900028354,
+ "inference_seconds": 0.04134149997844361,
+ "inference_rows_per_second": 7756225.588505406,
+ "cuda_peak_memory_bytes": 1266260992,
+ "wall_seconds": 26.959297599998536,
+ "checkpoint_sha256": "b7f07ddd263c727674a788a6f8f276a75e7b892ea482aaa8ebd27d92925c5fd5",
+ "predictions_sha256": "ab0e7ba0de56368a3e7ad46f88dd965e19f1a509bf3f945ba0656decb8314067"
+}

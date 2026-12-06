@@ -1,0 +1,8 @@
+C:\Users\kamil\thesis\research\thesis_experimental_study\ridge.py:43: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\torch\csrc\utils\tensor_numpy.cpp:219.)
+  values = torch.as_tensor(values_np, device="cuda:0")
+{"variant": "RIDGE_SEQ_F2", "window": 0, "seconds": 10.4}
+{"variant": "RIDGE_SEQ_F2", "window": 1, "seconds": 11.9}
+{"variant": "RIDGE_SEQ_F2", "window": 2, "seconds": 13.6}
+{"variant": "RIDGE_SEQ_F2", "window": 3, "seconds": 15.2}
+{"variant": "RIDGE_SEQ_F2", "window": 4, "seconds": 16.2}
+{"variant": "RIDGE_SEQ_F2", "window": 5, "seconds": 15.6}

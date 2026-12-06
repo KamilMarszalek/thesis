@@ -1,0 +1,182 @@
+{
+ "name": "P3_screening",
+ "cap_hours": 9.0,
+ "jobs": [
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_LINEAR_M_lr1e-3_s0",
+    "P3_LINEAR_M_lr1e-3_s1",
+    "P3_LINEAR_M_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_LINEAR_M_lr3e-4_s0",
+    "P3_LINEAR_M_lr3e-4_s1",
+    "P3_LINEAR_M_lr3e-4_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_MLP_S_lr1e-3_s0",
+    "P3_MLP_S_lr1e-3_s1",
+    "P3_MLP_S_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_MLP_M_lr1e-3_s0",
+    "P3_MLP_M_lr1e-3_s1",
+    "P3_MLP_M_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_MLP_L_lr1e-3_s0",
+    "P3_MLP_L_lr1e-3_s1",
+    "P3_MLP_L_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_MLP_M_lr3e-4_s0",
+    "P3_MLP_M_lr3e-4_s1",
+    "P3_MLP_M_lr3e-4_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_LSTM_S_lr1e-3_s0",
+    "P3_LSTM_S_lr1e-3_s1",
+    "P3_LSTM_S_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_LSTM_M_lr1e-3_s0",
+    "P3_LSTM_M_lr1e-3_s1",
+    "P3_LSTM_M_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_LSTM_L_lr1e-3_s0",
+    "P3_LSTM_L_lr1e-3_s1",
+    "P3_LSTM_L_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_LSTM_M_lr3e-4_s0",
+    "P3_LSTM_M_lr3e-4_s1",
+    "P3_LSTM_M_lr3e-4_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_GRU_S_lr1e-3_s0",
+    "P3_GRU_S_lr1e-3_s1",
+    "P3_GRU_S_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_GRU_M_lr1e-3_s0",
+    "P3_GRU_M_lr1e-3_s1",
+    "P3_GRU_M_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_GRU_L_lr1e-3_s0",
+    "P3_GRU_L_lr1e-3_s1",
+    "P3_GRU_L_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_GRU_M_lr3e-4_s0",
+    "P3_GRU_M_lr3e-4_s1",
+    "P3_GRU_M_lr3e-4_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_TCN_S_lr1e-3_s0",
+    "P3_TCN_S_lr1e-3_s1",
+    "P3_TCN_S_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_TCN_M_lr1e-3_s0",
+    "P3_TCN_M_lr1e-3_s1",
+    "P3_TCN_M_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_TCN_L_lr1e-3_s0",
+    "P3_TCN_L_lr1e-3_s1",
+    "P3_TCN_L_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_TCN_M_lr3e-4_s0",
+    "P3_TCN_M_lr3e-4_s1",
+    "P3_TCN_M_lr3e-4_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_TRANSFORMER_S_lr1e-3_s0",
+    "P3_TRANSFORMER_S_lr1e-3_s1",
+    "P3_TRANSFORMER_S_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_TRANSFORMER_M_lr1e-3_s0",
+    "P3_TRANSFORMER_M_lr1e-3_s1",
+    "P3_TRANSFORMER_M_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_TRANSFORMER_L_lr1e-3_s0",
+    "P3_TRANSFORMER_L_lr1e-3_s1",
+    "P3_TRANSFORMER_L_lr1e-3_s2"
+   ]
+  },
+  {
+   "kind": "runs",
+   "runs": [
+    "P3_TRANSFORMER_M_lr3e-4_s0",
+    "P3_TRANSFORMER_M_lr3e-4_s1",
+    "P3_TRANSFORMER_M_lr3e-4_s2"
+   ]
+  }
+ ]
+}

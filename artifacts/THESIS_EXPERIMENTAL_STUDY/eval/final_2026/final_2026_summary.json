@@ -1,0 +1,3190 @@
+{
+ "CAND_GRU_s0": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.13498443863193008,
+   "std_ic": 0.23860641578730588,
+   "icir_hourly": 0.5657200716356907,
+   "icir_annualized_descriptive": 52.948497497049544,
+   "positive_fraction": 0.701509068254188,
+   "quantiles": {
+    "0.01": -0.41531655134956436,
+    "0.05": -0.24710553149440753,
+    "0.25": -0.03273141952387235,
+    "0.5": 0.13058823529411764,
+    "0.75": 0.29994923178813754,
+    "0.95": 0.5370912772223514,
+    "0.99": 0.6837683584137223
+   },
+   "spread_mean": 0.022733254103787855,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.31129844862873124,
+     "equity_end_fixed_usd": 13112.984486287314,
+     "total_compounded_hypothetical": 0.3497878372790708,
+     "ann_arith": 0.3737629399654175,
+     "ann_vol": 0.16442645642813702,
+     "sharpe": 2.273131393114778,
+     "max_dd_additive": -0.08516781326096032,
+     "max_dd_compounded": -0.0824647905176411,
+     "hit_rate": 0.569078947368421,
+     "cagr_fixed": 0.3845839471957486,
+     "sortino": 3.5672693491528302,
+     "max_dd_fixed_relative": -0.08277645040913206
+    },
+    "trading": {
+     "executed_orders": 542748,
+     "blocked_orders": 0,
+     "traded": 19.983561643835614,
+     "annual_turnover": 23.993421052631575,
+     "fees": -0.02997534246575343,
+     "funding": -0.15740922935307558,
+     "price_pnl": 0.4986830204475602,
+     "mean_gross": 0.6378016866991567,
+     "mean_net": 0.014797271136451243,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 8.34958655726343,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.611895669743988
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.23647399338422703,
+     "equity_end_fixed_usd": 12364.739933842271,
+     "total_compounded_hypothetical": 0.25893416462332564,
+     "ann_arith": 0.28392436705672,
+     "ann_vol": 0.12152200249815205,
+     "sharpe": 2.336402965882968,
+     "max_dd_additive": -0.06123321285403346,
+     "max_dd_compounded": -0.05979086720041982,
+     "hit_rate": 0.569078947368421,
+     "cagr_fixed": 0.29027603692977433,
+     "sortino": 3.7130384256614386,
+     "max_dd_fixed_relative": -0.0605372551812875
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.4713961646217246,
+     "equity_end_fixed_usd": 14713.961646217247,
+     "total_compounded_hypothetical": 0.557464414975253,
+     "ann_arith": 0.5659855266017417,
+     "ann_vol": 0.2598671457196655,
+     "sharpe": 2.1779803100323605,
+     "max_dd_additive": -0.11436022643377591,
+     "max_dd_compounded": -0.11088262155111317,
+     "hit_rate": 0.5361842105263158,
+     "cagr_fixed": 0.5899588778849505,
+     "sortino": 3.373901118443555,
+     "max_dd_fixed_relative": -0.10646983791809239
+    },
+    "trading": {
+     "executed_orders": 491263,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.24330784681886616,
+     "price_pnl": 0.7446793539063439,
+     "mean_gross": 0.9432871118428222,
+     "mean_net": 0.019567236195300087,
+     "held_names": 110,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 21.902710825783522,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5706240492561789
+    }
+   }
+  }
+ },
+ "CAND_GRU_s1": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.13325102712499287,
+   "std_ic": 0.23974760593399663,
+   "icir_hourly": 0.5557971125754531,
+   "icir_annualized_descriptive": 52.01975941737492,
+   "positive_fraction": 0.6983247957912225,
+   "quantiles": {
+    "0.01": -0.4075036075036075,
+    "0.05": -0.2463576690020459,
+    "0.25": -0.03190045248868778,
+    "0.5": 0.12046332046332046,
+    "0.75": 0.29981036293616525,
+    "0.95": 0.5434085753704465,
+    "0.99": 0.6922339481583568
+   },
+   "spread_mean": 0.022395328054902644,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.30149998434982395,
+     "equity_end_fixed_usd": 13014.99984349824,
+     "total_compounded_hypothetical": 0.33676206498871686,
+     "ann_arith": 0.36199833647265045,
+     "ann_vol": 0.16373442792048484,
+     "sharpe": 2.2108871119545452,
+     "max_dd_additive": -0.08825729703674805,
+     "max_dd_compounded": -0.08526880106955548,
+     "hit_rate": 0.5789473684210527,
+     "cagr_fixed": 0.37217117802546573,
+     "sortino": 3.454072608860106,
+     "max_dd_fixed_relative": -0.08569932609441888
+    },
+    "trading": {
+     "executed_orders": 540623,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.15826869653881265,
+     "price_pnl": 0.4897440233543898,
+     "mean_gross": 0.6303743201069447,
+     "mean_net": 0.014267290525659086,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 8.980327635109699,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6093435907510687
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.22991286331535649,
+     "equity_end_fixed_usd": 12299.128633153565,
+     "total_compounded_hypothetical": 0.25072436435455225,
+     "ann_arith": 0.2760466944411353,
+     "ann_vol": 0.12138360665127222,
+     "sharpe": 2.274167839106979,
+     "max_dd_additive": -0.06330195590617112,
+     "max_dd_compounded": -0.06172185504062233,
+     "hit_rate": 0.5526315789473685,
+     "cagr_fixed": 0.2820599698696735,
+     "sortino": 3.6066434774005964,
+     "max_dd_fixed_relative": -0.06254278846660033
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.43977280847432204,
+     "equity_end_fixed_usd": 14397.72808474322,
+     "total_compounded_hypothetical": 0.5092163031974859,
+     "ann_arith": 0.528016694385288,
+     "ann_vol": 0.2593502052828093,
+     "sharpe": 2.035921636574416,
+     "max_dd_additive": -0.11913741433821669,
+     "max_dd_compounded": -0.11503946139602439,
+     "hit_rate": 0.5263157894736842,
+     "cagr_fixed": 0.5490195587925215,
+     "sortino": 3.1369627576730448,
+     "max_dd_fixed_relative": -0.11085864315580685
+    },
+    "trading": {
+     "executed_orders": 512506,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.24173348081793336,
+     "price_pnl": 0.7114816317580085,
+     "mean_gross": 0.9422998058403363,
+     "mean_net": 0.019418837794663333,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 22.946484499324818,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5874797750988865
+    }
+   }
+  }
+ },
+ "CAND_GRU_s2": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.1331063585485416,
+   "std_ic": 0.23989604292463568,
+   "icir_hourly": 0.554850163119854,
+   "icir_annualized_descriptive": 51.93112980461495,
+   "positive_fraction": 0.6981863491623979,
+   "quantiles": {
+    "0.01": -0.4161067821067821,
+    "0.05": -0.24757590433882226,
+    "0.25": -0.034087705387427863,
+    "0.5": 0.1244490536686544,
+    "0.75": 0.2999417844060701,
+    "0.95": 0.5430473056355408,
+    "0.99": 0.6885552518157868
+   },
+   "spread_mean": 0.02270819674532694,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.30069767010620213,
+     "equity_end_fixed_usd": 13006.97670106202,
+     "total_compounded_hypothetical": 0.3357507136755684,
+     "ann_arith": 0.3610350315419861,
+     "ann_vol": 0.16341068138797527,
+     "sharpe": 2.209372291183367,
+     "max_dd_additive": -0.08682900682420407,
+     "max_dd_compounded": -0.08396800282783456,
+     "hit_rate": 0.569078947368421,
+     "cagr_fixed": 0.3711556286501936,
+     "sortino": 3.45549885312925,
+     "max_dd_fixed_relative": -0.08416080763905254
+    },
+    "trading": {
+     "executed_orders": 540717,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.15380686757910883,
+     "price_pnl": 0.4844798801510642,
+     "mean_gross": 0.6312786120941282,
+     "mean_net": 0.014129746607994537,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.694958819665596,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.605855050604855
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.22937562727931338,
+     "equity_end_fixed_usd": 12293.756272793134,
+     "total_compounded_hypothetical": 0.2500934102283976,
+     "ann_arith": 0.275401657753123,
+     "ann_vol": 0.12106374190111308,
+     "sharpe": 2.274848385060456,
+     "max_dd_additive": -0.06234556135352998,
+     "max_dd_compounded": -0.06082706573723973,
+     "hit_rate": 0.5625,
+     "cagr_fixed": 0.281387613725234,
+     "sortino": 3.6054061992263016,
+     "max_dd_fixed_relative": -0.0615223464611917
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.44220437987994443,
+     "equity_end_fixed_usd": 14422.043798799445,
+     "total_compounded_hypothetical": 0.5138267205893834,
+     "ann_arith": 0.5309361797900649,
+     "ann_vol": 0.2564721129305731,
+     "sharpe": 2.0701516968973115,
+     "max_dd_additive": -0.11471392909010708,
+     "max_dd_compounded": -0.11104068643914689,
+     "hit_rate": 0.5230263157894737,
+     "cagr_fixed": 0.5521611002174416,
+     "sortino": 3.208708111872646,
+     "max_dd_fixed_relative": -0.10642534507809176
+    },
+    "trading": {
+     "executed_orders": 509340,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.23296548707606626,
+     "price_pnl": 0.7051452094217637,
+     "mean_gross": 0.9427736290121423,
+     "mean_net": 0.018973963823989002,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 24.250284156087428,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5845935373625885
+    }
+   }
+  }
+ },
+ "CAND_GRU_s3": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.13464619640224637,
+   "std_ic": 0.23787786992757332,
+   "icir_hourly": 0.5660307805986412,
+   "icir_annualized_descriptive": 52.97757826255876,
+   "positive_fraction": 0.7006783884812405,
+   "quantiles": {
+    "0.01": -0.40069035071476805,
+    "0.05": -0.24494714587737842,
+    "0.25": -0.03277310924369748,
+    "0.5": 0.12720437457279563,
+    "0.75": 0.29619686524167654,
+    "0.95": 0.5456831933192584,
+    "0.99": 0.6868251725079152
+   },
+   "spread_mean": 0.022930354304257876,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.29671585591141236,
+     "equity_end_fixed_usd": 12967.158559114123,
+     "total_compounded_hypothetical": 0.3305565160757753,
+     "ann_arith": 0.35625423489363656,
+     "ann_vol": 0.1628212324824614,
+     "sharpe": 2.188008464633205,
+     "max_dd_additive": -0.08439865294882032,
+     "max_dd_compounded": -0.08172772589969446,
+     "hit_rate": 0.569078947368421,
+     "cagr_fixed": 0.36611740847320884,
+     "sortino": 3.429317468596368,
+     "max_dd_fixed_relative": -0.08190421679403193
+    },
+    "trading": {
+     "executed_orders": 540145,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.15294754658841012,
+     "price_pnl": 0.4796387449655757,
+     "mean_gross": 0.6343746901462056,
+     "mean_net": 0.014031560120438411,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.772991244885901,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.605720823475243
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2267093726399686,
+     "equity_end_fixed_usd": 12267.093726399688,
+     "total_compounded_hypothetical": 0.2468503848928656,
+     "ann_arith": 0.2722003980710149,
+     "ann_vol": 0.12039776549913203,
+     "sharpe": 2.260842607357005,
+     "max_dd_additive": -0.06071817695574201,
+     "max_dd_compounded": -0.05929166997884572,
+     "hit_rate": 0.5657894736842105,
+     "cagr_fixed": 0.2780516427472053,
+     "sortino": 3.5822337589799274,
+     "max_dd_fixed_relative": -0.05996590242985833
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.44045532715201074,
+     "equity_end_fixed_usd": 14404.553271520108,
+     "total_compounded_hypothetical": 0.510981178063662,
+     "ann_arith": 0.5288361658239603,
+     "ann_vol": 0.2571309681541178,
+     "sharpe": 2.0566801798334504,
+     "max_dd_additive": -0.11501985889034685,
+     "max_dd_compounded": -0.11140341117872377,
+     "hit_rate": 0.5197368421052632,
+     "cagr_fixed": 0.5499012518232247,
+     "sortino": 3.188031022651546,
+     "max_dd_fixed_relative": -0.10684898330186421
+    },
+    "trading": {
+     "executed_orders": 502066,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.23509104185884633,
+     "price_pnl": 0.7055217114766101,
+     "mean_gross": 0.9437143217586799,
+     "mean_net": 0.017964428638457763,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 24.227535414872026,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5677645616880169
+    }
+   }
+  }
+ },
+ "CAND_GRU_s4": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.13513551398455048,
+   "std_ic": 0.23819745308987034,
+   "icir_hourly": 0.5673256041640578,
+   "icir_annualized_descriptive": 53.098767107978986,
+   "positive_fraction": 0.7016475148830126,
+   "quantiles": {
+    "0.01": -0.4024878340305643,
+    "0.05": -0.2419981498612396,
+    "0.25": -0.03160821388516722,
+    "0.5": 0.12462006079027356,
+    "0.75": 0.30001944516463575,
+    "0.95": 0.5410982106129165,
+    "0.99": 0.6857799694334135
+   },
+   "spread_mean": 0.02299866956786951,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2984491046607167,
+     "equity_end_fixed_usd": 12984.491046607167,
+     "total_compounded_hypothetical": 0.33285796178553606,
+     "ann_arith": 0.3583352736880316,
+     "ann_vol": 0.16282746923517682,
+     "sharpe": 2.2007052948202284,
+     "max_dd_additive": -0.08594160066590668,
+     "max_dd_compounded": -0.08314451100788778,
+     "hit_rate": 0.569078947368421,
+     "cagr_fixed": 0.3683101204900061,
+     "sortino": 3.434271941320254,
+     "max_dd_fixed_relative": -0.0834909799545861
+    },
+    "trading": {
+     "executed_orders": 541160,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.1564868462925495,
+     "price_pnl": 0.48491129341901945,
+     "mean_gross": 0.6330992778904314,
+     "mean_net": 0.014245565753400176,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.33051344437212,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6074471881509993
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.22786996986849278,
+     "equity_end_fixed_usd": 12278.699698684928,
+     "total_compounded_hypothetical": 0.24824995460870403,
+     "ann_arith": 0.2735938782960522,
+     "ann_vol": 0.12077231411916721,
+     "sharpe": 2.265369180771799,
+     "max_dd_additive": -0.061751347090684784,
+     "max_dd_compounded": -0.06026379412428251,
+     "hit_rate": 0.5625,
+     "cagr_fixed": 0.2795035829849881,
+     "sortino": 3.581026294183218,
+     "max_dd_fixed_relative": -0.06103081397109322
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.4425333500017982,
+     "equity_end_fixed_usd": 14425.333500017983,
+     "total_compounded_hypothetical": 0.5150674401545943,
+     "ann_arith": 0.5313311603640012,
+     "ann_vol": 0.2541535188501333,
+     "sharpe": 2.0905913983324034,
+     "max_dd_additive": -0.11394408121859087,
+     "max_dd_compounded": -0.11035377780723066,
+     "hit_rate": 0.5296052631578947,
+     "cagr_fixed": 0.5525862046757648,
+     "sortino": 3.2380469396276594,
+     "max_dd_fixed_relative": -0.10607349221980822
+    },
+    "trading": {
+     "executed_orders": 504898,
+     "blocked_orders": 0,
+     "traded": 19.983561643835614,
+     "annual_turnover": 23.993421052631575,
+     "fees": -0.02997534246575343,
+     "funding": -0.23869131589140374,
+     "price_pnl": 0.7112000083589551,
+     "mean_gross": 0.9433145344056246,
+     "mean_net": 0.019059164904553137,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 23.596737999335733,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5850655417317551
+    }
+   }
+  }
+ },
+ "CAND_GRU_ENS5": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.13479510424979868,
+   "std_ic": 0.23940637614329507,
+   "icir_hourly": 0.5630389065708007,
+   "icir_annualized_descriptive": 52.697554196916954,
+   "positive_fraction": 0.7009552817388897,
+   "quantiles": {
+    "0.01": -0.41393016544179334,
+    "0.05": -0.24552733974795657,
+    "0.25": -0.0328188612462806,
+    "0.5": 0.12633053221288515,
+    "0.75": 0.29950766954096586,
+    "0.95": 0.5452964426877469,
+    "0.99": 0.688800487077347
+   },
+   "spread_mean": 0.022976008949797264,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.30337415794946576,
+     "equity_end_fixed_usd": 13033.741579494657,
+     "total_compounded_hypothetical": 0.33928364007845,
+     "ann_arith": 0.36424857780116776,
+     "ann_vol": 0.16365138857200773,
+     "sharpe": 2.2257591639125986,
+     "max_dd_additive": -0.08634841817612732,
+     "max_dd_compounded": -0.0835247903611871,
+     "hit_rate": 0.5756578947368421,
+     "cagr_fixed": 0.3745439496410383,
+     "sortino": 3.480863291535297,
+     "max_dd_fixed_relative": -0.08383748492484167
+    },
+    "trading": {
+     "executed_orders": 541400,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.15633492318445086,
+     "price_pnl": 0.4896844235996699,
+     "mean_gross": 0.6346096644132042,
+     "mean_net": 0.014322047107032021,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.423306144622183,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6082316634227861
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.23116782495106544,
+     "equity_end_fixed_usd": 12311.678249510654,
+     "total_compounded_hypothetical": 0.25230648623011365,
+     "ann_arith": 0.27755347403664105,
+     "ann_vol": 0.12128241399486575,
+     "sharpe": 2.2884890306387757,
+     "max_dd_additive": -0.06202375535006862,
+     "max_dd_compounded": -0.060523444998108133,
+     "hit_rate": 0.5625,
+     "cagr_fixed": 0.28363079620022025,
+     "sortino": 3.625443413303104,
+     "max_dd_fixed_relative": -0.06127579014138551
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.4531853183262477,
+     "equity_end_fixed_usd": 14531.853183262478,
+     "total_compounded_hypothetical": 0.5296919565978424,
+     "ann_arith": 0.5441205302272382,
+     "ann_vol": 0.2589951755703738,
+     "sharpe": 2.1008906016451663,
+     "max_dd_additive": -0.11649541855923697,
+     "max_dd_compounded": -0.11270680617740714,
+     "hit_rate": 0.5230263157894737,
+     "cagr_fixed": 0.5663614710355152,
+     "sortino": 3.253228423378118,
+     "max_dd_fixed_relative": -0.1082981166932876
+    },
+    "trading": {
+     "executed_orders": 500290,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.2409628097377348,
+     "price_pnl": 0.7241234705297356,
+     "mean_gross": 0.9436068979918963,
+     "mean_net": 0.018941351918390803,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 24.028731928566987,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5716851821895347
+    }
+   }
+  }
+ },
+ "CAND_TCN_s0": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.13138801656476307,
+   "std_ic": 0.24049797088744465,
+   "icir_hourly": 0.5463165284926829,
+   "icir_annualized_descriptive": 51.132425366939486,
+   "positive_fraction": 0.6976325626470995,
+   "quantiles": {
+    "0.01": -0.41663492063492064,
+    "0.05": -0.24107947473781868,
+    "0.25": -0.039233837504350486,
+    "0.5": 0.1235836627140975,
+    "0.75": 0.2956359698824004,
+    "0.95": 0.5472503744867783,
+    "0.99": 0.6732579991293464
+   },
+   "spread_mean": 0.022833930465489816,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.29909765472172806,
+     "equity_end_fixed_usd": 12990.97654721728,
+     "total_compounded_hypothetical": 0.3334867870796481,
+     "ann_arith": 0.3591139604389169,
+     "ann_vol": 0.16419006408572884,
+     "sharpe": 2.18718448304772,
+     "max_dd_additive": -0.08497396136059258,
+     "max_dd_compounded": -0.08226298547825317,
+     "hit_rate": 0.569078947368421,
+     "cagr_fixed": 0.3691307443750407,
+     "sortino": 3.4558621020334948,
+     "max_dd_fixed_relative": -0.0820417549263407
+    },
+    "trading": {
+     "executed_orders": 541977,
+     "blocked_orders": 0,
+     "traded": 19.983561643835614,
+     "annual_turnover": 23.993421052631575,
+     "fees": -0.02997534246575343,
+     "funding": -0.15782735876558301,
+     "price_pnl": 0.4869003559530643,
+     "mean_gross": 0.6416196554182754,
+     "mean_net": 0.014242440152359606,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 10.872817543504556,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6021635263000282
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.22830424417774647,
+     "equity_end_fixed_usd": 12283.042441777465,
+     "total_compounded_hypothetical": 0.2488748938878449,
+     "ann_arith": 0.274115293173939,
+     "ann_vol": 0.12011719578476825,
+     "sharpe": 2.2820653727640456,
+     "max_dd_additive": -0.061103408070732015,
+     "max_dd_compounded": -0.05965635672435132,
+     "hit_rate": 0.5657894736842105,
+     "cagr_fixed": 0.28004694335061764,
+     "sortino": 3.6236789558735834,
+     "max_dd_fixed_relative": -0.060136187180997114
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.4647085252231829,
+     "equity_end_fixed_usd": 14647.08525223183,
+     "total_compounded_hypothetical": 0.5429445496467478,
+     "ann_arith": 0.5579559595607294,
+     "ann_vol": 0.2722661456266539,
+     "sharpe": 2.0493034794191005,
+     "max_dd_additive": -0.12296737999281755,
+     "max_dd_compounded": -0.11859243241648842,
+     "hit_rate": 0.5263157894736842,
+     "cagr_fixed": 0.581286262735029,
+     "sortino": 3.2015401264181675,
+     "max_dd_fixed_relative": -0.11305569450231556
+    },
+    "trading": {
+     "executed_orders": 477837,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.2631365127255225,
+     "price_pnl": 0.7578203804144585,
+     "mean_gross": 0.9473314737481179,
+     "mean_net": 0.016395155412230186,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 26.852360353423126,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5035787924901737
+    }
+   }
+  }
+ },
+ "CAND_TCN_s1": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.13072742485238686,
+   "std_ic": 0.238340174549996,
+   "icir_hourly": 0.5484909335961089,
+   "icir_annualized_descriptive": 51.335938533519275,
+   "positive_fraction": 0.7004014952235913,
+   "quantiles": {
+    "0.01": -0.4145729154330978,
+    "0.05": -0.23886586934318157,
+    "0.25": -0.038846898256840776,
+    "0.5": 0.12497984196097403,
+    "0.75": 0.29434954114052825,
+    "0.95": 0.5377998472116118,
+    "0.99": 0.6794724789204194
+   },
+   "spread_mean": 0.02243403247404871,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2993839846578199,
+     "equity_end_fixed_usd": 12993.8398465782,
+     "total_compounded_hypothetical": 0.3338873195174761,
+     "ann_arith": 0.3594577447371851,
+     "ann_vol": 0.1640517000089516,
+     "sharpe": 2.191124777844856,
+     "max_dd_additive": -0.08589198521606375,
+     "max_dd_compounded": -0.0831004462765893,
+     "hit_rate": 0.569078947368421,
+     "cagr_fixed": 0.36949306976160967,
+     "sortino": 3.4431457842263336,
+     "max_dd_fixed_relative": -0.08307108114291317
+    },
+    "trading": {
+     "executed_orders": 542122,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.15702790577140996,
+     "price_pnl": 0.4863872328949832,
+     "mean_gross": 0.6435261632419677,
+     "mean_net": 0.014343084241333202,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 11.396190801715465,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6057389518057871
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.22849597299359303,
+     "equity_end_fixed_usd": 12284.959729935928,
+     "total_compounded_hypothetical": 0.24903533074321516,
+     "ann_arith": 0.27434549389033375,
+     "ann_vol": 0.12073951357392354,
+     "sharpe": 2.2722096997878323,
+     "max_dd_additive": -0.061718124188546365,
+     "max_dd_compounded": -0.06023271694858656,
+     "hit_rate": 0.555921052631579,
+     "cagr_fixed": 0.28028684510073254,
+     "sortino": 3.5961290517933286,
+     "max_dd_fixed_relative": -0.060812616402902364
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.4657397924939818,
+     "equity_end_fixed_usd": 14657.397924939816,
+     "total_compounded_hypothetical": 0.5449374955149968,
+     "ann_arith": 0.5591941587509979,
+     "ann_vol": 0.27100891231941127,
+     "sharpe": 2.0633792223479768,
+     "max_dd_additive": -0.12584675592748767,
+     "max_dd_compounded": -0.12129884193929241,
+     "hit_rate": 0.5131578947368421,
+     "cagr_fixed": 0.5826231059488436,
+     "sortino": 3.20262641821783,
+     "max_dd_fixed_relative": -0.11593856169506578
+    },
+    "trading": {
+     "executed_orders": 480283,
+     "blocked_orders": 0,
+     "traded": 19.983561643835614,
+     "annual_turnover": 23.993421052631575,
+     "fees": -0.02997534246575343,
+     "funding": -0.2592943649815319,
+     "price_pnl": 0.7550094999412669,
+     "mean_gross": 0.947698235573411,
+     "mean_net": 0.017494117331306555,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 28.392644275149472,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5136156961074546
+    }
+   }
+  }
+ },
+ "CAND_TCN_s2": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.12902704000669338,
+   "std_ic": 0.2403395479026854,
+   "icir_hourly": 0.5368531360429163,
+   "icir_annualized_descriptive": 50.246700365188545,
+   "positive_fraction": 0.6891873182887996,
+   "quantiles": {
+    "0.01": -0.41034354593087785,
+    "0.05": -0.2437359011955786,
+    "0.25": -0.04042492890068679,
+    "0.5": 0.12071211463308727,
+    "0.75": 0.29445717681011796,
+    "0.95": 0.5438882273557195,
+    "0.99": 0.6931592829278496
+   },
+   "spread_mean": 0.02182019875923167,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2942892786370947,
+     "equity_end_fixed_usd": 12942.892786370947,
+     "total_compounded_hypothetical": 0.32770251757871627,
+     "ann_arith": 0.35334074573203805,
+     "ann_vol": 0.16073624342569243,
+     "sharpe": 2.1982643005800098,
+     "max_dd_additive": -0.08281742407231567,
+     "max_dd_compounded": -0.08029072634365131,
+     "hit_rate": 0.5657894736842105,
+     "cagr_fixed": 0.36304856297173593,
+     "sortino": 3.4440135638832157,
+     "max_dd_fixed_relative": -0.08030483560331958
+    },
+    "trading": {
+     "executed_orders": 544039,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.15337952973611912,
+     "price_pnl": 0.4776441508389671,
+     "mean_gross": 0.6340708125558863,
+     "mean_net": 0.014081777453692088,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.36887662941242,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6131393943524883
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.22508451708446725,
+     "equity_end_fixed_usd": 12250.845170844674,
+     "total_compounded_hypothetical": 0.2451243134748371,
+     "ann_arith": 0.2702495024204952,
+     "ann_vol": 0.11797599317591932,
+     "sharpe": 2.2907160613389705,
+     "max_dd_additive": -0.05965937345020349,
+     "max_dd_compounded": -0.058303113835033726,
+     "hit_rate": 0.5526315789473685,
+     "cagr_fixed": 0.2760193651894276,
+     "sortino": 3.628348856924692,
+     "max_dd_fixed_relative": -0.058887792738375966
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.4506138561971068,
+     "equity_end_fixed_usd": 14506.138561971067,
+     "total_compounded_hypothetical": 0.5241338001707865,
+     "ann_arith": 0.5410330839208684,
+     "ann_vol": 0.26394206103601087,
+     "sharpe": 2.049817606929472,
+     "max_dd_additive": -0.10759300675717269,
+     "max_dd_compounded": -0.10481216781601699,
+     "hit_rate": 0.5098684210526315,
+     "cagr_fixed": 0.5630341610909808,
+     "sortino": 3.1666810577288675,
+     "max_dd_fixed_relative": -0.09954271693400307
+    },
+    "trading": {
+     "executed_orders": 503870,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.2400133225034463,
+     "price_pnl": 0.7206025211663063,
+     "mean_gross": 0.941325426129709,
+     "mean_net": 0.018791112339864864,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 24.120280911738444,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.585290468479855
+    }
+   }
+  }
+ },
+ "CAND_TCN_s3": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.12938596473309338,
+   "std_ic": 0.2428540305304776,
+   "icir_hourly": 0.5327725648632203,
+   "icir_annualized_descriptive": 49.864779829348336,
+   "positive_fraction": 0.6893257649176242,
+   "quantiles": {
+    "0.01": -0.41146875605588146,
+    "0.05": -0.2467425844275983,
+    "0.25": -0.04323731935672234,
+    "0.5": 0.12180080172679618,
+    "0.75": 0.2964253393665158,
+    "0.95": 0.5472476462417037,
+    "0.99": 0.6922164417024059
+   },
+   "spread_mean": 0.0222187096964856,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.3057857965854671,
+     "equity_end_fixed_usd": 13057.857965854671,
+     "total_compounded_hypothetical": 0.34258834187171416,
+     "ann_arith": 0.3671441307687352,
+     "ann_vol": 0.16327383955691457,
+     "sharpe": 2.2486402706341377,
+     "max_dd_additive": -0.0836388917906242,
+     "max_dd_compounded": -0.08104028904423344,
+     "hit_rate": 0.5592105263157895,
+     "cagr_fixed": 0.3775981787583831,
+     "sortino": 3.5495678602884166,
+     "max_dd_fixed_relative": -0.08104660357251858
+    },
+    "trading": {
+     "executed_orders": 543887,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.1558240356435846,
+     "price_pnl": 0.49158517469480495,
+     "mean_gross": 0.6360515043846661,
+     "mean_net": 0.01454394911015754,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.192626605567908,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6125310579016373
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.232782677474841,
+     "equity_end_fixed_usd": 12327.82677474841,
+     "total_compounded_hypothetical": 0.2544874149660936,
+     "ann_arith": 0.2794923594681479,
+     "ann_vol": 0.12002364253687395,
+     "sharpe": 2.3286442034308497,
+     "max_dd_additive": -0.06020943480612464,
+     "max_dd_compounded": -0.0588182236450252,
+     "hit_rate": 0.5526315789473685,
+     "cagr_fixed": 0.28565256805176453,
+     "sortino": 3.70478847563964,
+     "max_dd_fixed_relative": -0.05940337327027878
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.4742649226394712,
+     "equity_end_fixed_usd": 14742.649226394713,
+     "total_compounded_hypothetical": 0.5605347938686169,
+     "ann_arith": 0.5694299235638388,
+     "ann_vol": 0.26416428876714343,
+     "sharpe": 2.15559009214066,
+     "max_dd_additive": -0.11179212810704689,
+     "max_dd_compounded": -0.1085619857752147,
+     "hit_rate": 0.5131578947368421,
+     "cagr_fixed": 0.5936815464303722,
+     "sortino": 3.387386956741247,
+     "max_dd_fixed_relative": -0.10343190303443928
+    },
+    "trading": {
+     "executed_orders": 500493,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.24636351634829773,
+     "price_pnl": 0.750603781453522,
+     "mean_gross": 0.942025575223852,
+     "mean_net": 0.019157387626149616,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 24.34484850495113,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5633293253391393
+    }
+   }
+  }
+ },
+ "CAND_TCN_s4": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.12968088111834497,
+   "std_ic": 0.24202744585020716,
+   "icir_hourly": 0.5358106418997024,
+   "icir_annualized_descriptive": 50.149128259654,
+   "positive_fraction": 0.6908486778346947,
+   "quantiles": {
+    "0.01": -0.4135268972837362,
+    "0.05": -0.24454055094614158,
+    "0.25": -0.04209568416657969,
+    "0.5": 0.12320593452668924,
+    "0.75": 0.29618456245531105,
+    "0.95": 0.5378816375440415,
+    "0.99": 0.6892856643356641
+   },
+   "spread_mean": 0.02214428268024347,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2852946742579653,
+     "equity_end_fixed_usd": 12852.946742579654,
+     "total_compounded_hypothetical": 0.31585596421634654,
+     "ann_arith": 0.34254130297420177,
+     "ann_vol": 0.16056093828503878,
+     "sharpe": 2.133403719689897,
+     "max_dd_additive": -0.08542777314091488,
+     "max_dd_compounded": -0.08271293312445382,
+     "hit_rate": 0.555921052631579,
+     "cagr_fixed": 0.35168334288616965,
+     "sortino": 3.3326743752879286,
+     "max_dd_fixed_relative": -0.08283996712070707
+    },
+    "trading": {
+     "executed_orders": 543738,
+     "blocked_orders": 0,
+     "traded": 19.983561643835614,
+     "annual_turnover": 23.993421052631575,
+     "fees": -0.02997534246575343,
+     "funding": -0.15352878777578818,
+     "price_pnl": 0.4687988044995067,
+     "mean_gross": 0.6354552949092818,
+     "mean_net": 0.014022211225118856,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.686938761501358,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6145872239948169
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.21906165803536717,
+     "equity_end_fixed_usd": 12190.616580353673,
+     "total_compounded_hypothetical": 0.2376035349673522,
+     "ann_arith": 0.26301810915430596,
+     "ann_vol": 0.11837797411829254,
+     "sharpe": 2.2218500621701605,
+     "max_dd_additive": -0.06140728406933006,
+     "max_dd_compounded": -0.05995923888578525,
+     "hit_rate": 0.5526315789473685,
+     "cagr_fixed": 0.26849103520805584,
+     "sortino": 3.498014618069188,
+     "max_dd_fixed_relative": -0.060615081271146454
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.4351360613446916,
+     "equity_end_fixed_usd": 14351.360613446916,
+     "total_compounded_hypothetical": 0.5027759697867769,
+     "ann_arith": 0.5224495473381988,
+     "ann_vol": 0.25777189862986793,
+     "sharpe": 2.026790158722378,
+     "max_dd_additive": -0.1144609531680464,
+     "max_dd_compounded": -0.11105437187655254,
+     "hit_rate": 0.5098684210526315,
+     "cagr_fixed": 0.5430319259730405,
+     "sortino": 3.141434760612638,
+     "max_dd_fixed_relative": -0.10619249349550852
+    },
+    "trading": {
+     "executed_orders": 504957,
+     "blocked_orders": 0,
+     "traded": 19.983561643835614,
+     "annual_turnover": 23.993421052631575,
+     "fees": -0.02997534246575343,
+     "funding": -0.2420619787724329,
+     "price_pnl": 0.7071733825828777,
+     "mean_gross": 0.9416926463798656,
+     "mean_net": 0.01834955708172659,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 24.697997987838175,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5803424142986944
+    }
+   }
+  }
+ },
+ "CAND_TCN_ENS5": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.1304936552943495,
+   "std_ic": 0.24115584884378524,
+   "icir_hourly": 0.5411175218017625,
+   "icir_annualized_descriptive": 50.64582500297253,
+   "positive_fraction": 0.6936176104111865,
+   "quantiles": {
+    "0.01": -0.4099747018304177,
+    "0.05": -0.24334435611558253,
+    "0.25": -0.04104229636518639,
+    "0.5": 0.12292738707833048,
+    "0.75": 0.29650769492298074,
+    "0.95": 0.5412656165641404,
+    "0.99": 0.6849812128492178
+   },
+   "spread_mean": 0.022543521100398645,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.29848638885232054,
+     "equity_end_fixed_usd": 12984.863888523207,
+     "total_compounded_hypothetical": 0.33293039035948313,
+     "ann_arith": 0.35838003924702966,
+     "ann_vol": 0.1627263340869142,
+     "sharpe": 2.202348140256231,
+     "max_dd_additive": -0.08373625277390831,
+     "max_dd_compounded": -0.08112100072207473,
+     "hit_rate": 0.5723684210526315,
+     "cagr_fixed": 0.3683572947255376,
+     "sortino": 3.4638022451454424,
+     "max_dd_fixed_relative": -0.08104365057540364
+    },
+    "trading": {
+     "executed_orders": 542979,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.15517939263483962,
+     "price_pnl": 0.4836411239529134,
+     "mean_gross": 0.6388442320186019,
+     "mean_net": 0.014295730273588908,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.938398017638614,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6088368220572289
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.22789493566146424,
+     "equity_end_fixed_usd": 12278.949356614643,
+     "total_compounded_hypothetical": 0.24842464985851676,
+     "ann_arith": 0.2736238536724817,
+     "ann_vol": 0.11961957771152987,
+     "sharpe": 2.2874504233106627,
+     "max_dd_additive": -0.06027462849941953,
+     "max_dd_compounded": -0.05887530368747651,
+     "hit_rate": 0.5657894736842105,
+     "cagr_fixed": 0.2795348189307505,
+     "sortino": 3.62445832410349,
+     "max_dd_fixed_relative": -0.059419059708012645
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.4623890784110824,
+     "equity_end_fixed_usd": 14623.890784110825,
+     "total_compounded_hypothetical": 0.5407143814334949,
+     "ann_arith": 0.5551710974343589,
+     "ann_vol": 0.26830077994452817,
+     "sharpe": 2.0692116420576254,
+     "max_dd_additive": -0.11617545879318594,
+     "max_dd_compounded": -0.11257736174241251,
+     "hit_rate": 0.506578947368421,
+     "cagr_fixed": 0.5782802282821875,
+     "sortino": 3.2217504087700286,
+     "max_dd_fixed_relative": -0.10721685591679941
+    },
+    "trading": {
+     "executed_orders": 493903,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.25236679815509283,
+     "price_pnl": 0.7447312190319282,
+     "mean_gross": 0.9451563579225302,
+     "mean_net": 0.01808927961084185,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 25.57858302005641,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.5425005814124515
+    }
+   }
+  }
+ },
+ "TCN_REF_F0_s0": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.09616998369432722,
+   "std_ic": 0.23714675528095344,
+   "icir_hourly": 0.40552940975469953,
+   "icir_annualized_descriptive": 37.955473058067874,
+   "positive_fraction": 0.6632977986986017,
+   "quantiles": {
+    "0.01": -0.44039258293772676,
+    "0.05": -0.3059701186715615,
+    "0.25": -0.06568248442670924,
+    "0.5": 0.10880902043692742,
+    "0.75": 0.256822998188148,
+    "0.95": 0.47723704357571634,
+    "0.99": 0.6597766695912414
+   },
+   "spread_mean": 0.01727790829655046,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.28229984539514114,
+     "equity_end_fixed_usd": 12822.998453951412,
+     "total_compounded_hypothetical": 0.31229853210779557,
+     "ann_arith": 0.33894553805666616,
+     "ann_vol": 0.1583324921833591,
+     "sharpe": 2.14072003404169,
+     "max_dd_additive": -0.07541751960198363,
+     "max_dd_compounded": -0.0733061053703965,
+     "hit_rate": 0.5625,
+     "cagr_fixed": 0.34790273232521773,
+     "sortino": 3.2652579553134853,
+     "max_dd_fixed_relative": -0.07450854850009647
+    },
+    "trading": {
+     "executed_orders": 557433,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.15019493316801208,
+     "price_pnl": 0.4624701210289065,
+     "mean_gross": 0.6283306255861619,
+     "mean_net": 0.015991972979352002,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 8.510423918000766,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7117027165885298
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.21705629667018927,
+     "equity_end_fixed_usd": 12170.562966701893,
+     "total_compounded_hypothetical": 0.23510237953041324,
+     "ann_arith": 0.26061035619940487,
+     "ann_vol": 0.11853586470630677,
+     "sharpe": 2.198578099928763,
+     "max_dd_additive": -0.05499446470486509,
+     "max_dd_compounded": -0.054189049801853906,
+     "hit_rate": 0.5460526315789473,
+     "cagr_fixed": 0.26598606860109153,
+     "sortino": 3.3916775071280627,
+     "max_dd_fixed_relative": -0.05496089356086087
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.3829140810697128,
+     "equity_end_fixed_usd": 13829.140810697127,
+     "total_compounded_hypothetical": 0.43569886680762804,
+     "ann_arith": 0.45974881444225385,
+     "ann_vol": 0.22524348252202392,
+     "sharpe": 2.0411192781007563,
+     "max_dd_additive": -0.09630277729375987,
+     "max_dd_compounded": -0.09335048810770563,
+     "hit_rate": 0.5394736842105263,
+     "cagr_fixed": 0.47586579267889184,
+     "sortino": 3.125207625864819,
+     "max_dd_fixed_relative": -0.09275194593941893
+    },
+    "trading": {
+     "executed_orders": 555858,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.22408491815148768,
+     "price_pnl": 0.6369743416869537,
+     "mean_gross": 0.9059944723046832,
+     "mean_net": 0.02426004775886382,
+     "held_names": 110,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 21.233234955711104,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.8035870304431354
+    }
+   }
+  }
+ },
+ "TCN_REF_F0_s1": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.10780839957407776,
+   "std_ic": 0.24184466733914647,
+   "icir_hourly": 0.4457753845070092,
+   "icir_annualized_descriptive": 41.722289899615745,
+   "positive_fraction": 0.6700816835110065,
+   "quantiles": {
+    "0.01": -0.42266473828613116,
+    "0.05": -0.2886835290581044,
+    "0.25": -0.06731946323872606,
+    "0.5": 0.11385281385281386,
+    "0.75": 0.2775256256944227,
+    "0.95": 0.49581258124792543,
+    "0.99": 0.6631340634782249
+   },
+   "spread_mean": 0.016254766297556206,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.24804033289346303,
+     "equity_end_fixed_usd": 12480.40332893463,
+     "total_compounded_hypothetical": 0.2685685910210982,
+     "ann_arith": 0.2978115839016908,
+     "ann_vol": 0.15570922688939845,
+     "sharpe": 1.9126135929839843,
+     "max_dd_additive": -0.07547658132698322,
+     "max_dd_compounded": -0.07335854074823189,
+     "hit_rate": 0.5361842105263158,
+     "cagr_fixed": 0.3047810875419972,
+     "sortino": 2.8911564983994036,
+     "max_dd_fixed_relative": -0.07398521029806404
+    },
+    "trading": {
+     "executed_orders": 555716,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.13656216189247783,
+     "price_pnl": 0.41457783725169417,
+     "mean_gross": 0.6446505178807366,
+     "mean_net": 0.01365864137361114,
+     "held_names": 113,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 10.422463554094033,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6983756261770747
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.19411585302296558,
+     "equity_end_fixed_usd": 11941.158530229657,
+     "total_compounded_hypothetical": 0.20747347861841803,
+     "ann_arith": 0.2330667314256001,
+     "ann_vol": 0.11540750471168029,
+     "sharpe": 2.0195110535304,
+     "max_dd_additive": -0.05474388642118691,
+     "max_dd_compounded": -0.0535902062432867,
+     "hit_rate": 0.5394736842105263,
+     "cagr_fixed": 0.23738955378953652,
+     "sortino": 3.0742273249650363,
+     "max_dd_fixed_relative": -0.05443634695730026
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.3289686194339239,
+     "equity_end_fixed_usd": 13289.686194339238,
+     "total_compounded_hypothetical": 0.36088125714143704,
+     "ann_arith": 0.3949787700440205,
+     "ann_vol": 0.2232627743922169,
+     "sharpe": 1.7691205850113707,
+     "max_dd_additive": -0.12316778165970915,
+     "max_dd_compounded": -0.117372945364417,
+     "hit_rate": 0.5296052631578947,
+     "cagr_fixed": 0.40701565994163214,
+     "sortino": 2.6826404466147644,
+     "max_dd_fixed_relative": -0.0970500815807287
+    },
+    "trading": {
+     "executed_orders": 547415,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.19842358745529737,
+     "price_pnl": 0.5573675493549746,
+     "mean_gross": 0.9312407971234058,
+     "mean_net": 0.019060307181828013,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 27.197362634692354,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7305420085249696
+    }
+   }
+  }
+ },
+ "TCN_REF_F0_s2": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.10121253550139762,
+   "std_ic": 0.24623350583647444,
+   "icir_hourly": 0.4110429048133427,
+   "icir_annualized_descriptive": 38.471507920448644,
+   "positive_fraction": 0.6610826526374083,
+   "quantiles": {
+    "0.01": -0.45104325171326626,
+    "0.05": -0.3122763944474742,
+    "0.25": -0.07341886465613442,
+    "0.5": 0.10887096774193548,
+    "0.75": 0.2768900223903801,
+    "0.95": 0.4915069363409699,
+    "0.99": 0.6646621512659247
+   },
+   "spread_mean": 0.01556810728750498,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.25588339932569387,
+     "equity_end_fixed_usd": 12558.83399325694,
+     "total_compounded_hypothetical": 0.2781627568131113,
+     "ann_arith": 0.3072284235324943,
+     "ann_vol": 0.1580479515042387,
+     "sharpe": 1.9438937398961145,
+     "max_dd_additive": -0.07390778544236513,
+     "max_dd_compounded": -0.07194126846103388,
+     "hit_rate": 0.5526315789473685,
+     "cagr_fixed": 0.31463225009429285,
+     "sortino": 2.9595643502999613,
+     "max_dd_fixed_relative": -0.07276563604088437
+    },
+    "trading": {
+     "executed_orders": 560417,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.14160576658302515,
+     "price_pnl": 0.42746450837447225,
+     "mean_gross": 0.6227335761371698,
+     "mean_net": 0.014832419883781929,
+     "held_names": 113,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.443779952531429,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.733234672539165
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.1993676330505188,
+     "equity_end_fixed_usd": 11993.676330505188,
+     "total_compounded_hypothetical": 0.21365994322935822,
+     "ann_arith": 0.23937232257710317,
+     "ann_vol": 0.1168603760353657,
+     "sharpe": 2.0483617347308676,
+     "max_dd_additive": -0.05369340814647958,
+     "max_dd_compounded": -0.052615216430593414,
+     "hit_rate": 0.5493421052631579,
+     "cagr_fixed": 0.2439265337892309,
+     "sortino": 3.1517669168922953,
+     "max_dd_fixed_relative": -0.053550849148611857
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.33807239973851183,
+     "equity_end_fixed_usd": 13380.723997385117,
+     "total_compounded_hypothetical": 0.371739005705332,
+     "ann_arith": 0.4059092957386738,
+     "ann_vol": 0.22939691293499642,
+     "sharpe": 1.7694627645390117,
+     "max_dd_additive": -0.12091758503282951,
+     "max_dd_compounded": -0.11522118230882883,
+     "hit_rate": 0.5296052631578947,
+     "cagr_fixed": 0.418596047411822,
+     "sortino": 2.6890151520153958,
+     "max_dd_fixed_relative": -0.08822449187111803
+    },
+    "trading": {
+     "executed_orders": 555975,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.20036892581985682,
+     "price_pnl": 0.5684166680241218,
+     "mean_gross": 0.9074104483821203,
+     "mean_net": 0.023305926651014518,
+     "held_names": 110,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 25.293038096231896,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.8488873201067771
+    }
+   }
+  }
+ },
+ "TCN_REF_F0_s3": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.10095080948719512,
+   "std_ic": 0.2480184528142532,
+   "icir_hourly": 0.40702943003518993,
+   "icir_annualized_descriptive": 38.09586726369934,
+   "positive_fraction": 0.6641284784715492,
+   "quantiles": {
+    "0.01": -0.4649981325863679,
+    "0.05": -0.3128998173186801,
+    "0.25": -0.06852366500716088,
+    "0.5": 0.10791083916083916,
+    "0.75": 0.2797449008616987,
+    "0.95": 0.49565002310851103,
+    "0.99": 0.654177304964539
+   },
+   "spread_mean": 0.016433560183011623,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2470056593849846,
+     "equity_end_fixed_usd": 12470.056593849846,
+     "total_compounded_hypothetical": 0.2660883258953395,
+     "ann_arith": 0.29656929498526113,
+     "ann_vol": 0.16265672590687139,
+     "sharpe": 1.8232833184842347,
+     "max_dd_additive": -0.08226348824657666,
+     "max_dd_compounded": -0.07970654350421758,
+     "hit_rate": 0.5526315789473685,
+     "cagr_fixed": 0.30348242740356524,
+     "sortino": 2.725786238382774,
+     "max_dd_fixed_relative": -0.08121839111927043
+    },
+    "trading": {
+     "executed_orders": 558497,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.15006081123692663,
+     "price_pnl": 0.42704181308766453,
+     "mean_gross": 0.624516005658773,
+     "mean_net": 0.014764948272687456,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 7.630897769923784,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7096760635033861
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.1934230273643003,
+     "equity_end_fixed_usd": 11934.230273643003,
+     "total_compounded_hypothetical": 0.20608177169883812,
+     "ann_arith": 0.2322348848288474,
+     "ann_vol": 0.12011536750928699,
+     "sharpe": 1.933431913371881,
+     "max_dd_additive": -0.061344741323471494,
+     "max_dd_compounded": -0.06023580941800721,
+     "hit_rate": 0.5394736842105263,
+     "cagr_fixed": 0.2365276119939903,
+     "sortino": 2.9228149945374127,
+     "max_dd_fixed_relative": -0.061171967084581946
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.3229872769358515,
+     "equity_end_fixed_usd": 13229.872769358515,
+     "total_compounded_hypothetical": 0.34976540877534945,
+     "ann_arith": 0.38779722395258487,
+     "ann_vol": 0.23491854295787434,
+     "sharpe": 1.6507731534080081,
+     "max_dd_additive": -0.12185398961383334,
+     "max_dd_compounded": -0.1162271358503737,
+     "hit_rate": 0.5263157894736842,
+     "cagr_fixed": 0.39941579683844974,
+     "sortino": 2.4770745510593692,
+     "max_dd_fixed_relative": -0.10178091849429072
+    },
+    "trading": {
+     "executed_orders": 561655,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.21524476172358947,
+     "price_pnl": 0.5682073811251941,
+     "mean_gross": 0.9085470441556398,
+     "mean_net": 0.021986894348493664,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 20.67969992658952,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.810774959403128
+    }
+   }
+  }
+ },
+ "TCN_REF_F0_s4": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.09475128428542569,
+   "std_ic": 0.24298303306561755,
+   "icir_hourly": 0.3899502080041865,
+   "icir_annualized_descriptive": 36.4973396697509,
+   "positive_fraction": 0.6565139138861968,
+   "quantiles": {
+    "0.01": -0.45970353772105155,
+    "0.05": -0.3127689446103768,
+    "0.25": -0.07355386029284333,
+    "0.5": 0.1,
+    "0.75": 0.26585310720032695,
+    "0.95": 0.481458071340424,
+    "0.99": 0.6611578352222224
+   },
+   "spread_mean": 0.01657805456161657,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.23125568386359274,
+     "equity_end_fixed_usd": 12312.556838635928,
+     "total_compounded_hypothetical": 0.2468408231850301,
+     "ann_arith": 0.27765896253358996,
+     "ann_vol": 0.1595072725073679,
+     "sharpe": 1.740729172839216,
+     "max_dd_additive": -0.07669232930578591,
+     "max_dd_compounded": -0.0746086677002793,
+     "hit_rate": 0.5592105263157895,
+     "cagr_fixed": 0.28374078059881214,
+     "sortino": 2.592757806595065,
+     "max_dd_fixed_relative": -0.07548922029496652
+    },
+    "trading": {
+     "executed_orders": 561698,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.14156419562359973,
+     "price_pnl": 0.4027952219529457,
+     "mean_gross": 0.614885217484246,
+     "mean_net": 0.014597086730149127,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.000407011721029,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7380553369957774
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.18287671775537215,
+     "equity_end_fixed_usd": 11828.76717755372,
+     "total_compounded_hypothetical": 0.19374439301952529,
+     "ann_arith": 0.21957237493654877,
+     "ann_vol": 0.11747889493124943,
+     "sharpe": 1.8690367752015893,
+     "max_dd_additive": -0.0571043962908322,
+     "max_dd_compounded": -0.05625920773219373,
+     "hit_rate": 0.555921052631579,
+     "cagr_fixed": 0.22341941161825174,
+     "sortino": 2.802845595358379,
+     "max_dd_fixed_relative": -0.05685593121779864
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.29657235655398806,
+     "equity_end_fixed_usd": 12965.72356553988,
+     "total_compounded_hypothetical": 0.3164904739553289,
+     "ann_arith": 0.3560819412572554,
+     "ann_vol": 0.22749015143642667,
+     "sharpe": 1.5652631070350502,
+     "max_dd_additive": -0.1199661572493545,
+     "max_dd_compounded": -0.11434562736133203,
+     "hit_rate": 0.5493421052631579,
+     "cagr_fixed": 0.3659358955214058,
+     "sortino": 2.344189521064695,
+     "max_dd_fixed_relative": -0.0922656566084834
+    },
+    "trading": {
+     "executed_orders": 565229,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.19674106845611458,
+     "price_pnl": 0.5232887674758557,
+     "mean_gross": 0.8943208251879873,
+     "mean_net": 0.020683047009205893,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 23.711642118611543,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.8472747719701578
+    }
+   }
+  }
+ },
+ "TCN_REF_F0_ENS5": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.1052421423658237,
+   "std_ic": 0.24685204175545075,
+   "icir_hourly": 0.42633693291499725,
+   "icir_annualized_descriptive": 39.90295051770149,
+   "positive_fraction": 0.6713277031704278,
+   "quantiles": {
+    "0.01": -0.43472350559657064,
+    "0.05": -0.30555944055944056,
+    "0.25": -0.07317082164151312,
+    "0.5": 0.11835664335664335,
+    "0.75": 0.28055960845876815,
+    "0.95": 0.49426798757644336,
+    "0.99": 0.6774440949141174
+   },
+   "spread_mean": 0.017820675876527196,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2532283127928851,
+     "equity_end_fixed_usd": 12532.283127928851,
+     "total_compounded_hypothetical": 0.2743055773937926,
+     "ann_arith": 0.304040572925668,
+     "ann_vol": 0.16081095395036915,
+     "sharpe": 1.890670787386185,
+     "max_dd_additive": -0.08136990795304673,
+     "max_dd_compounded": -0.0788598723109506,
+     "hit_rate": 0.5493421052631579,
+     "cagr_fixed": 0.3112959835211946,
+     "sortino": 2.850924542444151,
+     "max_dd_fixed_relative": -0.08033144279936799
+    },
+    "trading": {
+     "executed_orders": 557300,
+     "blocked_orders": 0,
+     "traded": 19.983561643835614,
+     "annual_turnover": 23.993421052631575,
+     "fees": -0.02997534246575343,
+     "funding": -0.14581940611798883,
+     "price_pnl": 0.42902306137662716,
+     "mean_gross": 0.6347700474140534,
+     "mean_net": 0.014711866028609508,
+     "held_names": 113,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.498827255786795,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7084057183290104
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.1975897658674578,
+     "equity_end_fixed_usd": 11975.897658674578,
+     "total_compounded_hypothetical": 0.21129446575552557,
+     "ann_arith": 0.23723771230796742,
+     "ann_vol": 0.11862328519094989,
+     "sharpe": 1.999925326010672,
+     "max_dd_additive": -0.05936272777661185,
+     "max_dd_compounded": -0.058363864433540025,
+     "hit_rate": 0.5361842105263158,
+     "cagr_fixed": 0.24171294787582687,
+     "sortino": 3.041647457258749,
+     "max_dd_fixed_relative": -0.059274965860770745
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.33928713142222344,
+     "equity_end_fixed_usd": 13392.871314222235,
+     "total_compounded_hypothetical": 0.3725776147494082,
+     "ann_arith": 0.40736777292470905,
+     "ann_vol": 0.23251817008981657,
+     "sharpe": 1.7519825343858157,
+     "max_dd_additive": -0.11974502232127687,
+     "max_dd_compounded": -0.114321276314159,
+     "hit_rate": 0.5493421052631579,
+     "cagr_fixed": 0.4201424348655387,
+     "sortino": 2.6525227565562792,
+     "max_dd_fixed_relative": -0.10381729096221826
+    },
+    "trading": {
+     "executed_orders": 553905,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.2115489565574643,
+     "price_pnl": 0.5808114304454409,
+     "mean_gross": 0.9219599304919633,
+     "mean_net": 0.021420170597715834,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 25.358854848634724,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7711414315136895
+    }
+   }
+  }
+ },
+ "TCN_REF_F1_s0": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.09529668373708856,
+   "std_ic": 0.25764235996719315,
+   "icir_hourly": 0.36987971911615447,
+   "icir_annualized_descriptive": 34.61884483823487,
+   "positive_fraction": 0.6494531358161428,
+   "quantiles": {
+    "0.01": -0.466014534115533,
+    "0.05": -0.3332857877416701,
+    "0.25": -0.08774380293253553,
+    "0.5": 0.09976118106817194,
+    "0.75": 0.2764839981821114,
+    "0.95": 0.5251713412637782,
+    "0.99": 0.6589207523897621
+   },
+   "spread_mean": 0.012458281174103992,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2126231721850534,
+     "equity_end_fixed_usd": 12126.231721850534,
+     "total_compounded_hypothetical": 0.22456231678909155,
+     "ann_arith": 0.25528769028797527,
+     "ann_vol": 0.1549985905001175,
+     "sharpe": 1.6470323340635908,
+     "max_dd_additive": -0.061646164322074135,
+     "max_dd_compounded": -0.06036517098838923,
+     "hit_rate": 0.5460526315789473,
+     "cagr_fixed": 0.2604514388767336,
+     "sortino": 2.445161906927719,
+     "max_dd_fixed_relative": -0.060534822301809954
+    },
+    "trading": {
+     "executed_orders": 558556,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.13349197119759848,
+     "price_pnl": 0.3760904858484051,
+     "mean_gross": 0.6239777001103576,
+     "mean_net": 0.012842824346163777,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 10.924453232367526,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7164101277468632
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.17040023887532882,
+     "equity_end_fixed_usd": 11704.002388753288,
+     "total_compounded_hypothetical": 0.17944308395345,
+     "ann_arith": 0.2045923920707073,
+     "ann_vol": 0.11311755504323655,
+     "sharpe": 1.8086705639324208,
+     "max_dd_additive": -0.045482928551363766,
+     "max_dd_compounded": -0.04475408020137295,
+     "hit_rate": 0.5460526315789473,
+     "cagr_fixed": 0.207942436824901,
+     "sortino": 2.6915233799484297,
+     "max_dd_fixed_relative": -0.04528165519088778
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.27459056069211407,
+     "equity_end_fixed_usd": 12745.90560692114,
+     "total_compounded_hypothetical": 0.2878125470502191,
+     "ann_arith": 0.3296893245152028,
+     "ann_vol": 0.22786336311219943,
+     "sharpe": 1.4468728979167416,
+     "max_dd_additive": -0.13583347789888764,
+     "max_dd_compounded": -0.12917937196308593,
+     "hit_rate": 0.5328947368421053,
+     "cagr_fixed": 0.3381788460956292,
+     "sortino": 2.1707894499041775,
+     "max_dd_fixed_relative": -0.1017136676013134
+    },
+    "trading": {
+     "executed_orders": 552227,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.19123191878290194,
+     "price_pnl": 0.49579782194076916,
+     "mean_gross": 0.9025402972315765,
+     "mean_net": 0.017742112059702605,
+     "held_names": 109,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 28.45517430775073,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7845038860748852
+    }
+   }
+  }
+ },
+ "TCN_REF_F1_s1": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.0992136524733586,
+   "std_ic": 0.24213802201993181,
+   "icir_hourly": 0.40974007983426797,
+   "icir_annualized_descriptive": 38.34957018374402,
+   "positive_fraction": 0.6552678942267756,
+   "quantiles": {
+    "0.01": -0.47495300703735777,
+    "0.05": -0.3008948096423512,
+    "0.25": -0.07336092679598968,
+    "0.5": 0.10560224089635854,
+    "0.75": 0.2652496400658165,
+    "0.95": 0.49980759013050063,
+    "0.99": 0.6700900083235463
+   },
+   "spread_mean": 0.017505104875098678,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2681141246039236,
+     "equity_end_fixed_usd": 12681.141246039237,
+     "total_compounded_hypothetical": 0.2940454057059294,
+     "ann_arith": 0.32191334039615827,
+     "ann_vol": 0.15702693036099577,
+     "sharpe": 2.050051794657758,
+     "max_dd_additive": -0.059277770752251505,
+     "max_dd_compounded": -0.058138787556797356,
+     "hit_rate": 0.5526315789473685,
+     "cagr_fixed": 0.33001909199581037,
+     "sortino": 3.09743242351402,
+     "max_dd_fixed_relative": -0.05857831111246958
+    },
+    "trading": {
+     "executed_orders": 562930,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.14427372675754996,
+     "price_pnl": 0.4423631938272267,
+     "mean_gross": 0.626678663375193,
+     "mean_net": 0.015864982953533308,
+     "held_names": 113,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 11.262957339208509,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7319282199801708
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.20755742454262363,
+     "equity_end_fixed_usd": 12075.574245426236,
+     "total_compounded_hypothetical": 0.22359152083201095,
+     "ann_arith": 0.24920546038834746,
+     "ann_vol": 0.117196838316001,
+     "sharpe": 2.1263838169115794,
+     "max_dd_additive": -0.0459251004934906,
+     "max_dd_compounded": -0.04550986672419621,
+     "hit_rate": 0.5460526315789473,
+     "cagr_fixed": 0.25413196646596137,
+     "sortino": 3.2441391891453057,
+     "max_dd_fixed_relative": -0.04582541393878026
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.3663005192292213,
+     "equity_end_fixed_usd": 13663.005192292212,
+     "total_compounded_hypothetical": 0.4130782288608714,
+     "ann_arith": 0.439801610258769,
+     "ann_vol": 0.22131732152606493,
+     "sharpe": 1.9871992270020888,
+     "max_dd_additive": -0.11300048473441299,
+     "max_dd_compounded": -0.10814943009433953,
+     "hit_rate": 0.5427631578947368,
+     "cagr_fixed": 0.45460359040308473,
+     "sortino": 3.001238210165427,
+     "max_dd_fixed_relative": -0.08041425047837503
+    },
+    "trading": {
+     "executed_orders": 563406,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.20853934948392538,
+     "price_pnl": 0.6048152111788998,
+     "mean_gross": 0.8977689160212404,
+     "mean_net": 0.0239019274408092,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 27.771608417024634,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.833682243759268
+    }
+   }
+  }
+ },
+ "TCN_REF_F1_s2": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.0993357767221126,
+   "std_ic": 0.24610848441296698,
+   "icir_hourly": 0.4036259739645075,
+   "icir_annualized_descriptive": 37.7773212295825,
+   "positive_fraction": 0.659836632977987,
+   "quantiles": {
+    "0.01": -0.45780810919309517,
+    "0.05": -0.31148726360469203,
+    "0.25": -0.0732588033056536,
+    "0.5": 0.11020659882824545,
+    "0.75": 0.2697015610713619,
+    "0.95": 0.5034462638810465,
+    "0.99": 0.6404783612034594
+   },
+   "spread_mean": 0.015515593530277483,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2442254336587909,
+     "equity_end_fixed_usd": 12442.254336587908,
+     "total_compounded_hypothetical": 0.26384167497341515,
+     "ann_arith": 0.2932311950179562,
+     "ann_vol": 0.1551117437960631,
+     "sharpe": 1.8904512826797235,
+     "max_dd_additive": -0.08019239946351349,
+     "max_dd_compounded": -0.07769944510261717,
+     "hit_rate": 0.5526315789473685,
+     "cagr_fixed": 0.2999939261714608,
+     "sortino": 2.8711373294887914,
+     "max_dd_fixed_relative": -0.07920556986081007
+    },
+    "trading": {
+     "executed_orders": 556187,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.143480099412516,
+     "price_pnl": 0.41768087553706007,
+     "mean_gross": 0.628924589863882,
+     "mean_net": 0.013675713601424404,
+     "held_names": 113,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 9.368630245064239,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6939692215859968
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.1915613659762352,
+     "equity_end_fixed_usd": 11915.613659762352,
+     "total_compounded_hypothetical": 0.20461935519844454,
+     "ann_arith": 0.22999966638594027,
+     "ann_vol": 0.11345778535168412,
+     "sharpe": 2.027182759411461,
+     "max_dd_additive": -0.057901635971952685,
+     "max_dd_compounded": -0.056566704886056196,
+     "hit_rate": 0.5328947368421053,
+     "cagr_fixed": 0.23421202354774762,
+     "sortino": 3.1028963818309214,
+     "max_dd_fixed_relative": -0.0578730188271529
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.3216629219943211,
+     "equity_end_fixed_usd": 13216.629219943212,
+     "total_compounded_hypothetical": 0.34955850756423446,
+     "ann_arith": 0.3862071267366027,
+     "ann_vol": 0.2289324384631073,
+     "sharpe": 1.6869917139280388,
+     "max_dd_additive": -0.13036068450409619,
+     "max_dd_compounded": -0.12386783833436321,
+     "hit_rate": 0.5230263157894737,
+     "cagr_fixed": 0.39773400922172497,
+     "sortino": 2.571767107554018,
+     "max_dd_fixed_relative": -0.09906823575344359
+    },
+    "trading": {
+     "executed_orders": 553834,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.20859628110585765,
+     "price_pnl": 0.560234545565932,
+     "mean_gross": 0.9169278837794296,
+     "mean_net": 0.020047363482360695,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 24.651980315317225,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7608466443531146
+    }
+   }
+  }
+ },
+ "TCN_REF_F1_s3": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.10123104715036467,
+   "std_ic": 0.2496950433545905,
+   "icir_hourly": 0.4054187291439624,
+   "icir_annualized_descriptive": 37.945113920511304,
+   "positive_fraction": 0.650422262217915,
+   "quantiles": {
+    "0.01": -0.46322091165294055,
+    "0.05": -0.31539315290702635,
+    "0.25": -0.07572328931572628,
+    "0.5": 0.11094665433240826,
+    "0.75": 0.28183411383449375,
+    "0.95": 0.5088555440341089,
+    "0.99": 0.6520834969691792
+   },
+   "spread_mean": 0.018491161997472753,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.26816787537358405,
+     "equity_end_fixed_usd": 12681.678753735841,
+     "total_compounded_hypothetical": 0.29347544729066377,
+     "ann_arith": 0.3219778766820993,
+     "ann_vol": 0.16081587705202802,
+     "sharpe": 2.0021522910821252,
+     "max_dd_additive": -0.07278612189142078,
+     "max_dd_compounded": -0.07083264561295866,
+     "hit_rate": 0.5493421052631579,
+     "cagr_fixed": 0.33008677900897143,
+     "sortino": 3.0494878617069685,
+     "max_dd_fixed_relative": -0.07195401863908568
+    },
+    "trading": {
+     "executed_orders": 564154,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.14456302662832243,
+     "price_pnl": 0.44270624446765977,
+     "mean_gross": 0.6336997205293019,
+     "mean_net": 0.015569054942847788,
+     "held_names": 113,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 8.762463744590939,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7394624588279175
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.20759341648799443,
+     "equity_end_fixed_usd": 12075.934164879944,
+     "total_compounded_hypothetical": 0.22345834438074808,
+     "ann_arith": 0.24924867440170384,
+     "ann_vol": 0.11869154983397304,
+     "sharpe": 2.0999698356821144,
+     "max_dd_additive": -0.053735956099555976,
+     "max_dd_compounded": -0.05296715497596427,
+     "hit_rate": 0.5493421052631579,
+     "cagr_fixed": 0.2541768473440982,
+     "sortino": 3.22559697035678,
+     "max_dd_fixed_relative": -0.053698957852094775
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.36554318875109726,
+     "equity_end_fixed_usd": 13655.431887510971,
+     "total_compounded_hypothetical": 0.4097843506308223,
+     "ann_arith": 0.4388923154412845,
+     "ann_vol": 0.2298373388102995,
+     "sharpe": 1.9095779550577392,
+     "max_dd_additive": -0.11795360127117088,
+     "max_dd_compounded": -0.11265644903772687,
+     "hit_rate": 0.5394736842105263,
+     "cagr_fixed": 0.4536355823248308,
+     "sortino": 2.923320932471177,
+     "max_dd_fixed_relative": -0.08846580407053994
+    },
+    "trading": {
+     "executed_orders": 564553,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.209218100570687,
+     "price_pnl": 0.6047366317875373,
+     "mean_gross": 0.8994771967242451,
+     "mean_net": 0.0229653322780037,
+     "held_names": 113,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 23.19514751475461,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.81881591684278
+    }
+   }
+  }
+ },
+ "TCN_REF_F1_s4": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.09746118752410333,
+   "std_ic": 0.24307871099091385,
+   "icir_hourly": 0.4009449742710968,
+   "icir_annualized_descriptive": 37.52639340737229,
+   "positive_fraction": 0.6495915824449675,
+   "quantiles": {
+    "0.01": -0.4823216046787789,
+    "0.05": -0.29632495259542657,
+    "0.25": -0.07331418377284728,
+    "0.5": 0.10331219168428471,
+    "0.75": 0.2681227700650564,
+    "0.95": 0.488106500526373,
+    "0.99": 0.632984001327861
+   },
+   "spread_mean": 0.01757357150790375,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.278451424765189,
+     "equity_end_fixed_usd": 12784.51424765189,
+     "total_compounded_hypothetical": 0.30642988766414514,
+     "ann_arith": 0.334324901445046,
+     "ann_vol": 0.16306007764785954,
+     "sharpe": 2.0503173202642873,
+     "max_dd_additive": -0.07412496724419729,
+     "max_dd_compounded": -0.07213623608273556,
+     "hit_rate": 0.5625,
+     "cagr_fixed": 0.34304716605768415,
+     "sortino": 3.094822646378029,
+     "max_dd_fixed_relative": -0.07328489323815879
+    },
+    "trading": {
+     "executed_orders": 565522,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.14489057182087325,
+     "price_pnl": 0.4533173390518156,
+     "mean_gross": 0.6356374946369727,
+     "mean_net": 0.016140163073173525,
+     "held_names": 113,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 10.104688222589548,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7551175473117926
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.21447936342900822,
+     "equity_end_fixed_usd": 12144.793634290083,
+     "total_compounded_hypothetical": 0.2316095593065941,
+     "ann_arith": 0.25751634095917103,
+     "ann_vol": 0.1210910620561389,
+     "sharpe": 2.12663376294267,
+     "max_dd_additive": -0.05532826730819333,
+     "max_dd_compounded": -0.054516213399448676,
+     "hit_rate": 0.5427631578947368,
+     "cagr_fixed": 0.2627683475791984,
+     "sortino": 3.2414059727221276,
+     "max_dd_fixed_relative": -0.05525549545198616
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.38431927459990534,
+     "equity_end_fixed_usd": 13843.192745999053,
+     "total_compounded_hypothetical": 0.4367639750064305,
+     "ann_arith": 0.4614359711479127,
+     "ann_vol": 0.22866662255517506,
+     "sharpe": 2.017941954062721,
+     "max_dd_additive": -0.09986769179974098,
+     "max_dd_compounded": -0.09609301210310839,
+     "hit_rate": 0.555921052631579,
+     "cagr_fixed": 0.47766653408407067,
+     "sortino": 3.057712829650793,
+     "max_dd_fixed_relative": -0.08336267422919108
+    },
+    "trading": {
+     "executed_orders": 562061,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.2044172920519717,
+     "price_pnl": 0.6187119091176301,
+     "mean_gross": 0.8902174885243134,
+     "mean_net": 0.024409398260069777,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 25.086018769012412,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.8529322463039076
+    }
+   }
+  }
+ },
+ "TCN_REF_F1_ENS5": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.10273746564272244,
+   "std_ic": 0.25126436193593027,
+   "icir_hourly": 0.40888196340760574,
+   "icir_annualized_descriptive": 38.269254886926056,
+   "positive_fraction": 0.6548525543403018,
+   "quantiles": {
+    "0.01": -0.45872036199095023,
+    "0.05": -0.31103900394570405,
+    "0.25": -0.0752993337968219,
+    "0.5": 0.1106283422459893,
+    "0.75": 0.28374755637685234,
+    "0.95": 0.5159276018099548,
+    "0.99": 0.6647020894872637
+   },
+   "spread_mean": 0.01778420247031403,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2603250871541163,
+     "equity_end_fixed_usd": 12603.250871541162,
+     "total_compounded_hypothetical": 0.28366155087373346,
+     "ann_arith": 0.3125613710896462,
+     "ann_vol": 0.15911745146815284,
+     "sharpe": 1.9643437486315256,
+     "max_dd_additive": -0.07059730211231555,
+     "max_dd_compounded": -0.06879913344317024,
+     "hit_rate": 0.5526315789473685,
+     "cagr_fixed": 0.32021664606739764,
+     "sortino": 2.963652259840049,
+     "max_dd_fixed_relative": -0.069750117869533
+    },
+    "trading": {
+     "executed_orders": 559203,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.14291095484169902,
+     "price_pnl": 0.43321138446156854,
+     "mean_gross": 0.6376841436381147,
+     "mean_net": 0.014882314859867253,
+     "held_names": 113,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 10.408432013019112,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7193338494952416
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.20234182275393306,
+     "equity_end_fixed_usd": 12023.41822753933,
+     "total_compounded_hypothetical": 0.21719654259981036,
+     "ann_arith": 0.24294330692495253,
+     "ann_vol": 0.11747773262737306,
+     "sharpe": 2.0679945168463796,
+     "max_dd_additive": -0.052209851291195895,
+     "max_dd_compounded": -0.05155309774751693,
+     "hit_rate": 0.5361842105263158,
+     "cagr_fixed": 0.24763110817534217,
+     "sortino": 3.1449379612407857,
+     "max_dd_fixed_relative": -0.052156756007989746
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.3562485882487817,
+     "equity_end_fixed_usd": 13562.485882487816,
+     "total_compounded_hypothetical": 0.39681112691091047,
+     "ann_arith": 0.4277326799697543,
+     "ann_vol": 0.229584753907793,
+     "sharpe": 1.8630709256135642,
+     "max_dd_additive": -0.1147604941946403,
+     "max_dd_compounded": -0.10983921452632783,
+     "hit_rate": 0.5394736842105263,
+     "cagr_fixed": 0.441764156142854,
+     "sortino": 2.8262061616294614,
+     "max_dd_fixed_relative": -0.08425650410607755
+    },
+    "trading": {
+     "executed_orders": 555076,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.20772582107651338,
+     "price_pnl": 0.5939497517910481,
+     "mean_gross": 0.913359331950512,
+     "mean_net": 0.02156841598241189,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 27.197127591286026,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7793505008552322
+    }
+   }
+  }
+ },
+ "EXISTING_FINAL_A_1735": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.09617243762250953,
+   "std_ic": 0.23714735084948138,
+   "icir_hourly": 0.4055387390076757,
+   "icir_annualized_descriptive": 37.956346228302806,
+   "positive_fraction": 0.6634362453274263,
+   "quantiles": {
+    "0.01": -0.44039258293772676,
+    "0.05": -0.3059701186715615,
+    "0.25": -0.06568248442670924,
+    "0.5": 0.10880902043692742,
+    "0.75": 0.256822998188148,
+    "0.95": 0.47723704357571634,
+    "0.99": 0.6597766695912414
+   },
+   "spread_mean": 0.01727796655919412,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2822827687049106,
+     "equity_end_fixed_usd": 12822.827687049104,
+     "total_compounded_hypothetical": 0.3122761224874635,
+     "ann_arith": 0.3389250347937249,
+     "ann_vol": 0.15833261077165728,
+     "sharpe": 2.140588935797394,
+     "max_dd_additive": -0.07540870747054224,
+     "max_dd_compounded": -0.07329782978148014,
+     "hit_rate": 0.5625,
+     "cagr_fixed": 0.3478811801373156,
+     "sortino": 3.26504266693174,
+     "max_dd_fixed_relative": -0.0744998364200673
+    },
+    "trading": {
+     "executed_orders": 557434,
+     "blocked_orders": 0,
+     "traded": 19.983561643835614,
+     "annual_turnover": 23.993421052631575,
+     "fees": -0.02997534246575343,
+     "funding": -0.1501894964734051,
+     "price_pnl": 0.4624476076440689,
+     "mean_gross": 0.6283309880195999,
+     "mean_net": 0.015991288926129027,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 8.51029265706788,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.7117068379533373
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.21704486198179732,
+     "equity_end_fixed_usd": 12170.448619817973,
+     "total_compounded_hypothetical": 0.23508824469114886,
+     "ann_arith": 0.26059662705051323,
+     "ann_vol": 0.1185360438440775,
+     "sharpe": 2.198458954757276,
+     "max_dd_additive": -0.05498847118385521,
+     "max_dd_compounded": -0.05418332395381975,
+     "hit_rate": 0.5460526315789473,
+     "cagr_fixed": 0.2659717875075265,
+     "sortino": 3.391472643788591,
+     "max_dd_fixed_relative": -0.054954905721491976
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.382871443225217,
+     "equity_end_fixed_usd": 13828.714432252169,
+     "total_compounded_hypothetical": 0.4356388000196254,
+     "ann_arith": 0.45969762097764544,
+     "ann_vol": 0.22523952157773383,
+     "sharpe": 2.040927887599851,
+     "max_dd_additive": -0.09628128623249774,
+     "max_dd_compounded": -0.09333034842911603,
+     "hit_rate": 0.5394736842105263,
+     "cagr_fixed": 0.4758111584463385,
+     "sortino": 3.1249425259034083,
+     "max_dd_fixed_relative": -0.09273103538114813
+    },
+    "trading": {
+     "executed_orders": 555860,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.2240693929169738,
+     "price_pnl": 0.636916178607944,
+     "mean_gross": 0.9059953204780898,
+     "mean_net": 0.024257497992217245,
+     "held_names": 110,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 21.23275098847958,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.8035931464859332
+    }
+   }
+  },
+  "regression_vs_archived_V1_ledger_max_abs": 0.0,
+  "regression_index_equal": true
+ },
+ "RIDGE_BEST": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.12919407571140756,
+   "std_ic": 0.25524823423734583,
+   "icir_hourly": 0.5061507128440105,
+   "icir_annualized_descriptive": 47.37311100640847,
+   "positive_fraction": 0.6842032396511145,
+   "quantiles": {
+    "0.01": -0.4366077577620308,
+    "0.05": -0.27906172628703146,
+    "0.25": -0.05407992545089319,
+    "0.5": 0.12734896131122547,
+    "0.75": 0.30868347338935576,
+    "0.95": 0.554365050875872,
+    "0.99": 0.6941681898981105
+   },
+   "spread_mean": 0.019427780756467984,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2247452387623905,
+     "equity_end_fixed_usd": 12247.452387623905,
+     "total_compounded_hypothetical": 0.2409767531693483,
+     "ann_arith": 0.26984214522458067,
+     "ann_vol": 0.14546585701716783,
+     "sharpe": 1.8550204890535515,
+     "max_dd_additive": -0.059082013771622505,
+     "max_dd_compounded": -0.05852949976739297,
+     "hit_rate": 0.5460526315789473,
+     "cagr_fixed": 0.2755950832566285,
+     "sortino": 2.86430865368727,
+     "max_dd_fixed_relative": -0.05720077352160258
+    },
+    "trading": {
+     "executed_orders": 546059,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.11169085465532111,
+     "price_pnl": 0.36641143588346486,
+     "mean_gross": 0.6584145177218252,
+     "mean_net": 0.01086688456660341,
+     "held_names": 112,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 13.84916520044136,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.6268520261586306
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.17851727163204634,
+     "equity_end_fixed_usd": 11785.172716320465,
+     "total_compounded_hypothetical": 0.18980731407511597,
+     "ann_arith": 0.21433817153189774,
+     "ann_vol": 0.10618967060908885,
+     "sharpe": 2.0184465240591147,
+     "max_dd_additive": -0.04251994570445337,
+     "max_dd_compounded": -0.04195887042505397,
+     "hit_rate": 0.5493421052631579,
+     "cagr_fixed": 0.21800781138147118,
+     "sortino": 3.1378414468236486,
+     "max_dd_fixed_relative": -0.04192568727602797
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.2960620749228437,
+     "equity_end_fixed_usd": 12960.620749228437,
+     "total_compounded_hypothetical": 0.31140230766822397,
+     "ann_arith": 0.35546926758828273,
+     "ann_vol": 0.24479102186183418,
+     "sharpe": 1.4521335990374595,
+     "max_dd_additive": -0.12267656247622172,
+     "max_dd_compounded": -0.11682939205173204,
+     "hit_rate": 0.5230263157894737,
+     "cagr_fixed": 0.3652904707562461,
+     "sortino": 2.195993161916232,
+     "max_dd_fixed_relative": -0.09226899160250435
+    },
+    "trading": {
+     "executed_orders": 448810,
+     "blocked_orders": 0,
+     "traded": 19.983561643835618,
+     "annual_turnover": 23.99342105263158,
+     "fees": -0.02997534246575343,
+     "funding": -0.16385440721830985,
+     "price_pnl": 0.48989182460690667,
+     "mean_gross": 0.9529300082686064,
+     "mean_net": 0.010381927817319036,
+     "held_names": 111,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 33.565018682049605,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.4899932619619147
+    }
+   }
+  }
+ },
+ "MOMENTUM": {
+  "predictive": {
+   "timestamps": 7223,
+   "mean_ic": 0.017364710801621316,
+   "std_ic": 0.21729804525275417,
+   "icir_hourly": 0.07991195126225474,
+   "icir_annualized_descriptive": 7.47934882204186,
+   "positive_fraction": 0.5266509760487332,
+   "quantiles": {
+    "0.01": -0.4644999343112551,
+    "0.05": -0.3393344907196615,
+    "0.25": -0.1298924115100586,
+    "0.5": 0.0163265306122449,
+    "0.75": 0.16181414194893892,
+    "0.95": 0.3803270335957622,
+    "0.99": 0.5453136006175519
+   },
+   "spread_mean": 0.005735709691263489,
+   "labelled_rows": 356007
+  },
+  "layers": {
+   "SLEEVE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.13977989968938193,
+     "equity_end_fixed_usd": 11397.79899689382,
+     "total_compounded_hypothetical": 0.14266343361735934,
+     "ann_arith": 0.16782784008758025,
+     "ann_vol": 0.12408526682315114,
+     "sharpe": 1.3525202820957938,
+     "max_dd_additive": -0.06738341005802966,
+     "max_dd_compounded": -0.06592058753556396,
+     "hit_rate": 0.5296052631578947,
+     "cagr_fixed": 0.17009891006492328,
+     "sortino": 1.9867342414236284,
+     "max_dd_fixed_relative": -0.06653871628732644
+    },
+    "trading": {
+     "executed_orders": 581780,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.06476275759196926,
+     "price_pnl": 0.23451799974710452,
+     "mean_gross": 0.48203853858244483,
+     "mean_net": 0.01101733288911854,
+     "held_names": 113,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 5.756694616619201,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 0.9666999811053518
+    }
+   },
+   "PRODUCT": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.12162380086604721,
+     "equity_end_fixed_usd": 11216.238008660473,
+     "total_compounded_hypothetical": 0.12368245981644277,
+     "ann_arith": 0.14602857669772115,
+     "ann_vol": 0.10966071065819483,
+     "sharpe": 1.3316398901780104,
+     "max_dd_additive": -0.046312910927897154,
+     "max_dd_compounded": -0.04561182737184433,
+     "hit_rate": 0.5361842105263158,
+     "cagr_fixed": 0.14775568869424793,
+     "sortino": 1.9785916480107184,
+     "max_dd_fixed_relative": -0.04628272102359765
+    }
+   },
+   "STANDALONE": {
+    "metrics": {
+     "days": 304,
+     "first": "2026-01-01",
+     "last": "2026-10-31",
+     "total_additive": 0.09894392498761861,
+     "equity_end_fixed_usd": 10989.439249876188,
+     "total_compounded_hypothetical": 0.09921643303331962,
+     "ann_arith": 0.11879780467263419,
+     "ann_vol": 0.10210555642077719,
+     "sharpe": 1.1634803123061022,
+     "max_dd_additive": -0.06316752144263021,
+     "max_dd_compounded": -0.06186533655985971,
+     "hit_rate": 0.5460526315789473,
+     "cagr_fixed": 0.11994732469556468,
+     "sortino": 1.6394380042148649,
+     "max_dd_fixed_relative": -0.0619651886052508
+    },
+    "trading": {
+     "executed_orders": 576147,
+     "blocked_orders": 0,
+     "traded": 19.98356164383562,
+     "annual_turnover": 23.993421052631586,
+     "fees": -0.02997534246575343,
+     "funding": -0.06162121667277744,
+     "price_pnl": 0.1905404841261494,
+     "mean_gross": 0.44484520657654597,
+     "mean_net": 0.010441100010592905,
+     "held_names": 110,
+     "stale_hours": 0,
+     "funding_unknown_hours": 3129,
+     "funding_unknown_gross_hours": 5.836075526418666,
+     "eligible_rows": 323805,
+     "mean_eligible_per_bar": 44.3811677631579,
+     "valid_decision_hours": 7295,
+     "mean_target_tracking_l1": 1.13297703435324
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "status": "COMPLETED",
+ "run_id": "BENCH_GRU_ES_s0",
+ "folds": [
+  2
+ ],
+ "parameters": 5283,
+ "train_seconds": 164.69499249997898,
+ "optimizer_steps": 948
+}

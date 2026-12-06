@@ -1,0 +1,2 @@
+{"phase": "fit", "epoch": 1, "mean_loss": 0.6917739307714833, "steps": 144, "max_grad_norm_preclip": 0.03054315783083439, "seconds": 17.885837500012713}
+{"phase": "fit", "epoch": 2, "mean_loss": 0.6900761475165685, "steps": 144, "max_grad_norm_preclip": 0.050919029861688614, "seconds": 17.398938300000736}

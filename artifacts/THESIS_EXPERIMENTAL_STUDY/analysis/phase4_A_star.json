@@ -1,0 +1,87 @@
+{
+ "GRU": {
+  "A_star": {
+   "name": "hidden16",
+   "model": {
+    "hidden": 16,
+    "layers": 1,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "t_ic": 0.11301836435556854,
+   "E_star": 2,
+   "complexity": [
+    2161
+   ]
+  },
+  "near_set": [
+   "REF",
+   "hidden16",
+   "dropout0.2",
+   "head0",
+   "head32"
+  ],
+  "best_by_t_ic": {
+   "name": "REF",
+   "model": {
+    "hidden": 32,
+    "layers": 1,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "t_ic": 0.11594982922666423,
+   "E_star": 2,
+   "complexity": [
+    5825
+   ]
+  },
+  "lr": 0.001
+ },
+ "TCN": {
+  "A_star": {
+   "name": "blocks2",
+   "model": {
+    "hidden": 8,
+    "dilations": [
+     1,
+     2
+    ],
+    "kernel": 3,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "t_ic": 0.11361525744817122,
+   "E_star": 4,
+   "complexity": [
+    1137
+   ]
+  },
+  "near_set": [
+   "REF",
+   "blocks2",
+   "kernel2",
+   "dil111",
+   "dropout0.2"
+  ],
+  "best_by_t_ic": {
+   "name": "kernel2",
+   "model": {
+    "hidden": 8,
+    "dilations": [
+     1,
+     2,
+     4
+    ],
+    "kernel": 2,
+    "head": 16,
+    "dropout": 0.1
+   },
+   "t_ic": 0.11632292605615827,
+   "E_star": 4,
+   "complexity": [
+    1153
+   ]
+  },
+  "lr": 0.001
+ }
+}

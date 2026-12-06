@@ -1,0 +1,14 @@
+{"job": "K_CAND_GRU", "status": "COMPLETED", "minutes": 4.6, "spent_hours": 0.08}
+{"job": "K_CAND_TCN", "status": "COMPLETED", "minutes": 5.8, "spent_hours": 0.17}
+{"job": "K_BOB_GRU", "status": "COMPLETED", "minutes": 2.1, "spent_hours": 0.21}
+{"job": "K_BOB_LINEAR", "status": "COMPLETED", "minutes": 1.7, "spent_hours": 0.24}
+{"job": "K_BOB_LSTM", "status": "COMPLETED", "minutes": 1.0, "spent_hours": 0.25}
+{"job": "K_BOB_MLP", "status": "COMPLETED", "minutes": 1.0, "spent_hours": 0.27}
+{"job": "K_BOB_TCN", "status": "COMPLETED", "minutes": 2.8, "spent_hours": 0.32}
+{"job": "K_BOB_TRANSFORMER", "status": "COMPLETED", "minutes": 9.0, "spent_hours": 0.47}
+{"job": "K_CTRL_LINEAR", "status": "COMPLETED", "minutes": 4.2, "spent_hours": 0.54}
+{"job": "K_CTRL_MLP", "status": "COMPLETED", "minutes": 4.4, "spent_hours": 0.61}
+{"job": "K_CTRL_LSTM", "status": "COMPLETED", "minutes": 8.2, "spent_hours": 0.75}
+{"job": "K_CTRL_GRU", "status": "COMPLETED", "minutes": 9.5, "spent_hours": 0.91}
+{"job": "K_CTRL_TCN", "status": "COMPLETED", "minutes": 14.0, "spent_hours": 1.14}
+{"job": "K_CTRL_TRANSFORMER", "status": "COMPLETED", "minutes": 50.7, "spent_hours": 1.98}
