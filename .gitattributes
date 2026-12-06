@@ -1,0 +1,16 @@
+# Frozen research files are hash-checked byte for byte (CRLF included); store them without EOL conversion.
+research/xsec/** -text
+research/xsec_ranking/** -text
+research/alloc/** -text
+research/funding_aware/** -text
+research/port_opt/** -text
+research/scripts/build_xsec4_targets.py -text
+research/scripts/freeze_final0.py -text
+research/scripts/run_xsec2.py -text
+research/scripts/run_xsec3.py -text
+research/tcn_input_ablation/** -text
+research/tcn_l24_final_2026/** -text
+research/vendor_frozen/** -text
+research/thesis_experimental_study/** -text
+research/tests/xsec/** -text
+artifacts/THESIS_EXPERIMENTAL_STUDY/** -text
