@@ -1,0 +1,124 @@
+"""Backtest / live parity on the real archives (skipped when the research data is absent).
+
+Tolerances are the ones declared before implementation in docs/IMPLEMENTATION_PLAN.md:
+features bitwise; scores |d| <= 1e-4 and per-hour rank correlation >= 0.9999 (CPU vs the
+archived GPU scores); signals, targets and ledger 1e-12 (bitwise expected); TREND and the
+product 1e-12. The full-period checks (Jan-Oct 2026) are run by `python -m paper_trading.parity`.
+"""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from research.tcn_l24_final_2026 import causal_execution as causal
+
+from paper_trading.engine.replay import run_replay
+from paper_trading.market.sources import DirectoryMarketData
+from paper_trading.model.package import build_model, load_package
+from paper_trading.settings import Settings
+from paper_trading.strategy.features import FeaturePipeline
+from paper_trading.strategy.prediction import PRED, PredictionEngine
+from paper_trading.strategy.trend import TrendEngine
+from tests import reference as ref
+
+pytestmark = pytest.mark.reference_data
+DATA = ref.MAIN / "data/processed/tcn_l24_final"
+
+
+@pytest.fixture(scope="module")
+def pipeline():
+    settings = Settings()
+    package = load_package(settings.model_package)
+    return settings, package, FeaturePipeline(DirectoryMarketData(settings.archives), package.manifest)
+
+
+def test_one_hour_features_are_bitwise_the_archive(pipeline):
+    _, _, fp = pipeline
+    hour = pd.Timestamp("2026-10-15 10:00", tz="UTC")
+    batch = fp.build(pd.DatetimeIndex([hour]))
+    rows = pd.read_parquet(DATA / "final_rows.parquet", columns=["timestamp", "symbol", "input_ready"])
+    values = np.load(DATA / "final_source_values.npy", mmap_mode="r")
+    windows = np.load(DATA / "final_window_indices.npy", mmap_mode="r")
+    sel = rows.index[rows.timestamp == hour]
+    archived = rows.loc[sel]
+    assert archived.symbol.tolist() == batch.origins.symbol.tolist()
+    assert (archived.input_ready.to_numpy() == batch.origins.ready.to_numpy()).all()
+    expected = values[windows[sel[archived.input_ready.to_numpy()]]]
+    assert batch.x.shape == expected.shape and np.array_equal(batch.x.view(np.uint32), expected.view(np.uint32))
+
+
+def test_day_block_features_equal_per_hour_builds(pipeline):
+    _, _, fp = pipeline
+    day = pd.date_range("2026-10-20", periods=24, freq="h", tz="UTC")
+    block = fp.build(day)
+    for hour in (day[0], day[13], day[23]):
+        single = fp.build(pd.DatetimeIndex([hour]))
+        keep = (block.origins.timestamp == hour).to_numpy()
+        sliced = block.x[keep[block.origins.ready.to_numpy()]]
+        assert block.origins.loc[keep, ["symbol", "reason", "ready"]].reset_index(drop=True).equals(
+            single.origins[["symbol", "reason", "ready"]].reset_index(drop=True))
+        assert np.array_equal(sliced.view(np.uint32), single.x.view(np.uint32))
+
+
+def test_cpu_scores_match_the_archived_scores(pipeline):
+    settings, package, fp = pipeline
+    engine = PredictionEngine(build_model(package, threads=1), package.manifest)
+    hours = pd.date_range("2026-10-15 08:00", periods=4, freq="h", tz="UTC")
+    scored = engine.score(fp.build(hours))
+    archived = pd.read_parquet(ref.PREDICTIONS, columns=["timestamp", "symbol", "score_TCN_L24"])
+    both = scored.merge(archived, on=["timestamp", "symbol"], how="inner", validate="one_to_one")
+    assert len(both) == len(scored) > 0
+    assert float(np.abs(both[PRED] - both.score_TCN_L24).max()) <= 1e-4
+    corr = both.groupby("timestamp").apply(lambda g: g[PRED].rank().corr(g.score_TCN_L24.rank()))
+    assert float(corr.min()) >= 0.9999
+
+
+def test_app_replay_equals_the_research_simulation(tmp_path):
+    """Full application engine (archived scores) vs `causal_execution.simulate` from the same anchor."""
+    start, end = pd.Timestamp("2026-10-01", tz="UTC"), pd.Timestamp("2026-10-03", tz="UTC")
+    scored = ref.scored_tcn()
+    orch = run_replay(Settings(var_dir=str(tmp_path)), start, end, db_path=tmp_path / "r.sqlite3", score_override=scored)
+    ledger = orch.db.frame("SELECT * FROM ledger ORDER BY stamp")
+    prices, rates = ref.market()
+    sim = causal.simulate(scored[scored.index >= start - pd.Timedelta(hours=73)], prices,
+                          causal.CausalFundingEvents(rates), start, end)
+    book = sim.book.ledger
+    assert len(ledger) == len(book) == 48
+    for column in ("price", "funding", "cost", "traded", "alpha", "gross", "net", "net_return", "tracking_error", "cash"):
+        np.testing.assert_allclose(ledger[column].to_numpy(dtype=float), book[column].to_numpy(dtype=float),
+                                   rtol=0, atol=1e-12, err_msg=column)
+    for column in ("longs", "shorts", "filled_orders", "blocked_orders"):
+        assert (ledger[column].to_numpy() == book[column].to_numpy()).all(), column
+    weights = orch.db.frame("SELECT stamp, symbol, weight FROM signals WHERE weight IS NOT NULL AND stamp < ? ORDER BY stamp, symbol",
+                            ((end - pd.Timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),))
+    blended = sim.decisions.blended.sort_values(["timestamp", "symbol"])
+    assert len(weights) == len(blended)
+    np.testing.assert_allclose(weights.weight.to_numpy(), blended.weight.to_numpy(), rtol=0, atol=1e-12)
+
+
+def test_trend_prefix_equals_the_full_run(pipeline):
+    settings, _, _ = pipeline
+    from pathlib import Path
+
+    daily = TrendEngine.load([Path(d) for d in settings.archives.spot_1d], ref.END)
+    engine = TrendEngine("2025-01-01")
+    start, cut = pd.Timestamp("2026-08-01", tz="UTC"), pd.Timestamp("2026-09-15", tz="UTC")
+    full = engine.run(daily, start, ref.END)
+    prefix = engine.run(daily.loc[daily.date < cut], start, cut)
+    np.testing.assert_allclose(prefix.daily.net.to_numpy(), full.daily.net.loc[full.daily.index < cut].to_numpy(),
+                               rtol=0, atol=1e-12)
+
+
+def test_as_of_guard_on_the_real_feature_pipeline(pipeline):
+    """Features for hour h need data until h + 1h; under a clock at h + 1h they build, one hour earlier they are refused."""
+    from paper_trading.market.sources import FutureReadError
+
+    settings, package, _ = pipeline
+    hour = pd.Timestamp("2026-10-15 10:00", tz="UTC")
+    guarded = FeaturePipeline(DirectoryMarketData(settings.archives, as_of=lambda: hour + pd.Timedelta(hours=1)), package.manifest)
+    plain = FeaturePipeline(DirectoryMarketData(settings.archives), package.manifest)
+    a, b = guarded.build(pd.DatetimeIndex([hour])), plain.build(pd.DatetimeIndex([hour]))
+    assert np.array_equal(a.x.view(np.uint32), b.x.view(np.uint32))
+    early = FeaturePipeline(DirectoryMarketData(settings.archives, as_of=lambda: hour + pd.Timedelta(minutes=59)), package.manifest)
+    with pytest.raises(FutureReadError):
+        early.build(pd.DatetimeIndex([hour]))

@@ -1,0 +1,44 @@
+[project]
+name = "paper-trading"
+version = "0.1.0"
+description = "Live paper trading application for the TCN_L24 cross-sectional crypto strategy (simulation only, no real orders)."
+requires-python = ">=3.14"
+# Numerical stack pinned to the versions that produced the reference backtest
+# (TCN_L24_CAUSAL_EXECUTION_V1 manifest: pandas 3.0.3, numpy 2.4.6, pyarrow 24.0.0).
+dependencies = [
+    "fastapi>=0.128",
+    "uvicorn>=0.40",
+    "pydantic>=2.12",
+    "pandas==3.0.3",
+    "numpy==2.4.6",
+    "pyarrow==24.0.0",
+    "requests>=2.32.5",
+    "torch==2.13.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "httpx>=0.28",
+]
+
+# CPU-only torch: inference does not need a GPU. The CPU index keeps the image small.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "../.."]
+markers = [
+    "reference_data: needs the local research archives and artefacts (skipped when absent)",
+    "network: talks to the real Binance API (never run by default)",
+]
+addopts = "-m 'not network'"

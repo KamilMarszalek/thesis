@@ -1,0 +1,46 @@
+{
+  "strategy_id": "TCN_L24_B3_TREND_PRODUCT",
+  "execution_variant": "TCN_L24_CAUSAL_EXECUTION_V1",
+  "decision_frequency_hours": 1,
+  "note": "Recorded values of the approved strategy. They are not tunable here: at start-up every value is compared with the constants of the shared research modules and a mismatch refuses the session.",
+  "sleeve_a": {
+    "persistence_window_hours": 72,
+    "min_cross_section": 20,
+    "min_executable": 20,
+    "quantile": 0.2,
+    "leg_gross": 0.5,
+    "b3_anchor": ["return_168h", 1.0],
+    "blend_ratio": 0.5,
+    "sleeves": 12,
+    "entry_offset_hours": 1,
+    "exit_offset_hours": 13,
+    "annual_turnover": 24.0,
+    "cost_one_way": 0.0015
+  },
+  "sleeve_b": {
+    "name": "TREND-DESIGN-0",
+    "contract": "TREND-DESIGN-0:e102c5902cf075db",
+    "history_start": "2025-01-01",
+    "params": {
+      "top_n": 10,
+      "volume_days": 90,
+      "min_history": 180,
+      "recent_days": 7,
+      "lookbacks": [20, 60, 120],
+      "target_vol": 0.5,
+      "vol_days": 60,
+      "band": 0.02,
+      "cost": 0.0015
+    }
+  },
+  "product": {
+    "contract": "PRODUCT-DESIGN-0:c4f013eebbd2ea2e",
+    "w_A": 0.669608,
+    "w_B": 0.330392,
+    "risk_halt_additive_drawdown": -0.2146
+  },
+  "accounting": {
+    "model": "fixed_reference_capital",
+    "description": "P&L accrues on a constant reference capital K0 and is not reinvested (equity = K0 * (1 + cumulative additive return))."
+  }
+}

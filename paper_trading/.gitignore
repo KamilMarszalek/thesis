@@ -1,0 +1,16 @@
+# Runtime state (SQLite, live market data, replays, logs)
+var/
+# Python
+backend/.venv/
+__pycache__/
+.pytest_cache/
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+frontend/node_modules/.tmp/
+# Model checkpoint is part of the frozen package (root .gitignore ignores *.pt)
+!model_packages/**/checkpoint.pt
+# App reports and screenshots are tracked (root .gitignore ignores docs/)
+!docs/

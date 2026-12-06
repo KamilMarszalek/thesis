@@ -1,0 +1,216 @@
+"""Data Acquisition: bring the live store up to a target instant and report data quality.
+
+Archives (read-only research data) are complete until `archives.complete_until`; the live store
+continues from there. For every dataset the acquirer fetches only what is missing (from the last
+stored row, or from the archive end), drops candles that have not closed, deduplicates, and
+records gaps, conflicts and freshness. Nothing here decides what the strategy does with missing
+data: the strategy chain treats an absent bar exactly as the backtest does.
+"""
+
+import logging
+import time
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+
+import pandas as pd
+
+from paper_trading.market.binance import PERP, SPOT, BinanceError
+
+log = logging.getLogger(__name__)
+HOUR = pd.Timedelta(hours=1)
+DAY = pd.Timedelta(days=1)
+DEFAULT_FUNDING_INTERVAL_HOURS = 8.0
+REGIME_SYMBOLS = ("BTCUSDT", "ETHUSDT")
+
+
+@dataclass
+class DatasetReport:
+    dataset: str
+    status: str  # OK | DEGRADED | STALE | ERROR
+    symbols: int = 0
+    expected_last: str | None = None
+    complete: int = 0
+    missing: list = field(default_factory=list)
+    added_rows: int = 0
+    conflicts: int = 0
+    errors: list = field(default_factory=list)
+    last_timestamp: str | None = None
+    lag_seconds: float | None = None
+    seconds: float = 0.0
+
+    def as_dict(self):
+        return dict(self.__dict__)
+
+
+def _iso(ts):
+    return None if ts is None else pd.Timestamp(ts).isoformat()
+
+
+class DataAcquisition:
+    def __init__(self, client, store, archives, clock, workers=4):
+        self.client = client
+        self.store = store
+        self.archives = archives
+        self.archive_end = pd.Timestamp(archives.complete_until)
+        self.clock = clock
+        self.workers = workers
+        self._exchange = {}
+        self._intervals = None
+        self._intervals_at = None
+
+    # ------------------------------------------------------------------ helpers
+    def exchange_symbols(self, market, max_age=pd.Timedelta(hours=6)):
+        cached = self._exchange.get(market)
+        now = self.clock.now()
+        if cached is None or now - cached[0] > max_age:
+            self._exchange[market] = (now, set(self.client.exchange_symbols(market)))
+        return self._exchange[market][1]
+
+    def funding_interval(self, symbol):
+        now = self.clock.now()
+        if self._intervals is None or now - self._intervals_at > pd.Timedelta(hours=6):
+            self._intervals = self.client.funding_intervals()
+            self._intervals_at = now
+        return self._intervals.get(symbol, DEFAULT_FUNDING_INTERVAL_HOURS)
+
+    def _start(self, kind, symbol, step, floor=None):
+        last = self.store.last(kind, symbol)
+        start = self.archive_end if last is None else last + step
+        if floor is not None:
+            start = max(start, pd.Timestamp(floor))
+        return start
+
+    def _run(self, jobs):
+        results = []
+        if not jobs:
+            return results
+        with ThreadPoolExecutor(max_workers=self.workers) as pool:
+            futures = [(symbol, pool.submit(fn)) for symbol, fn in jobs]
+            for symbol, future in futures:
+                try:
+                    results.append((symbol, future.result(), None))
+                except BinanceError as error:
+                    results.append((symbol, None, str(error)))
+        return results
+
+    # ------------------------------------------------------------------ klines
+    def sync_klines(self, kind, symbols, end, floor=None):
+        """Closed candles with open_time < end for `symbols`; returns a DatasetReport."""
+        started = time.monotonic()
+        market = SPOT if kind.startswith("spot") else PERP
+        interval = "1d" if kind == "spot_1d" else "1h"
+        step = DAY if interval == "1d" else HOUR
+        end = pd.Timestamp(end)
+        server_now = self.clock.now()
+        report = DatasetReport(kind, "OK", symbols=len(symbols), expected_last=_iso(end - step))
+
+        def job(symbol):
+            def fetch():
+                start = self._start(kind, symbol, step, floor)
+                if start >= end:
+                    return 0, 0
+                bars = self.client.klines(market, symbol, interval, start, end, server_now=server_now)
+                return self.store.append(kind, symbol, bars, server_now)
+            return symbol, fetch
+
+        for symbol, result, error in self._run([job(s) for s in symbols]):
+            if error:
+                report.errors.append(f"{symbol}: {error[:160]}")
+                continue
+            report.added_rows += result[0]
+            report.conflicts += result[1]
+        expected = end - step
+        lasts = []
+        for symbol in symbols:
+            last = self.store.last(kind, symbol)
+            if last is not None and last >= expected:
+                report.complete += 1
+                lasts.append(last)
+            else:
+                report.missing.append(symbol)
+        report.last_timestamp = _iso(max(lasts)) if lasts else None
+        report.lag_seconds = (server_now - (expected + step)).total_seconds()
+        report.status = self._status(report)
+        report.seconds = round(time.monotonic() - started, 2)
+        return report
+
+    @staticmethod
+    def _status(report):
+        if report.symbols == 0:
+            return "OK"
+        if report.complete == 0:
+            return "ERROR" if report.errors else "STALE"
+        if report.missing or report.errors or report.conflicts:
+            return "DEGRADED"
+        return "OK"
+
+    # ------------------------------------------------------------------ funding
+    def sync_funding(self, symbols, end, floor):
+        started = time.monotonic()
+        server_now = self.clock.now()
+        report = DatasetReport("funding", "OK", symbols=len(symbols), expected_last=_iso(end))
+
+        def job(symbol):
+            def fetch():
+                last = self.store.last("funding", symbol)
+                start = pd.Timestamp(floor) if last is None else max(last + pd.Timedelta(milliseconds=1), pd.Timestamp(floor))
+                if start >= end:
+                    return 0, 0
+                rows = self.client.funding_history(symbol, start, end)
+                rows["funding_interval_hours"] = self.funding_interval(symbol)
+                return self.store.append("funding", symbol, rows[["funding_interval_hours", "last_funding_rate"]], server_now)
+            return symbol, fetch
+
+        for symbol, result, error in self._run([job(s) for s in symbols]):
+            if error:
+                report.errors.append(f"{symbol}: {error[:160]}")
+                continue
+            report.added_rows += result[0]
+            report.conflicts += result[1]
+        lasts = [self.store.last("funding", s) for s in symbols]
+        report.complete = sum(1 for x in lasts if x is not None)
+        report.missing = [s for s, x in zip(symbols, lasts) if x is None]
+        known = [x for x in lasts if x is not None]
+        report.last_timestamp = _iso(max(known)) if known else None
+        report.status = self._status(report)
+        report.seconds = round(time.monotonic() - started, 2)
+        return report
+
+    # ------------------------------------------------------------------ metrics
+    def archive_metrics_day(self, symbol, day):
+        for directory in self.archives.metrics:
+            if (Path(directory) / symbol / f"{symbol}-metrics-{day:%Y-%m-%d}.zip").is_file():
+                return True
+        return False
+
+    def sync_metrics(self, first_day, last_day):
+        """Vision daily metrics archives for days [first_day, last_day] not held yet."""
+        started = time.monotonic()
+        report = DatasetReport("metrics", "OK", symbols=len(REGIME_SYMBOLS), expected_last=_iso(last_day))
+        days = pd.date_range(pd.Timestamp(first_day).floor("D"), pd.Timestamp(last_day).floor("D"), freq="D")
+        latest = {}
+        for symbol in REGIME_SYMBOLS:
+            for day in days:
+                if self.archive_metrics_day(symbol, day) or self.store.has_metrics(symbol, day):
+                    latest[symbol] = day
+                    continue
+                try:
+                    result = self.client.vision_metrics(symbol, day)
+                except BinanceError as error:
+                    report.errors.append(f"{symbol} {day.date()}: {error}")
+                    break
+                if result is None:
+                    report.missing.append(f"{symbol}:{day.date()}")
+                    break  # later days cannot be published before this one
+                self.store.save_metrics(symbol, day, result[0])
+                report.added_rows += len(result[1])
+                latest[symbol] = day
+        report.complete = sum(1 for s in REGIME_SYMBOLS if latest.get(s) is not None and latest[s] >= days[-1]) if len(days) else 2
+        known = [d for d in latest.values() if d is not None]
+        report.last_timestamp = _iso(min(known)) if known else None
+        if len(days):
+            report.lag_seconds = (self.clock.now() - (days[-1] + DAY)).total_seconds()
+        report.status = self._status(report)
+        report.seconds = round(time.monotonic() - started, 2)
+        return report
