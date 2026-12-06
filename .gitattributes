@@ -1,0 +1,7 @@
+# Frozen research and vendored files are hash-checked byte for byte; store them without EOL conversion.
+research/xsec/** -text
+research/alloc/** -text
+research/port_opt/** -text
+research/tcn_l24_final_2026/** -text
+paper_trading/backend/paper_trading/vendor/** -text
+paper_trading/model_packages/** -text
