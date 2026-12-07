@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  research:
-    name: Research
+  quality:
+    name: Quality
     runs-on: ubuntu-latest
 
     steps:
@@ -33,116 +33,21 @@ jobs:
         run: uv sync --locked --dev
 
       - name: Check formatting
-        run: uv run ruff format --check research
+        run: uv run ruff format --check quant research tests
 
       - name: Ruff lint
-        run: uv run ruff check research
+        run: uv run ruff check quant research tests
 
-      - name: Test
-        run: uv run pytest
+      - name: Type check
+        run: uv run ty check quant research
 
-      - name: Generate parity bundle
-        run: uv run python research/scripts/create_ci_parity_bundle.py
-
-      - name: Upload parity bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: parity-bundles
-          path: artifacts/ci/bundles/
-
-      - name: Upload parity data
-        uses: actions/upload-artifact@v4
-        with:
-          name: parity-data
-          path: artifacts/ci/data/
-
-  engine:
-    name: Engine
+  core-tests:
+    name: Core & Runtime Tests
     runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: engine
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: engine
-
-      - name: Check formatting
-        run: cargo fmt --check
-
-      - name: Clippy
-        run: cargo clippy --locked --all-targets --all-features -- -D warnings
-
-      - name: Unit tests
-        run: cargo test --locked --lib --bins
-
-  parity:
-    name: Parity
-    runs-on: ubuntu-latest
-    needs:
-      - research
-      - engine
-
-    defaults:
-      run:
-        working-directory: engine
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: engine
-
-      - name: Download parity bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: parity-bundles
-          path: artifacts/bundles
-
-      - name: Download parity data
-        uses: actions/download-artifact@v4
-        with:
-          name: parity-data
-          path: data/labeled
-
-      - name: Run ONNX parity test
-        run: cargo test --locked --test parity -- --ignored
-
-      - name: Run backtest integration test
-        run: cargo test --locked --test backtest -- --ignored
-
-      - name: Produce backtest reports
-        run: |
-          cargo run --locked --quiet -- backtest \
-            --bundle ../artifacts/bundles/BTCUSDT-1h \
-            --data ../data/labeled/BTCUSDT-1h.parquet \
-            --out ../artifacts/backtests
-
-      - name: Produce a threshold sweep
-        run: |
-          cargo run --locked --quiet -- sweep \
-            --bundle ../artifacts/bundles/BTCUSDT-1h \
-            --data ../data/labeled/BTCUSDT-1h.parquet \
-            --out ../artifacts/backtests \
-            --p-hi-grid 0.50,0.55 \
-            --p-lo-grid 0.45,0.50
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -152,10 +57,131 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
         with:
-          enable-cache: false
+          enable-cache: true
 
-      - name: Cross-check the accounting against Python
-        working-directory: .
+      - name: Install dependencies
+        run: uv sync --locked --dev
+
+      - name: Run core, contract, and runtime tests
+        run: uv run pytest tests --ignore-glob='tests/test_w9_6b_*.py'
+
+  tcn-verification:
+    name: TCN & Integrated Verification
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked --dev
+
+      - name: Run TCN, SP550 scenario, and adversarial C16 tests
+        run: uv run pytest tests/test_w9_6b_*.py
+
+      - name: Run deterministic TCN causality smoke proof
+        run: uv run python research/scripts/w9_6b_tcn_demo.py --names 20
+
+  packaging:
+    name: Packaging & Isolation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked --dev
+
+      - name: Build wheel and verify C17 resource isolation
         run: |
-          uv sync --locked --only-group crosscheck
-          uv run --no-sync python research/scripts/crosscheck_backtest.py
+          uv build --wheel --out-dir dist
+          wheel="$(ls dist/quant-*.whl)"
+          target="$(mktemp -d)"
+          uv pip install --no-deps --target "$target" "$wheel"
+          W0_TEST_WHEEL="$wheel" W0_INSTALLED_TARGET="$target" uv run pytest tests/test_c17.py
+
+  paper-trading-backend:
+    name: Paper Trading Backend
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: paper_trading/backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install backend dependencies
+        run: uv sync --locked --dev
+
+      - name: Verify shared production code imports
+        run: uv run python -m paper_trading shared-code
+
+      - name: Run backend tests
+        run: uv run pytest
+
+  paper-trading-frontend:
+    name: Paper Trading Frontend
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: paper_trading/frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: paper_trading/frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm run test
+
+      - name: Build
+        run: npm run build

@@ -20,10 +20,10 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from crypto_quant.accounting.capital_account import AccountInstrument, RiskPolicy
-from crypto_quant.execution.capital_replay import CapitalReplay, CapitalTarget, HistoricalScenario
-from crypto_quant.portfolio.sleeves.persistence import FoldSchedule
-from crypto_quant.provenance.observations import provenance_id, require_sha256
+from quant.accounting.capital_account import AccountInstrument, RiskPolicy
+from quant.execution.capital_replay import CapitalReplay, CapitalTarget, HistoricalScenario
+from quant.portfolio.sleeves.persistence import FoldSchedule
+from quant.provenance.observations import provenance_id, require_sha256
 from research.serving.sp550_scenario import (
     CLASSIFICATION,
     CONDITIONAL_ACCOUNTING,

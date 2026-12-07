@@ -10,24 +10,24 @@ import numpy as np
 import pandas as pd
 import torch
 
-from crypto_quant.accounting.capital_account import AccountInstrument, RiskPolicy
-from crypto_quant.execution.capital_replay import (
+from quant.accounting.capital_account import AccountInstrument, RiskPolicy
+from quant.execution.capital_replay import (
     CapitalReplay,
     CapitalTarget,
     replay_capital_account,
 )
-from crypto_quant.execution.fill_replay import ExecutionPolicy
-from crypto_quant.execution.instruments import CatalogRecord
-from crypto_quant.portfolio.sleeves.persistence import HOUR, MIN_NAMES, FoldSchedule
-from crypto_quant.portfolio.sleeves.sizing import CAUSAL_TIE_POLICY_SHA256
-from crypto_quant.portfolio.sleeves.xsec_weights import (
+from quant.execution.fill_replay import ExecutionPolicy
+from quant.execution.instruments import CatalogRecord
+from quant.portfolio.sleeves.persistence import HOUR, MIN_NAMES, FoldSchedule
+from quant.portfolio.sleeves.sizing import CAUSAL_TIE_POLICY_SHA256
+from quant.portfolio.sleeves.xsec_weights import (
     FuturesSupport,
     TargetWeights,
     desired_futures,
     prepare_futures,
     weights_from_support,
 )
-from crypto_quant.provenance.observations import (
+from quant.provenance.observations import (
     MeasurementKind,
     ObservationKey,
     ObservationStatus,
@@ -36,7 +36,7 @@ from crypto_quant.provenance.observations import (
     require_sha256,
     utc_timestamp,
 )
-from crypto_quant.provenance.receipt_ledger import CaptureLedger, LedgerCheckpoint
+from quant.provenance.receipt_ledger import CaptureLedger, LedgerCheckpoint
 from research.serving.tcn_features import (
     FEATURES,
     SEQUENCE_LENGTH,

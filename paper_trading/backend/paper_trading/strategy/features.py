@@ -1,6 +1,6 @@
 """Feature Pipeline and Universe Manager: production feature code, application-side data plumbing.
 
-  universe   crypto_quant.universe.membership (daily bars <= D-1, leveraged pairs dated causally)
+  universe   quant.universe.membership (daily bars <= D-1, leveraged pairs dated causally)
   inputs     research.serving.tcn_features.compute_tcn_features: 13 cross-sectional spot ranks and
              9 Binance-metrics regime features (row u - 48 h), 24 consecutive hourly rows per origin
   ready      complete window and >= min_cross_section complete windows in the hour
@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from crypto_quant.universe.membership import membership
+from quant.universe.membership import membership
 from paper_trading.market.bars import load_daily, read_bars
 from paper_trading.market.sources import metrics_hourly
 from paper_trading.model.contract import ModelContractError

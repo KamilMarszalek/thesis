@@ -3,7 +3,7 @@
 Tolerances are the ones declared before implementation:
 features bitwise; scores |d| <= 1e-4 and per-hour rank correlation >= 0.9999 (CPU vs the
 archived GPU scores); signals, targets and ledger 1e-12 (bitwise expected); TREND and the
-product 1e-12. Signals and the ledger are held to crypto_quant's batch run of the same session
+product 1e-12. Signals and the ledger are held to quant's batch run of the same session
 (tests/batch_reference.py). The full-period checks (Jan-Oct 2026) are run by
 `python -m paper_trading parity`.
 """
@@ -75,8 +75,8 @@ def test_cpu_scores_match_the_archived_scores(pipeline):
     assert float(corr.min()) >= 0.9999
 
 
-def test_app_replay_equals_the_crypto_quant_batch(tmp_path):
-    """Full application engine on the archived scores vs crypto_quant's batch run of the same session."""
+def test_app_replay_equals_the_quant_batch(tmp_path):
+    """Full application engine on the archived scores vs quant's batch run of the same session."""
     start, end = pd.Timestamp("2026-10-01", tz="UTC"), pd.Timestamp("2026-10-03", tz="UTC")
     scored = ref.scored_tcn()
     orch = run_replay(Settings(var_dir=str(tmp_path)), start, end, db_path=tmp_path / "r.sqlite3", score_override=scored)

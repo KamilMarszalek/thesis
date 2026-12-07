@@ -1,8 +1,8 @@
 """The approved strategy configuration, checked against the production code it runs on.
 
-The strategy is defined by `crypto_quant`. The package's strategy.json records the values it was
+The strategy is defined by `quant`. The package's strategy.json records the values it was
 approved with; this check makes sure the code the application imports still implements exactly
-that configuration. Named constants are compared directly; rules that `crypto_quant` writes as
+that configuration. Named constants are compared directly; rules that `quant` writes as
 arithmetic (quintile legs, tranche offsets, blend ratio) are probed by running them on a tiny
 input. A mismatch is a refusal, never an adaptation.
 """
@@ -12,10 +12,10 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from crypto_quant.execution.book_tracking import HOURLY_TURNOVER_CAP, ONE_WAY_FEE
-from crypto_quant.portfolio.sleeves import persistence, trend
-from crypto_quant.portfolio.sleeves.sizing import size_target
-from crypto_quant.portfolio.sleeves.xsec_weights import TargetWeights, blend_targets, desired_futures
+from quant.execution.book_tracking import HOURLY_TURNOVER_CAP, ONE_WAY_FEE
+from quant.portfolio.sleeves import persistence, trend
+from quant.portfolio.sleeves.sizing import size_target
+from quant.portfolio.sleeves.xsec_weights import TargetWeights, blend_targets, desired_futures
 from paper_trading.model.contract import ModelContractError
 
 EXECUTION_VARIANT = "SP550_C12_C13_OBSERVED_FUNDING"

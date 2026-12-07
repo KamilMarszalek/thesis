@@ -10,37 +10,34 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from fractions import Fraction
-from math import exp, expm1, isclose, isfinite, log, log1p
+from math import expm1, isclose, isfinite, log, log1p
 
 import numpy as np
 import pandas as pd
 
-from crypto_quant.accounting.capital_account import AccountInstrument, AccountState, RiskPolicy
-from crypto_quant.execution.capital_replay import (
+from quant.accounting.capital_account import AccountInstrument, AccountState, RiskPolicy
+from quant.execution.capital_replay import (
     CapitalReplay,
     CapitalTarget,
     HistoricalScenario,
     replay_capital_account,
 )
-from crypto_quant.execution.fill_replay import ExecutionPolicy, Side
-from crypto_quant.execution.instruments import CatalogRecord, InstrumentIdentity
-from crypto_quant.portfolio.sleeves.persistence import FoldSchedule
-from crypto_quant.provenance.observations import (
+from quant.execution.fill_replay import ExecutionPolicy, Side
+from quant.execution.instruments import CatalogRecord, InstrumentIdentity
+from quant.portfolio.sleeves.persistence import HOUR, FoldSchedule
+from quant.provenance.observations import (
     MeasurementKind,
     ObservationKey,
     ObservationStatus,
     provenance_id,
 )
-from crypto_quant.provenance.receipt_ledger import CaptureLedger, LedgerCheckpoint
-from crypto_quant.verification.contracts import (
+from quant.provenance.receipt_ledger import CaptureLedger, LedgerCheckpoint
+from quant.verification.contracts import (
     Check,
     FoldScope,
     VerificationReport,
     VerificationScope,
 )
-from research.serving.inference import HOUR, LoadedLSTM, LSTMPrediction, checkpoint_sha256
-from research.serving.model_capital import BandedLongFlatPolicy, ModelCapitalRun
-from research.serving.pit import prepare_verified_technical_lstm_input, scaler_sha256
 from research.serving.sp550_scenario import (
     CATALOG,
     Reference,
@@ -158,7 +155,7 @@ def _trade(
 
 
 def _fill_checks(replay: CapitalReplay) -> tuple[Check, ...]:
-    from crypto_quant.execution.executable_market import execution_context
+    from quant.execution.executable_market import execution_context
 
     attached = {row.fill.fill_id: row for row in replay.execution.orders if row.fill is not None}
     prior: dict[InstrumentIdentity, tuple[Fraction, str]] = {}
@@ -614,183 +611,6 @@ def verify_financial_route(
         scenario,
     )
     return _report(evidence, "FINANCE", "n/a", _verified_finance(replay, targets, evidence), replay)
-
-
-def _numpy_lstm(model: LoadedLSTM, batch: np.ndarray) -> float:
-    # Independent gate-by-gate float64 oracle based on the sealed W9.6A review.
-    state = {
-        name: tensor.detach().numpy().astype(np.float64)
-        for name, tensor in model._model.state_dict().items()
-    }
-    sequence = batch.astype(np.float64)[0]
-    for k in range(model.binding.num_layers):
-        w_ih = state[f"lstm.weight_ih_l{k}"]
-        w_hh = state[f"lstm.weight_hh_l{k}"]
-        b = state[f"lstm.bias_ih_l{k}"] + state[f"lstm.bias_hh_l{k}"]
-        hidden = np.zeros(w_hh.shape[1])
-        cell = np.zeros_like(hidden)
-        rows = []
-        for value in sequence:
-            i, f, g, o = np.split(w_ih @ value + w_hh @ hidden + b, 4)
-            i, f, o = (1 / (1 + np.exp(-val)) for val in (i, f, o))
-            cell = f * cell + i * np.tanh(g)
-            hidden = o * np.tanh(cell)
-            rows.append(hidden)
-        sequence = np.stack(rows)
-    return float((state["fc.weight"] @ sequence[-1] + state["fc.bias"])[0])
-
-
-def _lstmprediction(
-    pred: LSTMPrediction,
-    model: LoadedLSTM,
-    origin: pd.Timestamp,
-    cutoff: pd.Timestamp,
-    instrument_id: str,
-    evidence: FinancialEvidence,
-) -> bool:
-    binding = model.binding
-    ledger, checkpoint = evidence.ledger, evidence.checkpoint
-    snapshot = ledger.open_snapshot(checkpoint)
-    activation = snapshot.require_observation(binding.activation_key, cutoff)
-    if activation.value != binding.activation_value or origin + HOUR > cutoff:
-        return False
-    start = origin - (binding.history_bars - 1) * HOUR
-    batch = prepare_verified_technical_lstm_input(
-        ledger=ledger,
-        checkpoint=checkpoint,
-        source_id=binding.source_id,
-        instrument_id=instrument_id,
-        history_start=start,
-        origin=origin,
-        cutoff=cutoff,
-        bundle=model.scaler,
-        expected_scaler_sha256=binding.scaler_sha256,
-        sequence_length=binding.sequence_length,
-    )
-    sources = tuple(
-        snapshot.require_observation(ObservationKey(binding.source_id, instrument_id, slot), cutoff)
-        for slot in pd.date_range(start, origin, freq=HOUR)
-    )
-    clocks = [row.strictly_available_at for row in (*sources, activation)]
-    if any(clock is None or clock > cutoff for clock in clocks):
-        return False
-    actual = _numpy_lstm(model, batch.batch)
-    if not isclose(actual, pred.logit, abs_tol=2e-6, rel_tol=2e-7):
-        return False
-    p = 1 / (1 + exp(-pred.logit)) if pred.logit >= -700 else 0.0
-    availability = cutoff + pd.Timedelta(binding.inference_latency_ns, unit="ns")
-    reconstructed = LSTMPrediction(
-        binding.binding_id,
-        binding.checkpoint_sha256,
-        activation.binding_id,
-        instrument_id,
-        origin,
-        cutoff,
-        max(clock for clock in clocks if clock is not None),
-        availability,
-        batch.binding_id,
-        batch.temporal_binding_id,
-        batch.tensor_sha256,
-        batch.features_sha256,
-        checkpoint.position,
-        checkpoint.head_sha256,
-        provenance_id({"sources": [row.binding_id for row in sources]}),
-        len(sources),
-        binding.output_semantics,
-        pred.logit,
-        p,
-    )
-    return reconstructed == pred
-
-
-def verify_lstm_pipeline(
-    result: ModelCapitalRun,
-    *,
-    model: LoadedLSTM,
-    policy: BandedLongFlatPolicy,
-    ledger: CaptureLedger,
-    checkpoint: LedgerCheckpoint,
-    origins: tuple[pd.Timestamp, ...],
-    roster: Mapping[str, AccountInstrument],
-    catalog_source_id: str,
-    catalog_records: tuple[CatalogRecord, ...],
-    execution_policy: ExecutionPolicy,
-    risk_policy: RiskPolicy,
-    book_scope_id: str,
-    valuation_times: tuple[pd.Timestamp, ...],
-    funding_edges: tuple[pd.Timestamp, ...],
-) -> VerificationReport:
-    """Authenticate and recompute the W9.6A input, inference, allocation and financial path."""
-    evidence = FinancialEvidence(
-        ledger,
-        checkpoint,
-        roster,
-        catalog_source_id,
-        catalog_records,
-        execution_policy,
-        risk_policy,
-        book_scope_id,
-        valuation_times,
-        funding_edges,
-    )
-    checks: list[Check] = []
-    capital: list[CapitalTarget] = []
-    try:
-        binding = model.binding
-        identity = (
-            result.model_binding_id == binding.binding_id
-            and result.policy_id == policy.policy_id
-            and result.runtime_receipt == model.runtime.receipt()
-            and scaler_sha256(model.scaler) == binding.scaler_sha256
-            and checkpoint_sha256(
-                binding.architecture, binding.input_size, model._model.state_dict()
-            )
-            == binding.checkpoint_sha256
-        )
-        checks.append(_check("lstm.model_runtime_and_checkpoint", identity))
-        expected = [(stamp, symbol) for stamp in origins for symbol in sorted(roster)]
-        population = len(expected) == len(result.predictions) == len(result.targets)
-        checks.append(_check("lstm.population", population, len(expected)))
-        previous: dict[str, tuple[bool, str]] = {}
-        for (origin, symbol), prediction, target in zip(
-            expected, result.predictions, result.targets, strict=False
-        ):
-            route = roster[symbol].route
-            cutoff = origin + HOUR + pd.Timedelta(policy.cutoff_delay_ns, unit="ns")
-            valid = _lstmprediction(
-                prediction, model, origin, cutoff, route.signal.instrument_id, evidence
-            )
-            checks.append(
-                _check("lstm.verified_input_and_numpy_forward", valid, 1, f"{symbol} {origin}")
-            )
-            signal = (
-                "ENTER"
-                if prediction.probability >= policy.p_hi
-                else ("EXIT" if prediction.probability <= policy.p_lo else "HOLD")
-            )
-            prior = previous.get(symbol)
-            held = signal == "ENTER" or (signal == "HOLD" and prior is not None and prior[0])
-            weight = policy.long_weight if held else ZERO
-            executable = (route.execution or route.signal).instrument_id
-            selected = (
-                target.prediction == prediction
-                and target.symbol == symbol
-                and target.execution_instrument_id == executable
-                and target.signal.value == signal
-                and target.long == held
-                and target.weight == weight
-                and target.policy_id == policy.policy_id
-                and target.previous_target_id == (prior[1] if prior is not None else None)
-            )
-            checks.append(_check("lstm.signal_and_target", selected, 1, f"{symbol} {origin}"))
-            stamp = prediction.available_at
-            capital.append(CapitalTarget(target.target_id, symbol, stamp, stamp, weight))
-            previous[symbol] = held, target.target_id
-        if population:
-            checks.extend(_verified_finance(result.replay, tuple(capital), evidence))
-    except (AttributeError, KeyError, ValueError, ArithmeticError) as error:
-        checks.append(_check("lstm.valid_evidence_and_output", False, detail=str(error)))
-    return _report(evidence, "LSTM", model.binding.model_id, tuple(checks), result.replay)
 
 
 def _functional_tcn(model: LoadedTCN, values: np.ndarray) -> np.ndarray:

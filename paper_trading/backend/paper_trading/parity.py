@@ -1,7 +1,7 @@
 """Backtest / live parity, stages P1-P7 (tolerances in TOL, fixed before implementation).
 
 Features and scores (P1, P2) are compared with the archived TCN_L24 inputs and predictions. The
-strategy (P3, P4) and the application's replays (P5) are held to crypto_quant's own batch run over
+strategy (P3, P4) and the application's replays (P5) are held to quant's own batch run over
 the same session (tests/batch_reference.py); the superseded TCN_L24_CAUSAL_EXECUTION_V1 artefacts
 are reported alongside, not required (P4_V1). TREND and the product (P6, P7) are compared with the
 recorded daily returns. The evidence is written as JSON. Read-only with respect to the research data: it only reads archives and
@@ -119,7 +119,7 @@ def run_engines(scored, prices, observations, start, end):
     u - 1 and u. `scored`: index timestamp; symbol, score, return_168h_rank. `prices`: closes by
     symbol on the hourly grid [start - 73 h, end).
     """
-    from crypto_quant.accounting.funding.observed import ObservedFunding
+    from quant.accounting.funding.observed import ObservedFunding
 
     from paper_trading.strategy.book import PaperBook
     from paper_trading.strategy.signals import PortfolioEngine, SignalEngine
@@ -259,9 +259,9 @@ def stage_p3_p4(ref, start=None, end=None):
     v1 = _versus_v1(ref, EngineRun(continuous.blended, {}, continuous.ledger), start, end)
     scope = f"{start} .. {end}, every hour, {len(sessions)} monthly sessions (each starts flat after a 73 h warm-up)"
     return {
-        "P3": dict(status="PASS" if p3_pass else "FAIL", reference="crypto_quant batch (prepare_futures over the session fold)",
+        "P3": dict(status="PASS" if p3_pass else "FAIL", reference="quant batch (prepare_futures over the session fold)",
                    scope=scope, tolerance=TOL["P3"], **signals),
-        "P4": dict(status="PASS" if p4_pass else "FAIL", reference="crypto_quant batch (book_replay.replay + ObservedFunding)",
+        "P4": dict(status="PASS" if p4_pass else "FAIL", reference="quant batch (book_replay.replay + ObservedFunding)",
                    scope=scope, tolerance=TOL["P4"], target_max_abs=target_diff,
                    hours=int(len(combined.ledger)), forced_exits=int(combined.ledger.forced_exits.sum()), columns=ledger,
                    sessions=sessions, seconds=round(time.monotonic() - t0, 1)),
@@ -278,14 +278,14 @@ def _versus_v1(ref, engines, start, end):
     common = engines.ledger.index.intersection(ledger.index)
     return dict(
         status="REPORTED",
-        criterion="V1 broke score ties by unstable-sort row order and held unpriced names; crypto_quant takes the "
-                  "alphabetically first symbol (SP550_B1_CAUSAL_ASOF_TIES_V1) and exits unpriced names (C13). Compared: the crypto_quant batch over one continuous session "
+        criterion="V1 broke score ties by unstable-sort row order and held unpriced names; quant takes the "
+                  "alphabetically first symbol (SP550_B1_CAUSAL_ASOF_TIES_V1) and exits unpriced names (C13). Compared: the quant batch over one continuous session "
                   "[start, end), which P3/P4 show equal to the application's engines. Differences follow from "
                   "those rules.",
         signals=compare_blended(engines.blended, blended[["timestamp", "symbol", "w_x7", "w_b3", "weight"]]),
         ledger=compare_ledgers(engines.ledger.loc[common], ledger.loc[common],
                                [c for c in LEDGER_COLUMNS if c in ledger.columns]),
-        net_return_cumulative_crypto_quant=float(engines.ledger.net_return.sum()),
+        net_return_cumulative_quant=float(engines.ledger.net_return.sum()),
         net_return_cumulative_v1=float(ledger.net_return.sum()),
     )
 

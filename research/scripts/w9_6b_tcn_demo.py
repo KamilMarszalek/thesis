@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from crypto_quant.execution.instruments import (
+from quant.execution.instruments import (
     InstrumentIdentity,
     InstrumentMapping,
     InstrumentMetadata,
@@ -25,9 +25,9 @@ from crypto_quant.execution.instruments import (
     Payoff,
     QuantityUnit,
 )
-from crypto_quant.portfolio.sleeves.persistence import HOUR, FoldSchedule
-from crypto_quant.provenance.observations import MeasurementKind, ObservationKey
-from crypto_quant.provenance.receipt_ledger import LedgerCheckpoint, observation_payload
+from quant.portfolio.sleeves.persistence import HOUR, FoldSchedule
+from quant.provenance.observations import MeasurementKind, ObservationKey
+from quant.provenance.receipt_ledger import LedgerCheckpoint, observation_payload
 from research.scripts.w9_5b_capital_demo import CapitalScenario, at, describe, hours
 from research.serving.integrated_verification import report_summary, verify_tcn_pipeline
 from research.serving.tcn_capital import (

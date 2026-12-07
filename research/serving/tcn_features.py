@@ -11,7 +11,7 @@ from hashlib import sha256
 import numpy as np
 import pandas as pd
 
-from crypto_quant.provenance.observations import (
+from quant.provenance.observations import (
     MeasurementKind,
     ObservationKey,
     ObservationStatus,
@@ -19,7 +19,7 @@ from crypto_quant.provenance.observations import (
     require_identifier,
     utc_timestamp,
 )
-from crypto_quant.provenance.receipt_ledger import LedgerSnapshot
+from quant.provenance.receipt_ledger import LedgerSnapshot
 
 HOUR = pd.Timedelta(hours=1)
 DAY = pd.Timedelta(days=1)

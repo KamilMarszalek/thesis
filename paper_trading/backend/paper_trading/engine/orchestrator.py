@@ -30,7 +30,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from crypto_quant.portfolio.sleeves.persistence import WINDOW_HOURS
+from quant.portfolio.sleeves.persistence import WINDOW_HOURS
 from paper_trading import shared_code
 from paper_trading.market.reader import MarketReader
 from paper_trading.model.package import build_model, load_package

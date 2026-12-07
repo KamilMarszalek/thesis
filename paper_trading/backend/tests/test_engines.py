@@ -1,10 +1,10 @@
-"""The application's hour-by-hour engines == crypto_quant's batch run of the same session (synthetic)."""
+"""The application's hour-by-hour engines == quant's batch run of the same session (synthetic)."""
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from crypto_quant.accounting.funding.observed import ObservedFunding
+from quant.accounting.funding.observed import ObservedFunding
 from paper_trading.parity import run_engines
 from paper_trading.strategy.book import PaperBook
 from tests import batch_reference
@@ -43,7 +43,7 @@ def _replay(desired, prices, observations):
     return batch_reference._ledger(replay, desired, observations)
 
 
-def test_engines_equal_the_crypto_quant_batch(synthetic):
+def test_engines_equal_the_quant_batch(synthetic):
     world, prices, observations = synthetic
     batch = batch_reference.run(world.scores, prices, observations, world.start, world.end)
     engines = run_engines(world.scores, prices, observations, world.start, world.end)

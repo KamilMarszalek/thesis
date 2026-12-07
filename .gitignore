@@ -5,27 +5,25 @@ raw/
 *.parquet
 .flake8
 .vscode/
-**/target/
-research.egg-info/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+build/
+dist/
 
 data/raw/
 data/processed/
 data/features/
-data/labeled/
 
 artifacts/models/
-artifacts/scalers/
-artifacts/bundles/
 artifacts/predictions/
 artifacts/reports/
 artifacts/backtests*/
-artifacts/ci/
-artifacts/walkforward/
 
 .superpowers/
 docs/
 
 *.zip
 *.part
-*.onnx
 *.pt

@@ -10,7 +10,7 @@ services:
       context: .
       dockerfile: backend/Dockerfile
       additional_contexts:
-        src: ../src
+        quant: ../quant
         research: ../research
     environment:
       PT_INITIAL_CAPITAL: ${PT_INITIAL_CAPITAL:-10000}

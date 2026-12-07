@@ -8,19 +8,19 @@ from pathlib import Path
 
 import pandas as pd
 
-from crypto_quant.accounting.capital_account import (
+from quant.accounting.capital_account import (
     AccountInstrument,
     RiskPolicy,
     reference_mark_payload,
 )
-from crypto_quant.accounting.funding.verified_funding import FundingObservation, FundingScope
-from crypto_quant.execution.capital_replay import (
+from quant.accounting.funding.verified_funding import FundingObservation, FundingScope
+from quant.execution.capital_replay import (
     CapitalReplay,
     CapitalTarget,
     HistoricalScenario,
     replay_capital_account,
 )
-from crypto_quant.execution.executable_market import (
+from quant.execution.executable_market import (
     SCENARIO_QUOTE_SCHEMA,
     SCENARIO_TERMS_SCHEMA,
     check_decimal,
@@ -28,8 +28,8 @@ from crypto_quant.execution.executable_market import (
     execution_context,
     floor_step,
 )
-from crypto_quant.execution.fill_replay import ExecutionPolicy
-from crypto_quant.execution.instruments import (
+from quant.execution.fill_replay import ExecutionPolicy
+from quant.execution.instruments import (
     CatalogRecord,
     InstrumentIdentity,
     InstrumentMapping,
@@ -39,8 +39,8 @@ from crypto_quant.execution.instruments import (
     Payoff,
     QuantityUnit,
 )
-from crypto_quant.provenance.observations import MeasurementKind, ObservationKey, provenance_id
-from crypto_quant.provenance.receipt_ledger import (
+from quant.provenance.observations import MeasurementKind, ObservationKey, provenance_id
+from quant.provenance.receipt_ledger import (
     CaptureLedger,
     CaptureTrust,
     Delivery,

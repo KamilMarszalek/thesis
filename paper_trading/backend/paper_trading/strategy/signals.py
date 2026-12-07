@@ -1,4 +1,4 @@
-"""Signal Engine and Portfolio Engine: the crypto_quant SP550 target chain, one origin at a time.
+"""Signal Engine and Portfolio Engine: the quant SP550 target chain, one origin at a time.
 
 A live session is one growing fold that starts at the first warm-up hour (the anchor). Scores of
 every hour enter a session table. Origin t is finalized at t + 2 h, once the perpetual closes of
@@ -17,10 +17,10 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from crypto_quant.portfolio.sleeves.b3_signals import weights_from_anchors
-from crypto_quant.portfolio.sleeves.persistence import FoldSchedule
-from crypto_quant.portfolio.sleeves.sizing import size_target
-from crypto_quant.portfolio.sleeves.xsec_weights import (
+from quant.portfolio.sleeves.b3_signals import weights_from_anchors
+from quant.portfolio.sleeves.persistence import FoldSchedule
+from quant.portfolio.sleeves.sizing import size_target
+from quant.portfolio.sleeves.xsec_weights import (
     _TARGET_INDEX,
     FuturesSupport,
     TargetWeights,

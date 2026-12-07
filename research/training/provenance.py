@@ -1,4 +1,4 @@
-"""Fit receipt inputs for the canonical LSTM route."""
+"""Deterministic fit and tensor provenance utilities."""
 
 import hashlib
 import json

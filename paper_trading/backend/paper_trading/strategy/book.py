@@ -1,6 +1,6 @@
 """Paper Execution Engine: one hourly step of the SP550 tracked book, with persistent state.
 
-The arithmetic is `crypto_quant.execution.book_tracking.track_hour`, the C13 step: P&L of the
+The arithmetic is `quant.execution.book_tracking.track_hour`, the C13 step: P&L of the
 carried quantity from the previous mark, a forced exit (at the last mark, fee-bearing, outside
 the cap) of every held name without a valid close, then trades towards the desired weights
 limited to 24 one-way turnovers a year. Funding is `ObservedFunding` on a one-row grid: the
@@ -18,8 +18,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from crypto_quant.accounting.funding.observed import COMPLETE
-from crypto_quant.execution.book_tracking import HOURLY_TURNOVER_CAP, ONE_WAY_FEE, track_hour
+from quant.accounting.funding.observed import COMPLETE
+from quant.execution.book_tracking import HOURLY_TURNOVER_CAP, ONE_WAY_FEE, track_hour
 
 EPSILON = 1e-12
 BUDGET = HOURLY_TURNOVER_CAP
