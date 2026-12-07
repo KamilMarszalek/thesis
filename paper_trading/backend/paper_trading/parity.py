@@ -1,4 +1,4 @@
-"""Backtest / live parity (stages P1-P7 of docs/IMPLEMENTATION_PLAN.md section 4).
+"""Backtest / live parity, stages P1-P7 (tolerances in TOL, fixed before implementation).
 
 Features and scores (P1, P2) are compared with the archived TCN_L24 inputs and predictions. The
 strategy (P3, P4) and the application's replays (P5) are held to crypto_quant's own batch run over
@@ -7,7 +7,7 @@ are reported alongside, not required (P4_V1). TREND and the product (P6, P7) are
 recorded daily returns. The evidence is written as JSON. Read-only with respect to the research data: it only reads archives and
 artefacts, and writes to the output path given.
 
-  python -m paper_trading parity --out ../docs/evidence/parity.json \
+  python -m paper_trading parity --out ../var/evidence/parity.json \
       [--archive-db ../var/replay/replay_2026-10_archive.sqlite3] \
       [--model-db ../var/replay/replay_2026-10_model.sqlite3] [--stages P1,P2,P3P4,P5,P6P7]
 """

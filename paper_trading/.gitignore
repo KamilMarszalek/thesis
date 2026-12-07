@@ -12,5 +12,3 @@ frontend/playwright-report/
 frontend/node_modules/.tmp/
 # Model checkpoint is part of the frozen package (root .gitignore ignores *.pt)
 !model_packages/**/checkpoint.pt
-# App reports and screenshots are tracked (root .gitignore ignores docs/)
-!docs/

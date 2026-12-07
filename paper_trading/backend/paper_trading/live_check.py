@@ -9,7 +9,7 @@ same pipeline and package, scores them, and compares with what the live process 
 * rows of the live store that are at or before an hour but were received after that hour's cycle
   started ("late rows") are counted: they are the only legitimate source of a difference.
 
-  python -m paper_trading live-check --db ../var/live/paper_trading.sqlite3 --out ../docs/evidence/live_check.json
+  python -m paper_trading live-check --db ../var/live/paper_trading.sqlite3 --out ../var/evidence/live_check.json
 """
 
 import json

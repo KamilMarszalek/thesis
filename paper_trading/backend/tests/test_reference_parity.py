@@ -1,6 +1,6 @@
 """Backtest / live parity on the real archives (skipped when the research data is absent).
 
-Tolerances are the ones declared before implementation in docs/IMPLEMENTATION_PLAN.md:
+Tolerances are the ones declared before implementation:
 features bitwise; scores |d| <= 1e-4 and per-hour rank correlation >= 0.9999 (CPU vs the
 archived GPU scores); signals, targets and ledger 1e-12 (bitwise expected); TREND and the
 product 1e-12. Signals and the ledger are held to crypto_quant's batch run of the same session
