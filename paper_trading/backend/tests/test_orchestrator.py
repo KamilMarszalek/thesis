@@ -42,6 +42,7 @@ def test_warm_up_then_cycles(world, tmp_path):
     cycles = orch.db.frame("SELECT * FROM cycles WHERE kind = 'REPLAY' ORDER BY stamp")
     assert len(cycles) == 30 and cycles.cycle_id.is_unique
     assert cycles.cycle_id.iloc[0] == f"{sid}:{world.start.strftime('%Y-%m-%dT%H:%M:%SZ')}"
+    assert cycles.reason.tolist() == [r["reason"] for r in results]  # what the UI shows
     # decisions first trade at row u + 2 (sleeves of 12 decisions, mean of u-13 .. u-2)
     ledger = orch.db.frame(LEDGER)
     assert ledger.traded.iloc[:2].abs().sum() == 0 and ledger.traded.iloc[2:].abs().sum() > 0

@@ -432,6 +432,8 @@ class Orchestrator:
             else:
                 decision = StampDecision(origin, None, pd.Series(dtype=float), "BEFORE_SESSION")
             applied = self.state != "PAUSED" and origin >= self.session.start  # risk halt: recorded, not traded
+            # a pre-session origin is not applied either, but it is not a halt
+            reason = decision.reason if applied or origin < self.session.start else "PAUSED"
             if applied:
                 self.portfolio.add(origin, decision.weights)
             self._record_decision(conn, origin, decision, applied)
@@ -454,7 +456,7 @@ class Orchestrator:
                  None if batch is None else int(batch.origins.ready.sum()), int(len(scored)),
                  int((decision.weights != 0).sum()),
                  int(step.row["filled_orders"] + step.row["blocked_orders"]),
-                 decision.reason if applied else "PAUSED", None, dumps(details)),
+                 reason, None, dumps(details)),
             )
             conn.execute(
                 "INSERT OR REPLACE INTO book_state VALUES (?,?,?)", (sid, iso(stamp), dumps(self.book.state())),
