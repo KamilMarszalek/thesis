@@ -2297,10 +2297,11 @@
             "type": "object",
             "title": "Strategy"
           },
-          "vendor": {
+          "shared_code": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Vendor"
+            "title": "Shared Code",
+            "description": "SHA-256 (LF-normalised) of each production module the strategy imports"
           },
           "inference": {
             "additionalProperties": true,
@@ -2326,7 +2327,7 @@
           "synthetic",
           "provenance",
           "strategy",
-          "vendor",
+          "shared_code",
           "inference"
         ],
         "title": "ModelInfo"

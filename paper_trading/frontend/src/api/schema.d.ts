@@ -865,8 +865,11 @@ export interface components {
             strategy: {
                 [key: string]: unknown;
             };
-            /** Vendor */
-            vendor: {
+            /**
+             * Shared Code
+             * @description SHA-256 (LF-normalised) of each production module the strategy imports
+             */
+            shared_code: {
                 [key: string]: unknown;
             };
             /** Inference */

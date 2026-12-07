@@ -18,6 +18,8 @@ const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'danger' | '
   FILLED: { label: 'filled', tone: 'ok' },
   PARTIAL: { label: 'partly filled', tone: 'warn' },
   BLOCKED: { label: 'blocked, no price', tone: 'danger' },
+  FORCED_EXIT: { label: 'forced exit, no price', tone: 'warn' },
+  MISSED: { label: 'missed, data after deadline', tone: 'neutral' },
 }
 
 const orderColumns = [
