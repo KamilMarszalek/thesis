@@ -59,9 +59,8 @@ def test_valid_routes_pass_through_the_actual_verifier(tcn):
     assert tcn["incomplete"].replay.performance.total_return is None
 
 
-def _tcn_mutations(tcn) -> Iterator[tuple[str, Any, dict[str, Any]]]:
+def _tcn_model_and_input_mutations(tcn) -> Iterator[tuple[str, Any, dict[str, Any]]]:
     result = tcn["baseline"]
-    book = result.target_book
     first = result.predictions[0]
     batch = result.inputs[-1]
     for label, updates in (
@@ -91,6 +90,11 @@ def _tcn_mutations(tcn) -> Iterator[tuple[str, Any, dict[str, Any]]]:
         {},
     )
     yield "wrong model or checkpoint", result, {"reverse": True}
+
+
+def _tcn_allocation_and_replay_mutations(tcn) -> Iterator[tuple[str, Any, dict[str, Any]]]:
+    result = tcn["baseline"]
+    book = result.target_book
     members = book.support.members.copy()
     stamp = members.index[np.flatnonzero(members.any(axis=1).to_numpy())[0]]
     name = next(column for column in members.columns if members.loc[stamp, column])
@@ -202,13 +206,21 @@ def _tcn_mutations(tcn) -> Iterator[tuple[str, Any, dict[str, Any]]]:
     )
 
 
-def test_tcn_layer_mutations_are_rejected(tcn):
+def _assert_tcn_mutations_rejected(tcn, mutations: Iterator[tuple[str, Any, dict[str, Any]]]):
     failures = []
-    for label, mutated, options in _tcn_mutations(tcn):
+    for label, mutated, options in mutations:
         report = _verify(tcn, mutated, **options)
         if report.disposition != "FAIL":
             failures.append(label)
     assert not failures, failures
+
+
+def test_tcn_model_and_input_mutations_are_rejected(tcn):
+    _assert_tcn_mutations_rejected(tcn, _tcn_model_and_input_mutations(tcn))
+
+
+def test_tcn_allocation_and_replay_mutations_are_rejected(tcn):
+    _assert_tcn_mutations_rejected(tcn, _tcn_allocation_and_replay_mutations(tcn))
 
 
 def finance_mutations(replay: Any) -> Iterator[tuple[str, Any]]:

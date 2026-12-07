@@ -63,11 +63,28 @@ jobs:
         run: uv sync --locked --dev
 
       - name: Run core, contract, and runtime tests
-        run: uv run pytest tests --ignore-glob='tests/test_w9_6b_*.py'
+        run: uv run pytest -v tests --ignore-glob='tests/test_w9_6b_*.py'
 
   tcn-verification:
-    name: TCN & Integrated Verification
+    name: TCN Verification (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: tcn-capital
+            command: uv run pytest -v tests/test_w9_6b_tcn_capital.py tests/test_w9_6b_integrated_verification.py
+          - shard: sp550-scenario
+            command: uv run pytest -v tests/test_w9_6b_scenario.py tests/test_w9_6b_engine_equivalence.py
+          - shard: adversarial-model
+            command: uv run pytest -v tests/test_w9_6b_adversarial.py -k "valid or model_and_input"
+          - shard: adversarial-allocation
+            command: uv run pytest -v tests/test_w9_6b_adversarial.py -k "allocation_and_replay"
+          - shard: adversarial-finance
+            command: uv run pytest -v tests/test_w9_6b_adversarial.py -k "finance"
+          - shard: causality-smoke
+            command: uv run python research/scripts/w9_6b_tcn_demo.py --names 20
 
     steps:
       - name: Checkout
@@ -86,11 +103,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --dev
 
-      - name: Run TCN, SP550 scenario, and adversarial C16 tests
-        run: uv run pytest tests/test_w9_6b_*.py
-
-      - name: Run deterministic TCN causality smoke proof
-        run: uv run python research/scripts/w9_6b_tcn_demo.py --names 20
+      - name: Run ${{ matrix.shard }}
+        run: ${{ matrix.command }}
 
   packaging:
     name: Packaging & Isolation
