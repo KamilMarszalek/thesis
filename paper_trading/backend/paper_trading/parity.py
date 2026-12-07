@@ -254,7 +254,9 @@ def stage_p3_p4(ref, start=None, end=None):
     p4_pass = all(s["P4"] for s in sessions)
     combined = EngineRun(pd.concat([r.blended for r in runs], ignore_index=True), {},
                          pd.concat([r.ledger for r in runs]))
-    v1 = _versus_v1(ref, combined, start, end)
+    # V1 is one continuous run: compare it with the batch over one session (== the engines by P3/P4)
+    continuous = batch_reference.run(scored, prices, rates, start, end)
+    v1 = _versus_v1(ref, EngineRun(continuous.blended, {}, continuous.ledger), start, end)
     scope = f"{start} .. {end}, every hour, {len(sessions)} monthly sessions (each starts flat after a 73 h warm-up)"
     return {
         "P3": dict(status="PASS" if p3_pass else "FAIL", reference="crypto_quant batch (prepare_futures over the session fold)",
@@ -276,13 +278,14 @@ def _versus_v1(ref, engines, start, end):
     common = engines.ledger.index.intersection(ledger.index)
     return dict(
         status="REPORTED",
-        criterion="V1 broke score ties by symbol and held unpriced names; crypto_quant ranks ties causally and "
-                  "exits unpriced names (C13). V1 is one continuous run; the application's sessions here restart "
-                  "flat each month. Differences follow from those rules.",
+        criterion="V1 broke score ties by unstable-sort row order and held unpriced names; crypto_quant takes the "
+                  "alphabetically first symbol (SP550_B1_CAUSAL_ASOF_TIES_V1) and exits unpriced names (C13). Compared: the crypto_quant batch over one continuous session "
+                  "[start, end), which P3/P4 show equal to the application's engines. Differences follow from "
+                  "those rules.",
         signals=compare_blended(engines.blended, blended[["timestamp", "symbol", "w_x7", "w_b3", "weight"]]),
         ledger=compare_ledgers(engines.ledger.loc[common], ledger.loc[common],
                                [c for c in LEDGER_COLUMNS if c in ledger.columns]),
-        net_return_cumulative_app=float(engines.ledger.net_return.sum()),
+        net_return_cumulative_crypto_quant=float(engines.ledger.net_return.sum()),
         net_return_cumulative_v1=float(ledger.net_return.sum()),
     )
 
