@@ -1,5 +1,7 @@
 """Capital allocation split configuration routes (TCN sleeve vs Trend sleeve)."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Body, HTTPException
 
 from paper_trading.api import schemas as S
@@ -19,7 +21,11 @@ def build_router(runtime, reader):
         current = allocation.in_force(rows, today, default)
         upcoming = allocation.in_force(rows, nxt, default)
         session = reader.session()
-        k0 = float(session["initial_capital"]) if session else float(runtime.settings.initial_capital)
+        k0 = (
+            float(session["initial_capital"])
+            if session
+            else float(runtime.settings.initial_capital)
+        )
         pending = None
         if any(r.effective_day >= iso(nxt) for r in rows) or upcoming != current:
             pending = S.AllocationSplit(tcn=upcoming[0], trend=upcoming[1], effective_day=iso(nxt))
@@ -45,7 +51,9 @@ def build_router(runtime, reader):
             ],
         )
 
-    @router.get("/config/allocation", response_model=S.Envelope[S.AllocationConfig], tags=["configuration"])
+    @router.get(
+        "/config/allocation", response_model=S.Envelope[S.AllocationConfig], tags=["configuration"]
+    )
     def get_allocation():
         return S.Envelope(meta=reader.meta(), data=allocation_view())
 
@@ -54,11 +62,13 @@ def build_router(runtime, reader):
         response_model=S.Envelope[S.AllocationConfig],
         tags=["configuration"],
         responses={
-            409: {"description": "read-only database (replay, demo, archived session) or no session yet"},
+            409: {
+                "description": "read-only database (replay, demo, archived session) or no session yet"
+            },
             422: {"description": "share outside [0, 1]"},
         },
     )
-    def put_allocation(update: S.AllocationUpdate = Body(...)):
+    def put_allocation(update: Annotated[S.AllocationUpdate, Body()]):
         """Set the capital split between the TCN sleeve and the TREND sleeve from the next UTC day.
 
         `tcn_share` in [0, 1]; TREND gets the rest. Setting the split already in force cancels a

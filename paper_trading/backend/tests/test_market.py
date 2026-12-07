@@ -7,7 +7,6 @@ import numpy as np
 import pandas as pd
 import pytest
 import requests
-
 from paper_trading.clock import ManualClock
 from paper_trading.market.acquisition import DataAcquisition
 from paper_trading.market.binance import BinanceClient, BinanceError, SchemaError, validate_klines
@@ -44,8 +43,20 @@ class FakeBinance:
 
     def bar(self, symbol, open_ms):
         price = 100.0 + (open_ms - T0) / H * 0.01 + (hash(symbol) % 7)
-        return [open_ms, f"{price}", f"{price + 1}", f"{price - 1}", f"{price + 0.5}", "10", open_ms + H - 1,
-                "1000", 5, "4", "400", "0"]
+        return [
+            open_ms,
+            f"{price}",
+            f"{price + 1}",
+            f"{price - 1}",
+            f"{price + 0.5}",
+            "10",
+            open_ms + H - 1,
+            "1000",
+            5,
+            "4",
+            "400",
+            "0",
+        ]
 
     def get(self, url, params=None, timeout=None):
         self.calls.append((url, dict(params or {})))
@@ -59,17 +70,47 @@ class FakeBinance:
         headers = {"X-MBX-USED-WEIGHT-1M": str(self.weight)}
         if url.endswith("/klines"):
             start, end, limit = params["startTime"], params["endTime"], params["limit"]
-            last_open = self.now_ms - (self.now_ms % H)  # the in-progress candle is served too, like Binance
+            last_open = self.now_ms - (
+                self.now_ms % H
+            )  # the in-progress candle is served too, like Binance
             opens = range(start - start % H + (H if start % H else 0), min(end, last_open) + 1, H)
-            return Response(200, [self.bar(params["symbol"], o) for o in list(opens)[:limit]], headers)
+            return Response(
+                200, [self.bar(params["symbol"], o) for o in list(opens)[:limit]], headers
+            )
         if url.endswith("/fundingRate"):
             start, end = params["startTime"], params["endTime"]
-            times = [t for t in range(T0, self.now_ms, 8 * H) if start <= t + 1 <= end][: params["limit"]]
-            return Response(200, [{"symbol": params["symbol"], "fundingTime": t + 1, "fundingRate": "0.0001", "markPrice": "1"}
-                                  for t in times], headers)
+            times = [t for t in range(T0, self.now_ms, 8 * H) if start <= t + 1 <= end][
+                : params["limit"]
+            ]
+            return Response(
+                200,
+                [
+                    {
+                        "symbol": params["symbol"],
+                        "fundingTime": t + 1,
+                        "fundingRate": "0.0001",
+                        "markPrice": "1",
+                    }
+                    for t in times
+                ],
+                headers,
+            )
         if url.endswith("/exchangeInfo"):
-            return Response(200, {"symbols": [{"symbol": s, "quoteAsset": "USDT", "status": "TRADING", "contractType": "PERPETUAL"}
-                                              for s in ("AAAUSDT", "BBBUSDT")]}, headers)
+            return Response(
+                200,
+                {
+                    "symbols": [
+                        {
+                            "symbol": s,
+                            "quoteAsset": "USDT",
+                            "status": "TRADING",
+                            "contractType": "PERPETUAL",
+                        }
+                        for s in ("AAAUSDT", "BBBUSDT")
+                    ]
+                },
+                headers,
+            )
         if url.endswith("/fundingInfo"):
             return Response(200, [{"symbol": "BBBUSDT", "fundingIntervalHours": 4}], headers)
         if url.endswith(".zip"):
@@ -77,7 +118,9 @@ class FakeBinance:
                 return Response(404)
             buffer = io.BytesIO()
             with zipfile.ZipFile(buffer, "w") as z:
-                z.writestr("m.csv", "create_time,symbol,sum_open_interest\n2026-11-01 00:05:00,BTCUSDT,1\n")
+                z.writestr(
+                    "m.csv", "create_time,symbol,sum_open_interest\n2026-11-01 00:05:00,BTCUSDT,1\n"
+                )
             return Response(200, content=buffer.getvalue())
         return Response(404)
 
@@ -93,20 +136,43 @@ def test_klines_paginate_and_drop_the_open_candle():
     fake = FakeBinance(hours=2500)
     client = client_for(fake)
     now = pd.Timestamp(fake.now_ms, unit="ms", tz="UTC")
-    bars = client.klines("perp", "AAAUSDT", "1h", pd.Timestamp(T0, unit="ms", tz="UTC"), now.ceil("h") + pd.Timedelta(hours=1),
-                         server_now=now)
+    bars = client.klines(
+        "perp",
+        "AAAUSDT",
+        "1h",
+        pd.Timestamp(T0, unit="ms", tz="UTC"),
+        now.ceil("h") + pd.Timedelta(hours=1),
+        server_now=now,
+    )
     kline_calls = [c for c in fake.calls if c[0].endswith("/klines")]
     assert len(kline_calls) == 2  # 1500 + 1000 rows (perp limit 1500)
     assert len(bars) == 2500 and bars.index.is_monotonic_increasing and bars.index.is_unique
-    assert bars.index[-1] == now.floor("h") - pd.Timedelta(hours=1)  # the running candle is not stored
+    assert bars.index[-1] == now.floor("h") - pd.Timedelta(
+        hours=1
+    )  # the running candle is not stored
     assert bars.index.unit == "ms" and str(bars.index.tz) == "UTC"
-    assert list(bars.columns) == ["open", "high", "low", "close", "volume", "quote_volume", "trades_count",
-                                  "taker_buy_base_vol", "taker_buy_quote_vol"]
+    assert list(bars.columns) == [
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "quote_volume",
+        "trades_count",
+        "taker_buy_base_vol",
+        "taker_buy_quote_vol",
+    ]
 
 
 def test_retries_429_and_5xx_with_backoff_then_succeed():
     sleeps = []
-    fake = FakeBinance(script=[Response(429, headers={"Retry-After": "2"}), Response(503), requests.Timeout("slow")])
+    fake = FakeBinance(
+        script=[
+            Response(429, headers={"Retry-After": "2"}),
+            Response(503),
+            requests.Timeout("slow"),
+        ]
+    )
     client = client_for(fake, sleeps)
     assert client.server_time is not None
     response = client.get("perp", "/fapi/v1/exchangeInfo")
@@ -128,8 +194,13 @@ def test_client_errors_are_not_retried():
     fake = FakeBinance(unknown={"NOPEUSDT"})
     client = client_for(fake)
     with pytest.raises(BinanceError, match="HTTP 400"):
-        client.klines("spot", "NOPEUSDT", "1h", pd.Timestamp(T0, unit="ms", tz="UTC"),
-                      pd.Timestamp(T0 + 5 * H, unit="ms", tz="UTC"))
+        client.klines(
+            "spot",
+            "NOPEUSDT",
+            "1h",
+            pd.Timestamp(T0, unit="ms", tz="UTC"),
+            pd.Timestamp(T0 + 5 * H, unit="ms", tz="UTC"),
+        )
     assert len(fake.calls) == 1
 
 
@@ -157,8 +228,16 @@ def test_kline_schema_validation():
 def test_funding_history_and_vision_metrics():
     fake = FakeBinance(hours=100)
     client = client_for(fake)
-    rows = client.funding_history("AAAUSDT", pd.Timestamp(T0, unit="ms", tz="UTC"), pd.Timestamp(fake.now_ms, unit="ms", tz="UTC"))
-    assert len(rows) == 13 and rows.index.name == "calc_time" and (rows.last_funding_rate == 1e-4).all()
+    rows = client.funding_history(
+        "AAAUSDT",
+        pd.Timestamp(T0, unit="ms", tz="UTC"),
+        pd.Timestamp(fake.now_ms, unit="ms", tz="UTC"),
+    )
+    assert (
+        len(rows) == 13
+        and rows.index.name == "calc_time"
+        and (rows.last_funding_rate == 1e-4).all()
+    )
     content, frame = client.vision_metrics("BTCUSDT", "2026-11-01")
     assert content[:2] == b"PK" and len(frame) == 1
     assert client.vision_metrics("BTCUSDT", "2026-11-03") is None
@@ -166,7 +245,9 @@ def test_funding_history_and_vision_metrics():
 
 # ---------------------------------------------------------------------- store
 def _bars(start, n, shift=0.0):
-    index = pd.DatetimeIndex(pd.date_range(start, periods=n, freq="h", tz="UTC").as_unit("ms"), name="open_time")
+    index = pd.DatetimeIndex(
+        pd.date_range(start, periods=n, freq="h", tz="UTC").as_unit("ms"), name="open_time"
+    )
     return pd.DataFrame({"close": np.arange(n, dtype=float) + shift}, index=index)
 
 
@@ -174,9 +255,17 @@ def test_store_is_append_only_and_counts_conflicts(tmp_path):
     store = LiveStore(tmp_path)
     now = pd.Timestamp("2026-11-02", tz="UTC")
     assert store.append("perp_1h", "AAAUSDT", _bars("2026-11-01", 5), now) == (5, 0)
-    assert store.append("perp_1h", "AAAUSDT", _bars("2026-11-01", 5), now) == (0, 0)  # duplicates ignored
-    added, conflicts = store.append("perp_1h", "AAAUSDT", _bars("2026-11-01 03:00", 4, shift=100.0), now)
-    assert (added, conflicts) == (2, 2)  # 2 new rows; 2 overlapping rows differ: kept as first received
+    assert store.append("perp_1h", "AAAUSDT", _bars("2026-11-01", 5), now) == (
+        0,
+        0,
+    )  # duplicates ignored
+    added, conflicts = store.append(
+        "perp_1h", "AAAUSDT", _bars("2026-11-01 03:00", 4, shift=100.0), now
+    )
+    assert (added, conflicts) == (
+        2,
+        2,
+    )  # 2 new rows; 2 overlapping rows differ: kept as first received
     frame = store.read("perp_1h", "AAAUSDT")
     assert len(frame) == 7 and frame.close.iloc[3] == 3.0 and frame.index.is_monotonic_increasing
     assert "received_at" in frame and not list(tmp_path.rglob("*.tmp"))
@@ -187,8 +276,14 @@ def test_store_is_append_only_and_counts_conflicts(tmp_path):
 def test_acquisition_incremental_sync_and_quality(tmp_path):
     fake = FakeBinance(hours=48, unknown={"BADUSDT"})
     clock = ManualClock(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC"))
-    archives = ArchiveSources(spot_1d=[], spot_1h=[], perp_1h=[], funding=[], metrics=[],
-                              complete_until="2026-11-01T00:00:00Z")
+    archives = ArchiveSources(
+        spot_1d=[],
+        spot_1h=[],
+        perp_1h=[],
+        funding=[],
+        metrics=[],
+        complete_until="2026-11-01T00:00:00Z",
+    )
     acq = DataAcquisition(client_for(fake), LiveStore(tmp_path), archives, clock, workers=2)
     end = clock.now().floor("h")
     report = acq.sync_klines("perp_1h", ["AAAUSDT", "BBBUSDT"], end)
@@ -199,16 +294,22 @@ def test_acquisition_incremental_sync_and_quality(tmp_path):
     assert bad.status == "DEGRADED" and bad.missing == ["BADUSDT"] and bad.errors
     late = acq.sync_klines("perp_1h", ["AAAUSDT"], end + pd.Timedelta(hours=2))
     assert late.status == "STALE" and late.missing == ["AAAUSDT"]
-    funding = acq.sync_funding(["AAAUSDT", "BBBUSDT"], clock.now(), floor=pd.Timestamp("2026-11-01", tz="UTC"))
+    funding = acq.sync_funding(
+        ["AAAUSDT", "BBBUSDT"], clock.now(), floor=pd.Timestamp("2026-11-01", tz="UTC")
+    )
     assert funding.status == "OK" and funding.added_rows == 2 * 7  # settlements at 0, 8, ..., 48 h
     stored = LiveStore(tmp_path).read("funding", "BBBUSDT")
     assert (stored.funding_interval_hours == 4.0).all()  # from fundingInfo; default 8 h otherwise
     assert (LiveStore(tmp_path).read("funding", "AAAUSDT").funding_interval_hours == 8.0).all()
-    metrics = acq.sync_metrics(pd.Timestamp("2026-11-01", tz="UTC"), pd.Timestamp("2026-11-04", tz="UTC"))
+    metrics = acq.sync_metrics(
+        pd.Timestamp("2026-11-01", tz="UTC"), pd.Timestamp("2026-11-04", tz="UTC")
+    )
     assert metrics.status == "STALE" or metrics.status == "DEGRADED"
     assert any(m.endswith("2026-11-03") for m in metrics.missing)
     assert LiveStore(tmp_path).has_metrics("BTCUSDT", pd.Timestamp("2026-11-02"))
-    assert not LiveStore(tmp_path).has_metrics("BTCUSDT", pd.Timestamp("2026-11-04"))  # never past an unpublished day
+    assert not LiveStore(tmp_path).has_metrics(
+        "BTCUSDT", pd.Timestamp("2026-11-04")
+    )  # never past an unpublished day
 
 
 def test_as_of_guard_refuses_reads_past_the_clock(world):
@@ -226,6 +327,8 @@ def test_as_of_guard_refuses_reads_past_the_clock(world):
     with pytest.raises(FutureReadError):
         reader.perp_closes(symbols, [now])  # closes at now + 1h: not yet observable
     with pytest.raises(FutureReadError):
-        market.metrics_snapshots(symbols[0], now - pd.Timedelta(hours=2), now + pd.Timedelta(minutes=5))
+        market.metrics_snapshots(
+            symbols[0], now - pd.Timedelta(hours=2), now + pd.Timedelta(minutes=5)
+        )
     unguarded = MarketReader(DirectoryMarketData(world.settings.archives))
     assert unguarded.perp_closes(symbols, [now]).shape == (1, 3)  # no guard outside replay/tests

@@ -11,15 +11,15 @@ product 1e-12. Signals and the ledger are held to quant's batch run of the same 
 import numpy as np
 import pandas as pd
 import pytest
-
 from paper_trading.engine.replay import run_replay
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.model.package import build_model, load_package
+from paper_trading.parity import compare_blended
 from paper_trading.settings import Settings
 from paper_trading.strategy.features import FeaturePipeline
-from paper_trading.parity import compare_blended
 from paper_trading.strategy.prediction import SCORE, PredictionEngine
 from paper_trading.strategy.trend import TrendEngine
+
 from tests import batch_reference
 from tests import reference as ref
 
@@ -31,14 +31,20 @@ DATA = ref.MAIN / "data/processed/tcn_l24_final"
 def pipeline():
     settings = Settings()
     package = load_package(settings.model_package)
-    return settings, package, FeaturePipeline(DirectoryMarketData(settings.archives), package.manifest)
+    return (
+        settings,
+        package,
+        FeaturePipeline(DirectoryMarketData(settings.archives), package.manifest),
+    )
 
 
 def test_one_hour_features_are_bitwise_the_archive(pipeline):
     _, _, fp = pipeline
     hour = pd.Timestamp("2026-10-15 10:00", tz="UTC")
     batch = fp.build(pd.DatetimeIndex([hour]))
-    rows = pd.read_parquet(DATA / "final_rows.parquet", columns=["timestamp", "symbol", "input_ready"])
+    rows = pd.read_parquet(
+        DATA / "final_rows.parquet", columns=["timestamp", "symbol", "input_ready"]
+    )
     values = np.load(DATA / "final_source_values.npy", mmap_mode="r")
     windows = np.load(DATA / "final_window_indices.npy", mmap_mode="r")
     sel = rows.index[rows.timestamp == hour]
@@ -46,7 +52,9 @@ def test_one_hour_features_are_bitwise_the_archive(pipeline):
     assert archived.symbol.tolist() == batch.origins.symbol.tolist()
     assert (archived.input_ready.to_numpy() == batch.origins.ready.to_numpy()).all()
     expected = values[windows[sel[archived.input_ready.to_numpy()]]]
-    assert batch.x.shape == expected.shape and np.array_equal(batch.x.view(np.uint32), expected.view(np.uint32))
+    assert batch.x.shape == expected.shape and np.array_equal(
+        batch.x.view(np.uint32), expected.view(np.uint32)
+    )
 
 
 def test_day_block_features_equal_per_hour_builds(pipeline):
@@ -57,8 +65,11 @@ def test_day_block_features_equal_per_hour_builds(pipeline):
         single = fp.build(pd.DatetimeIndex([hour]))
         keep = (block.origins.timestamp == hour).to_numpy()
         sliced = block.x[keep[block.origins.ready.to_numpy()]]
-        assert block.origins.loc[keep, ["symbol", "reason", "ready"]].reset_index(drop=True).equals(
-            single.origins[["symbol", "reason", "ready"]].reset_index(drop=True))
+        assert (
+            block.origins.loc[keep, ["symbol", "reason", "ready"]]
+            .reset_index(drop=True)
+            .equals(single.origins[["symbol", "reason", "ready"]].reset_index(drop=True))
+        )
         assert np.array_equal(sliced.view(np.uint32), single.x.view(np.uint32))
 
 
@@ -79,20 +90,44 @@ def test_app_replay_equals_the_quant_batch(tmp_path):
     """Full application engine on the archived scores vs quant's batch run of the same session."""
     start, end = pd.Timestamp("2026-10-01", tz="UTC"), pd.Timestamp("2026-10-03", tz="UTC")
     scored = ref.scored_tcn()
-    orch = run_replay(Settings(var_dir=str(tmp_path)), start, end, db_path=tmp_path / "r.sqlite3", score_override=scored)
+    orch = run_replay(
+        Settings(var_dir=str(tmp_path)),
+        start,
+        end,
+        db_path=tmp_path / "r.sqlite3",
+        score_override=scored,
+    )
     ledger = orch.db.frame("SELECT * FROM ledger ORDER BY stamp")
     prices, rates = ref.market(start - pd.Timedelta(hours=73))
     batch = batch_reference.run(scored[scored.index < end], prices, rates, start, end)
     book = batch.ledger
     assert len(ledger) == len(book) == 48
-    for column in ("price", "funding", "cost", "traded", "forced_traded", "alpha", "gross", "net", "net_return",
-                   "tracking_error", "cash"):
-        np.testing.assert_allclose(ledger[column].to_numpy(dtype=float), book[column].to_numpy(dtype=float),
-                                   rtol=0, atol=1e-12, err_msg=column)
+    for column in (
+        "price",
+        "funding",
+        "cost",
+        "traded",
+        "forced_traded",
+        "alpha",
+        "gross",
+        "net",
+        "net_return",
+        "tracking_error",
+        "cash",
+    ):
+        np.testing.assert_allclose(
+            ledger[column].to_numpy(dtype=float),
+            book[column].to_numpy(dtype=float),
+            rtol=0,
+            atol=1e-12,
+            err_msg=column,
+        )
     for column in ("longs", "shorts", "forced_exits", "filled_orders", "blocked_orders"):
         assert (ledger[column].to_numpy() == book[column].to_numpy()).all(), column
-    weights = orch.db.frame("SELECT stamp, symbol, tcn_weight, momentum_weight, weight FROM signals "
-                            "WHERE weight IS NOT NULL AND weight != 0 AND COALESCE(applied, 1) = 1 ORDER BY stamp, symbol")
+    weights = orch.db.frame(
+        "SELECT stamp, symbol, tcn_weight, momentum_weight, weight FROM signals "
+        "WHERE weight IS NOT NULL AND weight != 0 AND COALESCE(applied, 1) = 1 ORDER BY stamp, symbol"
+    )
     weights.insert(0, "timestamp", pd.to_datetime(weights.pop("stamp"), utc=True))
     report = compare_blended(weights, batch.blended)
     assert report["rows_reference"] > 0 and report["only_app"] == report["only_reference"] == 0
@@ -108,8 +143,12 @@ def test_trend_prefix_equals_the_full_run(pipeline):
     start, cut = pd.Timestamp("2026-08-01", tz="UTC"), pd.Timestamp("2026-09-15", tz="UTC")
     full = engine.run(daily, start, ref.END)
     prefix = engine.run(daily.loc[daily.date < cut], start, cut)
-    np.testing.assert_allclose(prefix.daily.net.to_numpy(), full.daily.net.loc[full.daily.index < cut].to_numpy(),
-                               rtol=0, atol=1e-12)
+    np.testing.assert_allclose(
+        prefix.daily.net.to_numpy(),
+        full.daily.net.loc[full.daily.index < cut].to_numpy(),
+        rtol=0,
+        atol=1e-12,
+    )
 
 
 def test_as_of_guard_on_the_real_feature_pipeline(pipeline):
@@ -118,10 +157,16 @@ def test_as_of_guard_on_the_real_feature_pipeline(pipeline):
 
     settings, package, _ = pipeline
     hour = pd.Timestamp("2026-10-15 10:00", tz="UTC")
-    guarded = FeaturePipeline(DirectoryMarketData(settings.archives, as_of=lambda: hour + pd.Timedelta(hours=1)), package.manifest)
+    guarded = FeaturePipeline(
+        DirectoryMarketData(settings.archives, as_of=lambda: hour + pd.Timedelta(hours=1)),
+        package.manifest,
+    )
     plain = FeaturePipeline(DirectoryMarketData(settings.archives), package.manifest)
     a, b = guarded.build(pd.DatetimeIndex([hour])), plain.build(pd.DatetimeIndex([hour]))
     assert np.array_equal(a.x.view(np.uint32), b.x.view(np.uint32))
-    early = FeaturePipeline(DirectoryMarketData(settings.archives, as_of=lambda: hour + pd.Timedelta(minutes=59)), package.manifest)
+    early = FeaturePipeline(
+        DirectoryMarketData(settings.archives, as_of=lambda: hour + pd.Timedelta(minutes=59)),
+        package.manifest,
+    )
     with pytest.raises(FutureReadError):
         early.build(pd.DatetimeIndex([hour]))

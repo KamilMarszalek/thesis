@@ -50,7 +50,11 @@ def late_rows(market_dir, starts):
     for path in sorted((Path(market_dir) / "spot_1h").glob("*.parquet")):
         frame = pd.read_parquet(path, columns=["received_at"])
         index = frame.index
-        opened = index if isinstance(index, pd.DatetimeIndex) else pd.to_datetime(np.asarray(index), unit="ms", utc=True)
+        opened = (
+            index
+            if isinstance(index, pd.DatetimeIndex)
+            else pd.to_datetime(np.asarray(index), unit="ms", utc=True)
+        )
         received = _utc(frame.received_at).dt.tz_localize(None).to_numpy()  # naive UTC datetime64
         for stamp, started in starts.items():
             mask = np.asarray(opened <= stamp)
@@ -67,11 +71,21 @@ def run(db_path, out, settings):
     package = load_package(settings.model_package)
     market = DirectoryMarketData(settings.archives, live_dir=settings.market_dir)
     pipeline = FeaturePipeline(market, package.manifest)
-    engine = PredictionEngine(build_model(package, threads=settings.torch_threads), package.manifest)
+    engine = PredictionEngine(
+        build_model(package, threads=settings.torch_threads), package.manifest
+    )
 
-    stored = db.frame("SELECT stamp, symbol, score, origin FROM predictions WHERE session_id = ? ORDER BY stamp, symbol", (sid,))
-    origins = db.frame("SELECT stamp, symbol, reason, ready FROM origins WHERE session_id = ? ORDER BY stamp, symbol", (sid,))
-    cycles = db.frame("SELECT stamp, kind, status, started_at FROM cycles WHERE session_id = ?", (sid,))
+    stored = db.frame(
+        "SELECT stamp, symbol, score, origin FROM predictions WHERE session_id = ? ORDER BY stamp, symbol",
+        (sid,),
+    )
+    origins = db.frame(
+        "SELECT stamp, symbol, reason, ready FROM origins WHERE session_id = ? ORDER BY stamp, symbol",
+        (sid,),
+    )
+    cycles = db.frame(
+        "SELECT stamp, kind, status, started_at FROM cycles WHERE session_id = ?", (sid,)
+    )
     for frame in (stored, origins, cycles):
         frame["stamp"] = _utc(frame.stamp)
     cycles["started_at"] = _utc(cycles.started_at)
@@ -81,35 +95,68 @@ def run(db_path, out, settings):
         stamp = pd.Timestamp(stamp)
         batch = pipeline.build(pd.DatetimeIndex([stamp]))
         scored = engine.score(batch)
-        mine_o = batch.origins[["symbol", "reason", "ready"]].sort_values("symbol", ignore_index=True)
-        theirs_o = origins.loc[origins.stamp == stamp, ["symbol", "reason", "ready"]].sort_values("symbol", ignore_index=True)
+        mine_o = batch.origins[["symbol", "reason", "ready"]].sort_values(
+            "symbol", ignore_index=True
+        )
+        theirs_o = origins.loc[origins.stamp == stamp, ["symbol", "reason", "ready"]].sort_values(
+            "symbol", ignore_index=True
+        )
         theirs_o["ready"] = theirs_o.ready.astype(bool)
-        both = scored.merge(stored.loc[stored.stamp == stamp, ["symbol", "score"]], on="symbol", how="outer", indicator=True)
+        both = scored.merge(
+            stored.loc[stored.stamp == stamp, ["symbol", "score"]],
+            on="symbol",
+            how="outer",
+            indicator=True,
+        )
         matched = both[both._merge == "both"]
         diff = np.abs(matched[f"{SCORE}_x"].to_numpy() - matched[f"{SCORE}_y"].to_numpy())
-        hours.append(dict(
-            stamp=stamp.strftime("%Y-%m-%dT%H:%MZ"),
-            origins=int(len(mine_o)), ready=int(mine_o.ready.sum()),
-            origins_equal=bool(mine_o.reset_index(drop=True).equals(theirs_o.reset_index(drop=True))),
-            scores=int(len(matched)), only_recomputed=int((both._merge == "left_only").sum()),
-            only_stored=int((both._merge == "right_only").sum()),
-            max_abs=float(diff.max()) if len(diff) else 0.0,
-            bitwise=bool(len(diff) and np.array_equal(matched[f"{SCORE}_x"].to_numpy(), matched[f"{SCORE}_y"].to_numpy())),
-        ))
+        hours.append(
+            dict(
+                stamp=stamp.strftime("%Y-%m-%dT%H:%MZ"),
+                origins=int(len(mine_o)),
+                ready=int(mine_o.ready.sum()),
+                origins_equal=bool(
+                    mine_o.reset_index(drop=True).equals(theirs_o.reset_index(drop=True))
+                ),
+                scores=int(len(matched)),
+                only_recomputed=int((both._merge == "left_only").sum()),
+                only_stored=int((both._merge == "right_only").sum()),
+                max_abs=float(diff.max()) if len(diff) else 0.0,
+                bitwise=bool(
+                    len(diff)
+                    and np.array_equal(
+                        matched[f"{SCORE}_x"].to_numpy(), matched[f"{SCORE}_y"].to_numpy()
+                    )
+                ),
+            )
+        )
     stamps = [pd.Timestamp(s) for s in sorted(stored.stamp.unique())]
     late, total = late_rows(settings.market_dir, decision_starts(stamps, cycles))
     result = dict(
         generated_at=pd.Timestamp.now(tz="UTC").isoformat(),
-        session_id=sid, session_mode=session["mode"], db=str(db_path),
+        session_id=sid,
+        session_mode=session["mode"],
+        db=str(db_path),
         hours=len(hours),
         hours_by_origin=stored.groupby("origin").stamp.nunique().to_dict(),
         cycle_kinds=cycles.kind.value_counts().to_dict(),
         all_origins_equal=all(h["origins_equal"] for h in hours),
-        all_scores_bitwise=all(h["bitwise"] and not h["only_recomputed"] and not h["only_stored"] for h in hours),
+        all_scores_bitwise=all(
+            h["bitwise"] and not h["only_recomputed"] and not h["only_stored"] for h in hours
+        ),
         max_abs=max((h["max_abs"] for h in hours), default=0.0),
-        late_spot_rows=late, spot_rows_checked=total,
-        status="PASS" if hours and all(h["origins_equal"] and h["bitwise"] and not h["only_recomputed"]
-                                       and not h["only_stored"] for h in hours) else "FAIL",
+        late_spot_rows=late,
+        spot_rows_checked=total,
+        status="PASS"
+        if hours
+        and all(
+            h["origins_equal"]
+            and h["bitwise"]
+            and not h["only_recomputed"]
+            and not h["only_stored"]
+            for h in hours
+        )
+        else "FAIL",
         seconds=round(time.monotonic() - t0, 1),
         per_hour=hours,
     )

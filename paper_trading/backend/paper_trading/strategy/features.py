@@ -86,12 +86,16 @@ class FeaturePipeline:
         """Point-in-time members for every day through `decision_day` (inclusive), from bars < it."""
         decision_day = pd.Timestamp(decision_day).floor("D")
         if decision_day not in self._membership_cache:
-            self._membership_cache = {decision_day: membership(self.daily(decision_day), decision_day)}
+            self._membership_cache = {
+                decision_day: membership(self.daily(decision_day), decision_day)
+            }
         return self._membership_cache[decision_day]
 
     def universe(self, decision_day):
         members = self.membership(decision_day)
-        return members.loc[members.date == pd.Timestamp(decision_day).floor("D")].reset_index(drop=True)
+        return members.loc[members.date == pd.Timestamp(decision_day).floor("D")].reset_index(
+            drop=True
+        )
 
     # ------------------------------------------------------------------ frames
     def frames(self, hours):
@@ -119,7 +123,9 @@ class FeaturePipeline:
         }
         macro = {}
         for key, (symbol, fields) in METRICS.items():
-            snapshots = self.market.metrics_snapshots(symbol, span.macro_hours[0], span.macro_hours[-1] + HOUR)
+            snapshots = self.market.metrics_snapshots(
+                symbol, span.macro_hours[0], span.macro_hours[-1] + HOUR
+            )
             hourly = (
                 pd.DataFrame(columns=list(fields), dtype=float)
                 if snapshots is None
@@ -163,9 +169,9 @@ class FeaturePipeline:
         ranks = features.ranks.loc[
             features.ranks.timestamp.isin(hours), ["timestamp", "symbol", "return_168h_rank"]
         ]
-        ranks = ranks.assign(timestamp=pd.to_datetime(ranks.timestamp, utc=True).dt.as_unit("ns")).reset_index(
-            drop=True
-        )
+        ranks = ranks.assign(
+            timestamp=pd.to_datetime(ranks.timestamp, utc=True).dt.as_unit("ns")
+        ).reset_index(drop=True)
         stats = dict(
             symbols=len(frames.spot),
             origins=int(len(origins)),

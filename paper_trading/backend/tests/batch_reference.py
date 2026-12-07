@@ -63,7 +63,9 @@ def run(scored, prices, observations, start, end):
     frame = session.rename("weight").reset_index()
     for name, part in (("tcn_weight", tcn), ("momentum_weight", momentum)):
         frame = frame.merge(
-            _weights(part, origins).rename(name).reset_index(), on=["timestamp", "symbol"], how="left"
+            _weights(part, origins).rename(name).reset_index(),
+            on=["timestamp", "symbol"],
+            how="left",
         )
     blended_rows = frame[["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"]].fillna(
         {"tcn_weight": 0.0, "momentum_weight": 0.0}

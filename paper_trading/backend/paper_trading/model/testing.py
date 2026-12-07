@@ -18,9 +18,20 @@ from paper_trading.model import architectures
 from paper_trading.model.package import file_sha256
 
 
-def create_synthetic_package(root, *, architecture="mlp_ranker", sequence_length=None, features=None, config=None,
-                             seed=0, strategy_from=None, model_id=None):
-    from paper_trading.strategy import features as pipeline  # local import: avoids a cycle at module import
+def create_synthetic_package(
+    root,
+    *,
+    architecture="mlp_ranker",
+    sequence_length=None,
+    features=None,
+    config=None,
+    seed=0,
+    strategy_from=None,
+    model_id=None,
+):
+    from paper_trading.strategy import (
+        features as pipeline,  # local import: avoids a cycle at module import
+    )
 
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -33,15 +44,24 @@ def create_synthetic_package(root, *, architecture="mlp_ranker", sequence_length
     torch.save(module.state_dict(), checkpoint)
     manifest = {
         "format_version": "1.0",
-        "model_id": model_id or f"SYNTHETIC_{architecture.upper()}_L{sequence_length}_F{len(features)}",
+        "model_id": model_id
+        or f"SYNTHETIC_{architecture.upper()}_L{sequence_length}_F{len(features)}",
         "model_version": "0.0.1-test",
         "display_name": f"Synthetic {architecture} (untrained, test only)",
         "architecture": {"type": architecture, "config": config},
-        "checkpoint": {"path": "checkpoint.pt", "sha256": file_sha256(checkpoint), "format": "torch_state_dict"},
+        "checkpoint": {
+            "path": "checkpoint.pt",
+            "sha256": file_sha256(checkpoint),
+            "format": "torch_state_dict",
+        },
         "sequence_length": sequence_length,
         "features": features,
         "feature_pipeline": {"name": pipeline.PIPELINE[0], "version": pipeline.PIPELINE[1]},
-        "training": {"trained": False, "seed": seed, "note": "random initialisation; not a trained model"},
+        "training": {
+            "trained": False,
+            "seed": seed,
+            "note": "random initialisation; not a trained model",
+        },
         "synthetic": True,
         "provenance": {"created_by": "paper_trading.model.testing.create_synthetic_package"},
     }

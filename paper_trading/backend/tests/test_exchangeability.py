@@ -9,12 +9,10 @@ import json
 
 import numpy as np
 import pytest
-
 from paper_trading.model.contract import ModelContractError
 from paper_trading.model.package import build_model, load_package
 from paper_trading.model.testing import create_synthetic_package
 from paper_trading.strategy.features import FEATURES, FeaturePipeline
-
 
 SYNTHETIC = [
     ("mlp_ranker", 12, FEATURES[:7] + FEATURES[-2:], {"hidden": 16}),
@@ -24,9 +22,18 @@ SYNTHETIC = [
 
 
 @pytest.mark.parametrize("architecture, length, features, config", SYNTHETIC)
-def test_synthetic_packages_satisfy_the_contract(tmp_path, package_path, architecture, length, features, config):
-    path = create_synthetic_package(tmp_path / architecture, architecture=architecture, sequence_length=length,
-                                    features=features, config=config, seed=3, strategy_from=package_path)
+def test_synthetic_packages_satisfy_the_contract(
+    tmp_path, package_path, architecture, length, features, config
+):
+    path = create_synthetic_package(
+        tmp_path / architecture,
+        architecture=architecture,
+        sequence_length=length,
+        features=features,
+        config=config,
+        seed=3,
+        strategy_from=package_path,
+    )
     package = load_package(path)
     assert package.manifest.synthetic is True and package.manifest.training.trained is False
     model = build_model(package)
@@ -41,8 +48,13 @@ def test_synthetic_packages_satisfy_the_contract(tmp_path, package_path, archite
 
 
 def test_a_checkpoint_from_another_shape_is_refused(tmp_path, package_path):
-    path = create_synthetic_package(tmp_path / "p", architecture="mlp_ranker", sequence_length=12, seed=1,
-                                    strategy_from=package_path)
+    path = create_synthetic_package(
+        tmp_path / "p",
+        architecture="mlp_ranker",
+        sequence_length=12,
+        seed=1,
+        strategy_from=package_path,
+    )
     manifest = json.loads((path / "manifest.json").read_text())
     manifest["sequence_length"] = 13
     (path / "manifest.json").write_text(json.dumps(manifest))
@@ -51,10 +63,21 @@ def test_a_checkpoint_from_another_shape_is_refused(tmp_path, package_path):
 
 
 def test_the_pipeline_serves_a_synthetic_package_of_its_own_layout(tmp_path, package_path):
-    path = create_synthetic_package(tmp_path / "own", architecture="mlp_ranker", config={"hidden": 8}, seed=2,
-                                    strategy_from=package_path)
+    path = create_synthetic_package(
+        tmp_path / "own",
+        architecture="mlp_ranker",
+        config={"hidden": 8},
+        seed=2,
+        strategy_from=package_path,
+    )
     FeaturePipeline(market=None, manifest=load_package(path).manifest)
-    other = create_synthetic_package(tmp_path / "other", architecture="mlp_ranker", sequence_length=12,
-                                     config={"hidden": 8}, seed=2, strategy_from=package_path)
+    other = create_synthetic_package(
+        tmp_path / "other",
+        architecture="mlp_ranker",
+        sequence_length=12,
+        config={"hidden": 8},
+        seed=2,
+        strategy_from=package_path,
+    )
     with pytest.raises(ModelContractError, match="sequence length"):
         FeaturePipeline(market=None, manifest=load_package(other).manifest)

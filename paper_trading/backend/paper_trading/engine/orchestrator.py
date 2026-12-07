@@ -159,7 +159,9 @@ class Orchestrator:
                 raise ValueError("session_start must be on the hour")
         anchor = start - CHAIN_WARMUP_HOURS * HOUR
         trend_start = start.ceil("D")
-        session_id = self.settings.session_id or f"S{start:%Y%m%dT%H}Z-{self.package.manifest.model_id[:24]}"
+        session_id = (
+            self.settings.session_id or f"S{start:%Y%m%dT%H}Z-{self.package.manifest.model_id[:24]}"
+        )
         config = {
             "settings": json.loads(self.settings.model_dump_json()),
             "strategy": self.package.strategy,
@@ -186,25 +188,40 @@ class Orchestrator:
             "SESSION_CREATED",
             f"Session {session_id} starts at {start}",
             session_id=session_id,
-            data={"start": iso(start), "chain_anchor": iso(anchor), "trend_start": iso(trend_start)},
+            data={
+                "start": iso(start),
+                "chain_anchor": iso(anchor),
+                "trend_start": iso(trend_start),
+            },
         )
-        return SessionInfo(session_id, start, anchor, trend_start, float(self.settings.initial_capital))
+        return SessionInfo(
+            session_id, start, anchor, trend_start, float(self.settings.initial_capital)
+        )
 
     def _restore(self):
         """Rebuild in-memory engines from persisted SQLite rows (identical order and arithmetic)."""
-        scores, blended, book_state, app_state = self.store.load_restoration(self.session.session_id)
+        scores, blended, book_state, app_state = self.store.load_restoration(
+            self.session.session_id
+        )
         self.signals = SignalEngine(self.session.anchor, self.session.start)
         for stamp, part in scores.groupby("stamp", sort=True):
-            self.signals.add_scores(pd.Timestamp(stamp), part[["symbol", SCORE, "return_168h_rank"]])
+            self.signals.add_scores(
+                pd.Timestamp(stamp), part[["symbol", SCORE, "return_168h_rank"]]
+            )
         self.portfolio = PortfolioEngine(self.session.anchor)
         for stamp, part in blended.groupby("stamp", sort=True):
             self.portfolio.add(
-                pd.Timestamp(stamp), pd.Series(part.weight.to_numpy(dtype=float), index=part.symbol.to_numpy())
+                pd.Timestamp(stamp),
+                pd.Series(part.weight.to_numpy(dtype=float), index=part.symbol.to_numpy()),
             )
         self.book = PaperBook.from_state(book_state) if book_state else PaperBook()
         if app_state and app_state["halted"]:
             self.set_state("PAUSED", "risk halt active (restored)")
-        self._event("INFO", "SESSION_RESTORED", f"Restored {len(scores)} predictions, book at {self.book.last_stamp}")
+        self._event(
+            "INFO",
+            "SESSION_RESTORED",
+            f"Restored {len(scores)} predictions, book at {self.book.last_stamp}",
+        )
 
     # ================================================================== state + events
     def set_state(self, state, reason=None):
@@ -217,7 +234,11 @@ class Orchestrator:
         with self.db.transaction() as conn:
             self.store.update_state(conn, self.session.session_id, state, reason, self.clock.now())
         if changed:
-            level = "WARNING" if state in ("DEGRADED", "PAUSED") else ("ERROR" if state == "ERROR" else "INFO")
+            level = (
+                "WARNING"
+                if state in ("DEGRADED", "PAUSED")
+                else ("ERROR" if state == "ERROR" else "INFO")
+            )
             self._event(level, "STATE", f"{state}: {reason or ''}")
 
     def _event(self, level, kind, message, data=None, session_id=None, conn=None):
@@ -228,13 +249,17 @@ class Orchestrator:
         else:
             with self.db.transaction() as c:
                 self.store.insert_event(c, sid, now, level, kind, message, data)
-        getattr(log, level.lower() if level != "WARNING" else "warning", log.info)("%s %s", kind, message)
+        getattr(log, level.lower() if level != "WARNING" else "warning", log.info)(
+            "%s %s", kind, message
+        )
 
     def heartbeat(self, next_cycle_at=None):
         if self.session is None:
             return
         with self.db.transaction() as conn:
-            self.store.update_heartbeat(conn, self.session.session_id, self.clock.now(), next_cycle_at)
+            self.store.update_heartbeat(
+                conn, self.session.session_id, self.clock.now(), next_cycle_at
+            )
 
     # ================================================================== data
     def ensure_data(self, stamp, require=True):
@@ -251,7 +276,9 @@ class Orchestrator:
         perp_listed = acq.exchange_symbols("perp")
         today = set(members.loc[members.date == stamp.floor("D"), "symbol"])
         perp_symbols = sorted((today & perp_listed) | set(self._held_symbols()))
-        reports.append(acq.sync_klines("perp_1h", perp_symbols, end, floor=self.session.start - 3 * DAY))
+        reports.append(
+            acq.sync_klines("perp_1h", perp_symbols, end, floor=self.session.start - 3 * DAY)
+        )
         reports.append(
             acq.sync_funding(
                 sorted(set(self._held_symbols()) | set(self._target_symbols())),
@@ -284,7 +311,7 @@ class Orchestrator:
         return (names | listed) & listed
 
     def _held_symbols(self):
-        return [s for s, q in zip(self.book.symbols, self.book.quantity) if abs(q) > 0]
+        return [s for s, q in zip(self.book.symbols, self.book.quantity, strict=True) if abs(q) > 0]
 
     def _target_symbols(self):
         return list(self.portfolio.columns)
@@ -295,7 +322,11 @@ class Orchestrator:
         hours = pd.DatetimeIndex(hours)
         if self.score_override is not None:
             frame = self.score_override
-            part = frame.loc[frame.index.isin(hours)].reset_index().rename(columns={"index": "timestamp"})
+            part = (
+                frame.loc[frame.index.isin(hours)]
+                .reset_index()
+                .rename(columns={"index": "timestamp"})
+            )
             return part, None
         batch = self._features(hours)
         return self.prediction.score(batch), batch
@@ -319,7 +350,10 @@ class Orchestrator:
     def warm_up(self):
         """Score the 73 pre-session hours required to initialize 72-hour signal persistence."""
         start, anchor = self.session.start, self.session.anchor
-        if self.store.count_warmup_hours(self.session.session_id, start) >= CHAIN_WARMUP_HOURS or self.book.last_stamp is not None:
+        if (
+            self.store.count_warmup_hours(self.session.session_id, start) >= CHAIN_WARMUP_HOURS
+            or self.book.last_stamp is not None
+        ):
             return
         self.set_state("WARMING_UP", f"scoring {CHAIN_WARMUP_HOURS} h of history from {anchor}")
         hours = pd.date_range(anchor, start, freq="h", inclusive="left", tz="UTC")
@@ -331,7 +365,11 @@ class Orchestrator:
             scored, batch = self.scores_for(block)
             with self.db.transaction() as conn:
                 for stamp in block:
-                    part = scored.loc[pd.DatetimeIndex(scored.timestamp) == stamp] if len(scored) else scored
+                    part = (
+                        scored.loc[pd.DatetimeIndex(scored.timestamp) == stamp]
+                        if len(scored)
+                        else scored
+                    )
                     self._record_scores(conn, stamp, part, batch, origin="WARMUP")
                 self.store.save_warmup_cycle(
                     conn,
@@ -347,7 +385,9 @@ class Orchestrator:
         self.set_state("READY", "warm-up complete; first decision at the first cycle")
 
     def _record_scores(self, conn, stamp, scored, batch, origin):
-        origins_df = batch.origins.loc[batch.origins.timestamp == stamp] if batch is not None else None
+        origins_df = (
+            batch.origins.loc[batch.origins.timestamp == stamp] if batch is not None else None
+        )
         usable = scored.dropna(subset=["return_168h_rank"]) if len(scored) else scored
         frame = None
         rank_pct = None
@@ -355,7 +395,9 @@ class Orchestrator:
             frame = usable[["symbol", SCORE, "return_168h_rank"]].reset_index(drop=True)
             self.signals.add_scores(stamp, frame)
             rank_pct = frame[SCORE].rank(pct=True, method="average").to_numpy()
-        self.store.save_scores(conn, self.session.session_id, stamp, origins_df, frame, rank_pct, origin)
+        self.store.save_scores(
+            conn, self.session.session_id, stamp, origins_df, frame, rank_pct, origin
+        )
 
     # ================================================================== hourly cycle
     def next_stamp(self):
@@ -391,7 +433,9 @@ class Orchestrator:
         t0 = time.monotonic()
         desired = self.portfolio.target_row(stamp)
         symbols = sorted(set(self.book.symbols) | set(desired.index))
-        prices = self.reader.perp_closes(symbols, [stamp]).iloc[0] if symbols else pd.Series(dtype=float)
+        prices = (
+            self.reader.perp_closes(symbols, [stamp]).iloc[0] if symbols else pd.Series(dtype=float)
+        )
         events = self.reader.funding_events(symbols, self.clock.now())
         step = self.book.step(stamp, desired, prices, events, trade=kind != "CATCH_UP")
         timings["book"] = round(time.monotonic() - t0, 3)
@@ -405,10 +449,14 @@ class Orchestrator:
         t2 = time.monotonic()
         origin = stamp - HOUR
         with self.db.transaction() as conn:
-            self._record_scores(conn, stamp, scored, batch, origin="PROSPECTIVE" if kind == "LIVE" else kind)
+            self._record_scores(
+                conn, stamp, scored, batch, origin="PROSPECTIVE" if kind == "LIVE" else kind
+            )
             if origin >= self.session.start:
                 names = list(self.signals.scores.frame().columns)
-                decision = self.signals.decide(origin, self.reader.perp_closes(names, [origin, stamp]))
+                decision = self.signals.decide(
+                    origin, self.reader.perp_closes(names, [origin, stamp])
+                )
             else:
                 decision = StampDecision(origin, None, pd.Series(dtype=float), "BEFORE_SESSION")
             applied = self.state != "PAUSED" and origin >= self.session.start
@@ -426,11 +474,18 @@ class Orchestrator:
             next_row = stamp + HOUR
             next_capital = self.session.initial_capital * self.weights_on(conn, next_row)[0]
             pending_orders, target_rows = build_pending_records(
-                sid, next_row, self.portfolio.target_row(next_row), step, next_capital, self.clock.now()
+                sid,
+                next_row,
+                self.portfolio.target_row(next_row),
+                step,
+                next_capital,
+                self.clock.now(),
             )
             self.store.save_pending(conn, pending_orders, target_rows)
 
-            day_summary = self._close_day(conn, stamp.floor("D")) if next_row.floor("D") == next_row else None
+            day_summary = (
+                self._close_day(conn, stamp.floor("D")) if next_row.floor("D") == next_row else None
+            )
             timings["decision_and_persist"] = round(time.monotonic() - t2, 3)
             details = {
                 "timings": timings,
@@ -466,8 +521,16 @@ class Orchestrator:
             )
         self._consecutive_failures = 0
         if day_summary and day_summary["halted"] and self.state != "PAUSED":
-            self.set_state("PAUSED", "risk halt: product drawdown below the approved level; no new decisions")
-        return {"cycle_id": cycle_id, "status": "COMPLETED", "kind": kind, "reason": decision.reason, "timings": timings}
+            self.set_state(
+                "PAUSED", "risk halt: product drawdown below the approved level; no new decisions"
+            )
+        return {
+            "cycle_id": cycle_id,
+            "status": "COMPLETED",
+            "kind": kind,
+            "reason": decision.reason,
+            "timings": timings,
+        }
 
     def weights_on(self, conn, when):
         """Return `(w_A, w_B)` in force on the UTC day of `when`."""
@@ -505,7 +568,9 @@ class Orchestrator:
             drawdown=drawdown,
             equity=equity,
             a_hours=int(len(ledger)),
-            a_funding_complete_hours=int(ledger.funding_complete.astype(int).sum()) if len(ledger) else 0,
+            a_funding_complete_hours=int(ledger.funding_complete.astype(int).sum())
+            if len(ledger)
+            else 0,
             b_available=b_net is not None,
         )
         mdd = self.store.min_drawdown(conn, sid)

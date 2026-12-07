@@ -21,7 +21,7 @@ def num_or_none(value):
         return None
     try:
         value = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return value if np.isfinite(value) else None
 
@@ -183,7 +183,9 @@ def build_book_records(session_id, stamp, step, capital, cost_rate, started_at, 
                 )
             )
 
-    return BookRecords(ledger=ledger, positions=positions, orders=orders, trades=trades, funding=funding)
+    return BookRecords(
+        ledger=ledger, positions=positions, orders=orders, trades=trades, funding=funding
+    )
 
 
 def build_pending_records(session_id, row_stamp, desired, step, capital, now):
@@ -191,7 +193,7 @@ def build_pending_records(session_id, row_stamp, desired, step, capital, now):
     row_iso = iso(row_stamp)
     now_iso = iso(now)
     symbols = list(dict.fromkeys(list(step.symbols) + list(desired.index)))
-    post = dict(zip(step.symbols, step.post))
+    post = dict(zip(step.symbols, step.post, strict=True))
     orders = []
     for symbol in symbols:
         target = float(desired.get(symbol, 0.0))

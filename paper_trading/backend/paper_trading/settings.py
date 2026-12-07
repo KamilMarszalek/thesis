@@ -28,16 +28,42 @@ def _dirs(*parts):
 class ArchiveSources(BaseModel):
     """Read-only research archives (Binance Vision), in source-precedence order (first wins)."""
 
-    spot_1d: list[str] = Field(default_factory=lambda: _dirs(
-        "xsec0/spot_1d", "holdout1/spot_1d", "forward1/2026-09/spot_1d", "forward1/2026-10/spot_1d"))
-    spot_1h: list[str] = Field(default_factory=lambda: _dirs(
-        "xsec1/spot_1h", "holdout1/spot_1h", "forward1/2026-09/spot_1h", "forward1/2026-10/spot_1h"))
-    perp_1h: list[str] = Field(default_factory=lambda: _dirs(
-        "xsec2/klines", "holdout1/um_klines", "forward1/2026-09/um_klines",
-        "forward1/2026-10/um_klines", "forward1/2026-10/um_klines_rest_gapfill"))
-    funding: list[str] = Field(default_factory=lambda: _dirs(
-        "xsec2/funding", "holdout1/funding", "forward1/2026-09/funding", "forward1/2026-10/funding"))
-    metrics: list[str] = Field(default_factory=lambda: _dirs("binance_metrics", "tcn_l24_final_metrics"))
+    spot_1d: list[str] = Field(
+        default_factory=lambda: _dirs(
+            "xsec0/spot_1d",
+            "holdout1/spot_1d",
+            "forward1/2026-09/spot_1d",
+            "forward1/2026-10/spot_1d",
+        )
+    )
+    spot_1h: list[str] = Field(
+        default_factory=lambda: _dirs(
+            "xsec1/spot_1h",
+            "holdout1/spot_1h",
+            "forward1/2026-09/spot_1h",
+            "forward1/2026-10/spot_1h",
+        )
+    )
+    perp_1h: list[str] = Field(
+        default_factory=lambda: _dirs(
+            "xsec2/klines",
+            "holdout1/um_klines",
+            "forward1/2026-09/um_klines",
+            "forward1/2026-10/um_klines",
+            "forward1/2026-10/um_klines_rest_gapfill",
+        )
+    )
+    funding: list[str] = Field(
+        default_factory=lambda: _dirs(
+            "xsec2/funding",
+            "holdout1/funding",
+            "forward1/2026-09/funding",
+            "forward1/2026-10/funding",
+        )
+    )
+    metrics: list[str] = Field(
+        default_factory=lambda: _dirs("binance_metrics", "tcn_l24_final_metrics")
+    )
     # Last instant the archives are known to be complete; live data starts after it.
     complete_until: str = "2026-11-01T00:00:00Z"
 

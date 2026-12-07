@@ -73,10 +73,21 @@ def in_force(rows, day, default):
 
 def ensure_default(conn, session_id, first_day, weights, now):
     """Record the package allocation for a session that has none yet (new or migrated database)."""
-    if conn.execute("SELECT 1 FROM allocations WHERE session_id = ? LIMIT 1", (session_id,)).fetchone():
+    if conn.execute(
+        "SELECT 1 FROM allocations WHERE session_id = ? LIMIT 1", (session_id,)
+    ).fetchone():
         return False
-    conn.execute("INSERT INTO allocations VALUES (?,?,?,?,?,?)",
-                 (session_id, iso(pd.Timestamp(first_day).floor("D")), weights[0], weights[1], iso(now), "package"))
+    conn.execute(
+        "INSERT INTO allocations VALUES (?,?,?,?,?,?)",
+        (
+            session_id,
+            iso(pd.Timestamp(first_day).floor("D")),
+            weights[0],
+            weights[1],
+            iso(now),
+            "package",
+        ),
+    )
     return True
 
 
@@ -88,10 +99,16 @@ def schedule(conn, session_id, tcn_share, now, default):
     """
     w_a, w_b = split(tcn_share)
     day = iso(next_day(now))
-    conn.execute("DELETE FROM allocations WHERE session_id = ? AND effective_day >= ? AND source = 'user'", (session_id, day))
+    conn.execute(
+        "DELETE FROM allocations WHERE session_id = ? AND effective_day >= ? AND source = 'user'",
+        (session_id, day),
+    )
     before = in_force(history(conn, session_id), day, default)
     if (round(before[0], DIGITS), round(before[1], DIGITS)) == (w_a, w_b):
         return day, w_a, w_b, False
     # OR REPLACE: a session that starts tomorrow has its package row on that day
-    conn.execute("INSERT OR REPLACE INTO allocations VALUES (?,?,?,?,?,?)", (session_id, day, w_a, w_b, iso(now), "user"))
+    conn.execute(
+        "INSERT OR REPLACE INTO allocations VALUES (?,?,?,?,?,?)",
+        (session_id, day, w_a, w_b, iso(now), "user"),
+    )
     return day, w_a, w_b, True

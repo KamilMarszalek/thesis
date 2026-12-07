@@ -17,7 +17,9 @@ def build_router(runtime, reader):
         sid = session["session_id"] if session else None
         k0, cap_a, cap_b = reader.capital(session)
         led = (
-            reader.db.one("SELECT * FROM ledger WHERE session_id = ? ORDER BY stamp DESC LIMIT 1", (sid,))
+            reader.db.one(
+                "SELECT * FROM ledger WHERE session_id = ? ORDER BY stamp DESC LIMIT 1", (sid,)
+            )
             if sid
             else None
         )
@@ -88,7 +90,9 @@ def build_router(runtime, reader):
         )
         return S.Envelope(meta=reader.meta(), data=data)
 
-    @router.get("/portfolio/positions", response_model=S.Envelope[list[S.PositionRow]], tags=["portfolio"])
+    @router.get(
+        "/portfolio/positions", response_model=S.Envelope[list[S.PositionRow]], tags=["portfolio"]
+    )
     def positions():
         session = reader.session()
         sid = session["session_id"] if session else None
@@ -100,11 +104,17 @@ def build_router(runtime, reader):
         session = reader.session()
         sid = session["session_id"] if session else None
         _, cap_a, _ = reader.capital(session)
-        last = reader.db.one("SELECT MAX(stamp) AS s FROM targets WHERE session_id = ?", (sid,)) if sid else None
+        last = (
+            reader.db.one("SELECT MAX(stamp) AS s FROM targets WHERE session_id = ?", (sid,))
+            if sid
+            else None
+        )
         row_stamp = last["s"] if last else None
         current = {}
         lastled = (
-            reader.db.one("SELECT MAX(stamp) AS s FROM ledger WHERE session_id = ?", (sid,)) if sid else None
+            reader.db.one("SELECT MAX(stamp) AS s FROM ledger WHERE session_id = ?", (sid,))
+            if sid
+            else None
         )
         if lastled and lastled["s"]:
             current = {
@@ -188,7 +198,9 @@ def build_router(runtime, reader):
             where.append("symbol = ?")
             params.append(symbol.upper())
         clause = " AND ".join(where)
-        total = reader.db.one(f"SELECT COUNT(*) AS n FROM orders WHERE {clause}", tuple(params))["n"]
+        total = reader.db.one(f"SELECT COUNT(*) AS n FROM orders WHERE {clause}", tuple(params))[
+            "n"
+        ]
         rows = reader.db.query(
             f"SELECT * FROM orders WHERE {clause}"
             f" ORDER BY row_stamp DESC, ABS(requested_notional) DESC LIMIT ? OFFSET ?",
@@ -212,7 +224,9 @@ def build_router(runtime, reader):
             where.append("symbol = ?")
             params.append(symbol.upper())
         clause = " AND ".join(where)
-        total = reader.db.one(f"SELECT COUNT(*) AS n FROM trades WHERE {clause}", tuple(params))["n"]
+        total = reader.db.one(f"SELECT COUNT(*) AS n FROM trades WHERE {clause}", tuple(params))[
+            "n"
+        ]
         rows = reader.db.query(
             f"SELECT * FROM trades WHERE {clause} ORDER BY stamp DESC, ABS(notional) DESC LIMIT ? OFFSET ?",
             (*params, limit, offset),

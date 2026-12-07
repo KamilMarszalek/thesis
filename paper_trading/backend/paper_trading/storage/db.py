@@ -226,12 +226,15 @@ class Database:
                     for statement in [s.strip() for s in sql.split(";") if s.strip()]:
                         conn.execute(statement)
                     conn.execute(
-                        "INSERT INTO schema_migrations VALUES (?, ?, ?)", (version, name, iso(pd.Timestamp.now(tz="UTC")))
+                        "INSERT INTO schema_migrations VALUES (?, ?, ?)",
+                        (version, name, iso(pd.Timestamp.now(tz="UTC"))),
                     )
                 applied.append(version)
             unknown = done - {v for v, _, _ in MIGRATIONS}
             if unknown:
-                raise RuntimeError(f"Database schema {sorted(unknown)} is newer than this application")
+                raise RuntimeError(
+                    f"Database schema {sorted(unknown)} is newer than this application"
+                )
             return applied
 
     def version(self):

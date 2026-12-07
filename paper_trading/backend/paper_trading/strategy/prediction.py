@@ -21,8 +21,12 @@ class PredictionEngine:
         ready = batch.ready_keys
         if ready.empty:
             return pd.DataFrame(
-                {"timestamp": pd.DatetimeIndex([], tz="UTC"), "symbol": pd.Series(dtype=str),
-                 SCORE: pd.Series(dtype=float), "return_168h_rank": pd.Series(dtype=float)}
+                {
+                    "timestamp": pd.DatetimeIndex([], tz="UTC"),
+                    "symbol": pd.Series(dtype=str),
+                    SCORE: pd.Series(dtype=float),
+                    "return_168h_rank": pd.Series(dtype=float),
+                }
             )
         if len(ready) != len(batch.x):
             raise RuntimeError("Feature batch rows do not align with ready origins")

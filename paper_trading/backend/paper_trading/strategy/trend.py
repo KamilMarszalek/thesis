@@ -44,7 +44,9 @@ class TrendEngine:
         if end <= start:
             return TrendResult(pd.DataFrame(columns=["net", "gross", "turnover"], dtype=float))
         if len(daily) and daily.date.max() >= end:
-            raise ValueError("Trend input contains a bar that has not closed by the end of the replay")
+            raise ValueError(
+                "Trend input contains a bar that has not closed by the end of the replay"
+            )
         result = trend.replay(panels(daily, self.history_start, end), start, end)
         frame = result.daily.copy()
         frame.index = pd.DatetimeIndex(frame.index, name="date")
