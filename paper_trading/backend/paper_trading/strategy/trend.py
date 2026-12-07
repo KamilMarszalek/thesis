@@ -1,4 +1,4 @@
-"""TREND sleeve (sleeve B): `crypto_quant.portfolio.sleeves.trend.replay` on daily spot bars.
+"""TREND sleeve (sleeve B): `quant.portfolio.sleeves.trend.replay` on daily spot bars.
 
 The replay walks the session's days from its first TREND day with daily bars closed before each
 decision. Cutting the data at any day changes no earlier row (tests/canonical, prefix
@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from crypto_quant.portfolio.sleeves import trend
+from quant.portfolio.sleeves import trend
 from paper_trading.market.bars import load_daily
 
 DAY = pd.Timedelta(days=1)

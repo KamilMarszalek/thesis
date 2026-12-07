@@ -1,17 +1,13 @@
 [project]
-name = "research"
+name = "quant"
 version = "0.1.0"
-description = "Add your description here"
+description = "Cross-sectional quantitative trading, provenance, execution replay, and TCN verification."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "onnxruntime>=1.27.0",
-    "onnxscript>=0.7.1",
+    "numpy>=2.4.0",
     "pandas>=3.0.3",
     "pyarrow>=24.0.0",
-    "requests>=2.32.5",
-    "scikit-learn>=1.8.0",
-    "ta>=0.11.0",
     "torch>=2.13.0",
 ]
 
@@ -22,22 +18,10 @@ dev = [
     "ruff>=0.15.0",
     "ty>=0.0.16",
 ]
-# Everything crosscheck_backtest.py imports. It never touches torch, so CI can verify the
-# engine's accounting without pulling the CUDA build the training environment needs.
-crosscheck = [
-    "pandas>=3.0.3",
-    "pyarrow>=24.0.0",
-]
-# Only plot_results.py needs these. Kept out of the default install so CI and the cross-check
-# environment stay slim.
-plots = [
-    "matplotlib>=3.11.0",
-    "pandas>=3.0.3",
-    "pyarrow>=24.0.0",
-]
 
 [tool.pytest.ini_options]
-testpaths = ["research/tests"]
+testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
@@ -57,8 +41,8 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-where = [".", "src"]
-include = ["research*", "crypto_quant*"]
+where = ["."]
+include = ["quant*", "research*"]
 
 [tool.setuptools.package-data]
-"crypto_quant.historical.catalog" = ["catalog.json"]
+"quant.historical.catalog" = ["catalog.json"]

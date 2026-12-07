@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 import pandas as pd
 
-from crypto_quant.execution.book_replay import (
+from quant.execution.book_replay import (
     MarketRow,
     SourceAvailability,
     VerifiedBookAdmission,
@@ -15,7 +15,7 @@ from crypto_quant.execution.book_replay import (
     market_tape_sha256,
     replay_verified,
 )
-from crypto_quant.execution.instruments import (
+from quant.execution.instruments import (
     InstrumentCatalog,
     InstrumentIdentity,
     InstrumentMapping,
@@ -25,11 +25,11 @@ from crypto_quant.execution.instruments import (
     Payoff,
     QuantityUnit,
 )
-from crypto_quant.portfolio.sleeves.persistence import HOUR, FoldSchedule
-from crypto_quant.portfolio.sleeves.xsec_weights import TargetWeights
-from crypto_quant.provenance.contracts import canonical_metadata_bytes
-from crypto_quant.provenance.observations import MeasurementKind, ObservationKey
-from crypto_quant.provenance.receipt_ledger import (
+from quant.portfolio.sleeves.persistence import HOUR, FoldSchedule
+from quant.portfolio.sleeves.xsec_weights import TargetWeights
+from quant.provenance.contracts import canonical_metadata_bytes
+from quant.provenance.observations import MeasurementKind, ObservationKey
+from quant.provenance.receipt_ledger import (
     CaptureLedger,
     CaptureTrust,
     Delivery,

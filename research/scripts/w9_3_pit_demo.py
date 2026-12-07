@@ -7,9 +7,9 @@ from math import log
 
 import pandas as pd
 
-from crypto_quant.predictions.pit import HOUR, InputMode, TemporalInput, assemble_temporal_input
-from crypto_quant.provenance.features import CrossSection, Feature, FeatureKey
-from crypto_quant.provenance.observations import (
+from quant.predictions.pit import HOUR, InputMode, TemporalInput, assemble_temporal_input
+from quant.provenance.features import CrossSection, Feature, FeatureKey
+from quant.provenance.observations import (
     AvailabilityEvidence,
     AvailabilityKind,
     MeasurementKind,

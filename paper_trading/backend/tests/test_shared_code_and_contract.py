@@ -19,7 +19,7 @@ def test_shared_code_report_covers_every_strategy_module():
     report = shared_code.report()
     assert set(report) == set(shared_code.MODULES)
     assert all(len(digest) == 64 for digest in report.values())
-    for name in ("crypto_quant.execution.book_tracking", "research.serving.tcn_features"):
+    for name in ("quant.execution.book_tracking", "research.serving.tcn_features"):
         path = Path(importlib.import_module(name).__file__)
         assert path.is_relative_to(shared_code.REPO_ROOT)  # imported in place, not a copy
         assert report[name] == hashlib.sha256(path.read_text(encoding="utf-8").encode("utf-8")).hexdigest()  # LF-normalised

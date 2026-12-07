@@ -16,31 +16,31 @@ from pathlib import Path
 
 import pandas as pd
 
-from crypto_quant.accounting.capital_account import (
+from quant.accounting.capital_account import (
     AccountInstrument,
     RiskPolicy,
     reference_mark_payload,
 )
-from crypto_quant.accounting.funding.verified_funding import (
+from quant.accounting.funding.verified_funding import (
     CoverageWitness,
     FundingObservation,
     FundingScope,
 )
-from crypto_quant.execution.book_replay import (
+from quant.execution.book_replay import (
     CAUSAL_TIE_POLICY_ID,
     CAUSAL_TIE_POLICY_SHA256,
     DesiredRow,
     desired_stream_sha256,
 )
-from crypto_quant.execution.capital_replay import (
+from quant.execution.capital_replay import (
     CapitalReplay,
     CapitalTarget,
     replay_capital_account,
     targets_from_c12,
 )
-from crypto_quant.execution.executable_market import QUOTE_SCHEMA, TERMS_SCHEMA, decimal_text
-from crypto_quant.execution.fill_replay import ExecutionPolicy
-from crypto_quant.execution.instruments import (
+from quant.execution.executable_market import QUOTE_SCHEMA, TERMS_SCHEMA, decimal_text
+from quant.execution.fill_replay import ExecutionPolicy
+from quant.execution.instruments import (
     InstrumentIdentity,
     InstrumentMapping,
     InstrumentMetadata,
@@ -49,8 +49,8 @@ from crypto_quant.execution.instruments import (
     Payoff,
     QuantityUnit,
 )
-from crypto_quant.provenance.observations import MeasurementKind, ObservationKey
-from crypto_quant.provenance.receipt_ledger import (
+from quant.provenance.observations import MeasurementKind, ObservationKey
+from quant.provenance.receipt_ledger import (
     CaptureLedger,
     CaptureTrust,
     Delivery,

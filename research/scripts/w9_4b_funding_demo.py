@@ -7,14 +7,14 @@ from tempfile import TemporaryDirectory
 
 import pandas as pd
 
-from crypto_quant.accounting.funding.verified_funding import (
+from quant.accounting.funding.verified_funding import (
     CoverageWitness,
     FundingObservation,
     FundingScope,
     canonical_verified_funding,
 )
-from crypto_quant.evaluation.xsec_metrics import summarize_verified_futures
-from crypto_quant.execution.book_replay import (
+from quant.evaluation.xsec_metrics import summarize_verified_futures
+from quant.execution.book_replay import (
     DesiredRow,
     MarketRow,
     SourceAvailability,
@@ -23,7 +23,7 @@ from crypto_quant.execution.book_replay import (
     market_tape_sha256,
     replay_verified,
 )
-from crypto_quant.execution.instruments import (
+from quant.execution.instruments import (
     InstrumentCatalog,
     InstrumentIdentity,
     InstrumentMapping,
@@ -33,11 +33,11 @@ from crypto_quant.execution.instruments import (
     Payoff,
     QuantityUnit,
 )
-from crypto_quant.portfolio.sleeves.persistence import HOUR, FoldSchedule
-from crypto_quant.portfolio.sleeves.sizing import CAUSAL_TIE_POLICY_ID, CAUSAL_TIE_POLICY_SHA256
-from crypto_quant.provenance.contracts import canonical_metadata_bytes
-from crypto_quant.provenance.observations import MeasurementKind, ObservationKey
-from crypto_quant.provenance.receipt_ledger import (
+from quant.portfolio.sleeves.persistence import HOUR, FoldSchedule
+from quant.portfolio.sleeves.sizing import CAUSAL_TIE_POLICY_ID, CAUSAL_TIE_POLICY_SHA256
+from quant.provenance.contracts import canonical_metadata_bytes
+from quant.provenance.observations import MeasurementKind, ObservationKey
+from quant.provenance.receipt_ledger import (
     CaptureLedger,
     CaptureTrust,
     Delivery,

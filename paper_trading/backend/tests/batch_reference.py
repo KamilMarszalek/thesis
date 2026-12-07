@@ -1,4 +1,4 @@
-"""The strategy computed in one batch over a whole session, by crypto_quant alone.
+"""The strategy computed in one batch over a whole session, by quant alone.
 
 This is the reference the application's hour-by-hour engines are held to. Given every score of a
 session (from the warm-up anchor), the perpetual closes and the funding observations, it runs the
@@ -15,12 +15,12 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from crypto_quant.accounting.funding.observed import COMPLETE, ObservedFunding
-from crypto_quant.execution import book_replay
-from crypto_quant.portfolio.sleeves.b3_signals import weights_from_anchors
-from crypto_quant.portfolio.sleeves.persistence import FoldSchedule
-from crypto_quant.portfolio.sleeves.sizing import CAUSAL_TIE_POLICY_ID, CAUSAL_TIE_POLICY_SHA256
-from crypto_quant.portfolio.sleeves.xsec_weights import (
+from quant.accounting.funding.observed import COMPLETE, ObservedFunding
+from quant.execution import book_replay
+from quant.portfolio.sleeves.b3_signals import weights_from_anchors
+from quant.portfolio.sleeves.persistence import FoldSchedule
+from quant.portfolio.sleeves.sizing import CAUSAL_TIE_POLICY_ID, CAUSAL_TIE_POLICY_SHA256
+from quant.portfolio.sleeves.xsec_weights import (
     TargetWeights,
     blend_targets,
     desired_futures,
