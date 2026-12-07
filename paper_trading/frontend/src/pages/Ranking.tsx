@@ -15,12 +15,6 @@ const REASONS: Record<string, string> = {
   VALID: 'ready',
   INCOMPLETE_WINDOW: 'incomplete 24 h feature window',
   NO_SPOT_HISTORY: 'no spot bar history',
-  MISSING_HOURLY_RECORD: 'missing candle in the 24 h window',
-  MISSING_ASSET_HISTORY: 'history too short',
-  INVALID_SOURCE_MASK: 'incomplete features',
-  UNAVAILABLE_CAUSAL_FEATURE: 'feature not yet available',
-  DUPLICATE_TIMESTAMP: 'duplicate timestamp',
-  INVALID_CHRONOLOGY: 'invalid chronology',
 }
 
 export function Ranking() {

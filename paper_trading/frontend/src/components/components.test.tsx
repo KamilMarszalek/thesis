@@ -19,7 +19,7 @@ describe('apiGet', () => {
     expect(calls[0]).toBe('/api/v1/trades?limit=5&offset=0')
   })
 
-  it('turns HTTP errors and network failures into ApiError with a Polish message', async () => {
+  it('turns HTTP errors and network failures into ApiError with an actionable message', async () => {
     mockApi({ '/api/v1/portfolio': { status: 500 } })
     await expect(apiGet('/api/v1/portfolio')).rejects.toMatchObject({ status: 500, message: expect.stringContaining('answered 500') })
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
@@ -82,8 +82,8 @@ describe('StateBadge', () => {
 type Row = { symbol: string; weight: number | null }
 const col = createColumnHelper<Features, Row>()
 const columns = [
-  col.accessor('symbol', { header: 'Aktywo' }),
-  col.accessor((r) => r.weight ?? undefined, { id: 'weight', header: 'Waga', sortUndefined: 'last' }),
+  col.accessor('symbol', { header: 'Asset' }),
+  col.accessor((r) => r.weight ?? undefined, { id: 'weight', header: 'Weight', sortUndefined: 'last' }),
 ]
 const rows: Row[] = Array.from({ length: 30 }, (_, i) => ({ symbol: `S${String(i).padStart(2, '0')}USDT`, weight: i % 4 === 0 ? null : (i - 15) / 100 }))
 
@@ -113,13 +113,13 @@ describe('DataTable', () => {
   it('sorts by a column header', async () => {
     const user = userEvent.setup()
     renderWithApi(<DataTable label="Test" data={rows.slice(0, 5)} columns={columns} />)
-    await user.click(screen.getByRole('button', { name: 'Waga' }))
-    const header = screen.getByRole('columnheader', { name: /Waga/ })
+    await user.click(screen.getByRole('button', { name: 'Weight' }))
+    const header = screen.getByRole('columnheader', { name: /Weight/ })
     await waitFor(() => expect(header).toHaveAttribute('aria-sort'))
     const values = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
     expect(values).toHaveLength(5)
     expect(values.slice(-2).sort()).toEqual(['S00USDT', 'S04USDT']) // no weight: always last
-    await user.click(screen.getByRole('button', { name: /Waga/ }))
+    await user.click(screen.getByRole('button', { name: /Weight/ }))
     const again = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
     expect(again.slice(-2).sort()).toEqual(['S00USDT', 'S04USDT'])
     expect(again.slice(0, 3)).toEqual([...values.slice(0, 3)].reverse())
