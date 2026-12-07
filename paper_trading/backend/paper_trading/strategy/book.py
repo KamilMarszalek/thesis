@@ -1,14 +1,16 @@
-"""Paper Execution Engine: one hourly step of the causal book, with persistent state.
+"""Paper Execution Engine: one hourly step of the SP550 tracked book, with persistent state.
 
-`causal_execution.replay` walks a whole period from an empty book. Live, the book advances one
-row at a time and must survive restarts, so the loop body is expressed as `PaperBook.step`.
-The arithmetic is the loop body of `replay`, statement for statement (same operations, same
-order); funding and its coverage are computed by `CausalFundingEvents` itself on a one-row grid.
-`tests/test_book_equivalence.py` proves bit-identical ledgers against `replay` on the full
-2026 reference inputs when the column registry is the same.
+The arithmetic is `crypto_quant.execution.book_tracking.track_hour`, the C13 step: P&L of the
+carried quantity from the previous mark, a forced exit (at the last mark, fee-bearing, outside
+the cap) of every held name without a valid close, then trades towards the desired weights
+limited to 24 one-way turnovers a year. Funding is `ObservedFunding` on a one-row grid: the
+settlements in (C_{u-1}, C_u], owned by the notional carried into the step.
 
-Units: every quantity is a fraction of the sleeve's fixed reference capital (capital = 1.0),
-exactly as in the research book. USDT values are derived by the accounting layer.
+Live, the roster grows append-only and the state survives restarts. A CATCH_UP row (data that
+arrived after the execution deadline) marks the book and exits names without a price, but trades
+nothing else.
+
+Units: every quantity is a fraction of the sleeve's fixed reference capital (capital = 1.0).
 """
 
 from dataclasses import dataclass
@@ -16,27 +18,28 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from research.tcn_l24_final_2026 import causal_execution as causal
-from research.xsec import funding_events, tracking
+from crypto_quant.accounting.funding.observed import COMPLETE
+from crypto_quant.execution.book_tracking import HOURLY_TURNOVER_CAP, ONE_WAY_FEE, track_hour
 
-EPSILON = causal.EPSILON
-BUDGET = causal.BOOK_BUDGET
+EPSILON = 1e-12
+BUDGET = HOURLY_TURNOVER_CAP
 
 
 @dataclass
 class StepResult:
     stamp: pd.Timestamp
-    row: dict  # ledger row (same fields as causal.replay's ledger)
+    row: dict  # ledger row
     symbols: list
     desired: np.ndarray
-    pre: np.ndarray  # notional before trading, at this step's mark
-    fills: np.ndarray  # traded notional (signed)
-    blocked: np.ndarray  # gap that could not trade (no valid price)
+    pre: np.ndarray  # carried quantity at this step's mark, before forced exits and trades
+    forced: np.ndarray  # forced-exit notional (signed)
+    fills: np.ndarray  # discretionary traded notional (signed)
+    blocked: np.ndarray  # desired gap that could not trade (no valid price)
     post: np.ndarray  # notional after trading
     quantity: np.ndarray
     mark: np.ndarray
     tradable: np.ndarray
-    carried: np.ndarray  # notional carried into this step (owner of funding events)
+    carried: np.ndarray  # notional carried into this step at the previous mark (owner of funding events)
     funding_by_symbol: np.ndarray
     funding_known: np.ndarray
 
@@ -44,12 +47,13 @@ class StepResult:
 class PaperBook:
     """Quantities and last marks per symbol; symbols registered append-only."""
 
-    def __init__(self, symbols=(), budget=BUDGET, cost_one_way=tracking.COST_ONE_WAY):
+    def __init__(self, symbols=(), budget=BUDGET, cost_one_way=ONE_WAY_FEE):
+        if budget != HOURLY_TURNOVER_CAP or cost_one_way != ONE_WAY_FEE:
+            raise ValueError("The tracked book runs the C13 turnover cap and fee only")
         self.symbols = list(symbols)
         self.index = {s: i for i, s in enumerate(self.symbols)}
         self.quantity = np.zeros(len(self.symbols))
         self.last = np.full(len(self.symbols), np.nan)
-        self.previous_post = np.zeros(len(self.symbols))
         self.budget = float(budget)
         self.cost_one_way = float(cost_one_way)
         self.steps = 0
@@ -64,14 +68,12 @@ class PaperBook:
         if new:
             self.quantity = np.concatenate([self.quantity, np.zeros(len(new))])
             self.last = np.concatenate([self.last, np.full(len(new), np.nan)])
-            self.previous_post = np.concatenate([self.previous_post, np.zeros(len(new))])
 
     def state(self):
         return {
             "symbols": list(self.symbols),
             "quantity": self.quantity.tolist(),
             "last": [None if not np.isfinite(v) else float(v) for v in self.last],
-            "previous_post": self.previous_post.tolist(),
             "steps": self.steps,
             "last_stamp": None if self.last_stamp is None else self.last_stamp.isoformat(),
             "budget": self.budget,
@@ -83,17 +85,17 @@ class PaperBook:
         book = cls(state["symbols"], state["budget"], state["cost_one_way"])
         book.quantity = np.asarray(state["quantity"], dtype=float)
         book.last = np.asarray([np.nan if v is None else v for v in state["last"]], dtype=float)
-        book.previous_post = np.asarray(state["previous_post"], dtype=float)
         book.steps = int(state["steps"])
         book.last_stamp = None if state["last_stamp"] is None else pd.Timestamp(state["last_stamp"])
         return book
 
     # ---------------------------------------------------------------- one hour
-    def step(self, stamp, desired, prices, events):
+    def step(self, stamp, desired, prices, events, *, trade=True):
         """Advance the book through row `stamp` (open time; executes at the candle's close).
 
         desired: Series symbol -> target weight; prices: Series symbol -> close of candle `stamp`
-        (NaN when not observable); events: CausalFundingEvents with observations known by now.
+        (NaN when not observable); events: ObservedFunding with settlements known by now.
+        trade=False holds every name that still has a price (the desired gap is reported, not traded).
         """
         stamp = pd.Timestamp(stamp)
         if self.last_stamp is not None and stamp != self.last_stamp + pd.Timedelta(hours=1):
@@ -102,53 +104,40 @@ class PaperBook:
         symbols = self.symbols
         desired = desired.reindex(symbols, fill_value=0.0).to_numpy(dtype=float)
         current = prices.reindex(symbols).to_numpy(dtype=float)
-
-        # ---- causal_execution.replay loop body (same statements, same order)
-        quantity = self.quantity
-        tradable = causal.valid_price(current)
-        previous_mark = self.last
-        last = np.where(tradable, current, self.last)
-        mark = np.where(np.isfinite(last), last, 0.0)
-        moved = np.where(np.isfinite(previous_mark), mark - previous_mark, 0.0)
-        price_pnl = float(quantity @ moved)
-
-        pre = quantity * mark
-        gap = desired - pre
-        blocked = np.where(tradable, 0.0, gap)
-        gap = np.where(tradable, gap, 0.0)
-        wanted = float(np.abs(gap).sum())
-        alpha = 1.0 if wanted <= self.budget else self.budget / wanted
-        trade = alpha * gap
-        fills = trade
-        traded = float(np.abs(trade).sum())
-        quantity = quantity + np.where(tradable, trade / np.where(mark > 0, mark, 1.0), 0.0)
-        post = quantity * mark
+        tradable = np.isfinite(current) & (current > 0)
+        carried = np.where(np.isfinite(self.last), self.quantity * self.last, 0.0)
+        pre = self.quantity * np.where(tradable, current, np.where(np.isfinite(self.last), self.last, 0.0))
+        held = np.where(tradable, self.quantity * current, 0.0)
+        hour = track_hour(self.quantity, self.last, desired if trade else held, current)
+        post = hour.post
+        gap = np.where(tradable, desired - pre, 0.0)
+        blocked = np.where(tradable, 0.0 if trade else gap, desired)
+        traded = hour.turnover
         row = dict(
             timestamp=stamp,
-            price=price_pnl,
+            price=hour.price_pnl,
             funding=0.0,
             cost=-self.cost_one_way * traded,
             traded=traded,
-            discretionary_traded=traded,
-            forced_traded=0.0,
-            alpha=alpha,
-            pre_gross=float(np.abs(pre).sum()),
-            desired_turnover=wanted,
-            gross=float(np.abs(post).sum()),
-            net=float(post.sum()),
+            forced_traded=hour.forced_turnover,
+            forced_exits=int(hour.stranded.sum()),
+            alpha=hour.alpha if trade else 0.0,
+            pre_gross=hour.pre_gross,
+            desired_turnover=float(np.abs(gap).sum()) if not trade else hour.desired_turnover,
+            gross=hour.gross,
+            net=hour.net,
             longs=int((post > 0).sum()),
             shorts=int((post < 0).sum()),
-            largest=float(np.abs(post).max(initial=0.0)),
+            largest=hour.largest,
             tracking_error=float(np.abs(desired - post).sum()),
             stale_gross=float(np.abs(post[~tradable]).sum()),
-            filled_orders=int((np.abs(trade) > EPSILON).sum()),
+            filled_orders=int((np.abs(hour.trade) > EPSILON).sum()),
             blocked_orders=int((np.abs(blocked) > EPSILON).sum()),
         )
-        # ---- funding of the position carried into this step (replay: carried = path[u-1])
-        carried = self.previous_post
+        # ---- funding of the position carried into this step (notional at the previous mark)
         grid = pd.DatetimeIndex([stamp]).as_unit("ns")
-        known = events.coverage(symbols, grid)[0] == funding_events.COMPLETE
-        by_symbol = events.observed_funding(carried[None, :], grid, symbols)[0]
+        known = events.coverage(symbols, grid)[0] == COMPLETE
+        by_symbol = events.funding(carried[None, :], grid, symbols)[0]
         row["funding"] = by_symbol[None, :].sum(axis=1)[0]
         row["funding_unknown_gross"] = np.where(known, 0.0, np.abs(carried)).sum()
         row["funding_complete"] = not bool(((~known) & (np.abs(carried) > EPSILON)).any())
@@ -156,13 +145,13 @@ class PaperBook:
         row["net_return_complete"] = row["net_return"] if row["funding_complete"] else np.nan
         row["cash"] = 1.0 - row["gross"]
 
+        mark = np.where(np.isfinite(hour.last), hour.last, 0.0)
         result = StepResult(
-            stamp, row, list(symbols), desired, pre, fills, blocked, post, quantity.copy(), mark,
-            tradable, carried.copy(), by_symbol, known,
+            stamp, row, list(symbols), desired, pre, hour.forced, hour.trade, blocked, post,
+            hour.quantity.copy(), mark, tradable, carried, by_symbol, known,
         )
-        self.quantity = quantity
-        self.last = last
-        self.previous_post = post
+        self.quantity = hour.quantity
+        self.last = hour.last
         self.steps += 1
         self.last_stamp = stamp
         return result

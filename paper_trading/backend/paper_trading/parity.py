@@ -1,8 +1,10 @@
 """Backtest / live parity (stages P1-P7 of docs/IMPLEMENTATION_PLAN.md section 4).
 
-Compares the application's components with the frozen research artefacts of
-TCN_L24_CAUSAL_EXECUTION_V1 using the tolerances declared before implementation, and writes the
-evidence as JSON. Read-only with respect to the research data: it only reads archives and
+Features and scores (P1, P2) are compared with the archived TCN_L24 inputs and predictions. The
+strategy (P3, P4) and the application's replays (P5) are held to crypto_quant's own batch run over
+the same session (tests/batch_reference.py); the superseded TCN_L24_CAUSAL_EXECUTION_V1 artefacts
+are reported alongside, not required (P4_V1). TREND and the product (P6, P7) are compared with the
+recorded daily returns. The evidence is written as JSON. Read-only with respect to the research data: it only reads archives and
 artefacts, and writes to the output path given.
 
   python -m paper_trading parity --out ../docs/evidence/parity.json \
@@ -14,6 +16,7 @@ import json
 import platform
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -22,9 +25,9 @@ import pandas as pd
 TOL = {"P1": "bitwise float32", "P2_abs": 1e-4, "P2_rank_corr": 0.9999, "P3": 1e-12, "P4": 1e-12, "P6": 1e-12, "P7": 1e-12}
 SAMPLE_DAYS = ["2026-01-15", "2026-02-10", "2026-03-20", "2026-04-05", "2026-05-25", "2026-06-30", "2026-07-14",
                "2026-08-08", "2026-09-17", "2026-10-29"]
-LEDGER_COLUMNS = ["price", "funding", "cost", "traded", "alpha", "gross", "net", "net_return", "tracking_error",
-                  "funding_unknown_gross", "cash"]
-COUNT_COLUMNS = ["longs", "shorts", "filled_orders", "blocked_orders"]
+LEDGER_COLUMNS = ["price", "funding", "cost", "traded", "forced_traded", "alpha", "gross", "net", "net_return",
+                  "tracking_error", "funding_unknown_gross", "cash"]
+COUNT_COLUMNS = ["longs", "shorts", "forced_exits", "filled_orders", "blocked_orders"]
 
 
 def _reference():
@@ -49,7 +52,7 @@ def stage_p1_p2(ref, days=SAMPLE_DAYS):
     from paper_trading.model.package import build_model, load_package
     from paper_trading.settings import Settings
     from paper_trading.strategy.features import FeaturePipeline
-    from paper_trading.strategy.prediction import PRED, PredictionEngine
+    from paper_trading.strategy.prediction import SCORE, PredictionEngine
 
     settings = Settings()
     package = load_package(settings.model_package)
@@ -80,8 +83,8 @@ def stage_p1_p2(ref, days=SAMPLE_DAYS):
         day_archive = archived.loc[archived.timestamp.isin(hours)]
         both = scored.merge(day_archive, on=["timestamp", "symbol"], how="outer", indicator=True)
         matched = both[both._merge == "both"]
-        diff = np.abs(matched[PRED] - matched.score_TCN_L24)
-        corr = matched.groupby("timestamp").apply(lambda g: g[PRED].rank().corr(g.score_TCN_L24.rank()))
+        diff = np.abs(matched[SCORE] - matched.score_TCN_L24)
+        corr = matched.groupby("timestamp").apply(lambda g: g[SCORE].rank().corr(g.score_TCN_L24.rank()))
         p2.append(dict(day=day, rows=int(len(scored)), only_app=int((both._merge == "left_only").sum()),
                        only_archive=int((both._merge == "right_only").sum()), max_abs=float(diff.max()),
                        min_rank_corr=float(corr.min())))
@@ -93,77 +96,198 @@ def stage_p1_p2(ref, days=SAMPLE_DAYS):
         "P2": dict(status="PASS" if p2_pass else "FAIL", scope=f"{len(days)} sampled days x 24 h",
                    tolerance={"max_abs": TOL["P2_abs"], "min_rank_corr": TOL["P2_rank_corr"]},
                    max_abs=max(r["max_abs"] for r in p2), min_rank_corr=min(r["min_rank_corr"] for r in p2), days=p2,
-                   device=f"cpu, torch threads 1 (archive scored on CUDA)"),
+                   device="cpu, torch threads 1 (archive scored on CUDA)"),
     }
 
 
-# ---------------------------------------------------------------------- P3 + P4 (full period, hour by hour)
-def stage_p3_p4(ref):
-    from research.tcn_l24_final_2026 import causal_execution as causal
+# ---------------------------------------------------------------------- the engines, hour by hour
+HOUR = pd.Timedelta(hours=1)
+WARMUP = 73 * HOUR
+
+
+@dataclass
+class EngineRun:
+    blended: pd.DataFrame  # timestamp, symbol, w_x7, w_b3, weight (non-zero blended weights)
+    desired: dict  # book row -> Series of desired weights
+    ledger: pd.DataFrame  # index timestamp
+
+
+def run_engines(scored, prices, observations, start, end):
+    """The application's engines driven as the orchestrator drives them, one hour at a time.
+
+    Cycle u books row u, adds the scores of u and finalizes origin u - 1 with the closes of
+    u - 1 and u. `scored`: index timestamp; symbol, score, return_168h_rank. `prices`: closes by
+    symbol on the hourly grid [start - 73 h, end).
+    """
+    from crypto_quant.accounting.funding.observed import ObservedFunding
 
     from paper_trading.strategy.book import PaperBook
     from paper_trading.strategy.signals import PortfolioEngine, SignalEngine
 
-    t0 = time.monotonic()
-    scored = ref.scored_tcn()
-    prices, rates = ref.market()
-    events = causal.CausalFundingEvents(rates)
-    blended_ref = ref.v1("blended")
-    target_ref = ref.v1("target")
-    ledger_ref = ref.v1("ledger")
-    signals, portfolio = SignalEngine(ref.START), PortfolioEngine(ref.START)
-    book = PaperBook(sorted(blended_ref.symbol.unique()))
-    blends = []
-    for stamp, group in scored.groupby(level=0, sort=True):
-        if not stamp + pd.Timedelta(hours=1) < ref.END:
-            continue
-        signals.add_scores(stamp, group.reset_index(drop=True))
-        if stamp >= ref.START:
-            decision = signals.decide(stamp, prices.loc[[stamp]] if stamp in prices.index else prices.iloc[:0])
-            portfolio.add(stamp, decision.blended)
-            if len(decision.blended):
-                blends.append(decision.blended)
-    mine = pd.concat(blends, ignore_index=True).sort_values(["timestamp", "symbol"], ignore_index=True)
-    theirs = blended_ref.sort_values(["timestamp", "symbol"], ignore_index=True)
-    keys_equal = mine[["timestamp", "symbol"]].equals(theirs[["timestamp", "symbol"]])
-    p3 = {c: dict(zip(("max_abs", "nan_mismatch"), _max(mine[c], theirs[c])),
-                  bitwise=bool(np.array_equal(mine[c].to_numpy(), theirs[c].to_numpy())))
-          for c in ("w_x7", "w_b3", "weight")} if keys_equal else {}
-    rows, target_diff = [], 0.0
-    for stamp in ref.GRID:
-        desired = portfolio.target_row(stamp)
-        expected = target_ref.loc[stamp]
-        target_diff = max(target_diff, float(np.abs(desired.reindex(expected.index, fill_value=0.0).to_numpy()
-                                                    - expected.to_numpy()).max()))
-        rows.append(book.step(stamp, desired, prices.loc[stamp], events).row)
-    ledger = pd.DataFrame(rows).set_index("timestamp")
-    p4 = {}
-    for column in ledger_ref.columns:
-        a, b = ledger[column].to_numpy(dtype=float), ledger_ref[column].to_numpy(dtype=float)
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    anchor = start - WARMUP
+    signals, portfolio, book = SignalEngine(anchor, start), PortfolioEngine(anchor), PaperBook()
+    events = ObservedFunding(observations)
+    groups = {stamp: part.reset_index(drop=True) for stamp, part in scored.groupby(level=0, sort=True)}
+    decisions, desired_rows, rows = [], {}, []
+    for stamp in pd.date_range(anchor, end, freq="h", inclusive="left"):
+        if stamp >= start:
+            desired = portfolio.target_row(stamp)
+            desired_rows[stamp] = desired
+            symbols = sorted(set(book.symbols) | set(desired.index))
+            rows.append(book.step(stamp, desired, prices.reindex(columns=symbols).loc[stamp], events).row)
+        if stamp in groups:
+            signals.add_scores(stamp, groups[stamp])
+        origin = stamp - HOUR
+        if origin >= start:
+            names = list(signals.scores.frame().columns)
+            decision = signals.decide(origin, prices.reindex(index=[origin, stamp], columns=names))
+            portfolio.add(origin, decision.weights)
+            part = decision.rows.loc[decision.rows.weight.fillna(0.0) != 0, ["w_x7", "w_b3", "weight"]]
+            decisions.append(part.fillna({"w_x7": 0.0, "w_b3": 0.0}).reset_index().assign(timestamp=origin))
+    blended = pd.concat(decisions, ignore_index=True) if decisions else pd.DataFrame(
+        columns=["timestamp", "symbol", "w_x7", "w_b3", "weight"])
+    blended = blended[["timestamp", "symbol", "w_x7", "w_b3", "weight"]].sort_values(["timestamp", "symbol"], ignore_index=True)
+    return EngineRun(blended, desired_rows, pd.DataFrame(rows).set_index("timestamp"))
+
+
+def compare_blended(mine, theirs):
+    """Keys and weight columns of two blended frames over the origins both have finalized."""
+    last = min(mine.timestamp.max(), theirs.timestamp.max()) if len(mine) and len(theirs) else None
+    if last is not None:
+        mine, theirs = mine[mine.timestamp <= last], theirs[theirs.timestamp <= last]
+    # a component that did not size a symbol contributes zero to its blended weight
+    mine, theirs = (f.astype({"symbol": object}).fillna({"w_x7": 0.0, "w_b3": 0.0}) for f in (mine, theirs))
+    both = mine.merge(theirs, on=["timestamp", "symbol"], how="outer", suffixes=("_app", "_ref"), indicator=True)
+    matched = both[both._merge == "both"]
+    columns = {}
+    for c in ("w_x7", "w_b3", "weight"):
+        worst, nan_mismatch = _max(matched[f"{c}_app"], matched[f"{c}_ref"])
+        columns[c] = dict(max_abs=worst, nan_mismatch=nan_mismatch,
+                          bitwise=bool(np.array_equal(matched[f"{c}_app"].to_numpy(), matched[f"{c}_ref"].to_numpy())))
+    differing = matched.loc[np.abs(matched.weight_app - matched.weight_ref) > TOL["P3"], "timestamp"]
+    return dict(rows_app=int(len(mine)), rows_reference=int(len(theirs)), only_app=int((both._merge == "left_only").sum()),
+                only_reference=int((both._merge == "right_only").sum()), columns=columns,
+                hours_differing=sorted({str(t) for t in differing} | {str(t) for t in both.loc[both._merge != "both", "timestamp"]}))
+
+
+def compare_ledgers(mine, theirs, columns=None):
+    columns = [c for c in (columns or theirs.columns) if c in mine.columns]
+    out = {}
+    for column in columns:
+        a, b = mine[column].to_numpy(dtype=float), theirs[column].to_numpy(dtype=float)
         worst, nan_mismatch = _max(a, b)
-        p4[column] = dict(max_abs=worst, nan_mismatch=nan_mismatch, bitwise=bool(np.array_equal(a, b, equal_nan=True)))
-    p3_pass = keys_equal and all(v["max_abs"] <= TOL["P3"] and v["nan_mismatch"] == 0 for v in p3.values())
-    p4_pass = target_diff <= TOL["P4"] and all(v["max_abs"] <= TOL["P4"] and v["nan_mismatch"] == 0 for v in p4.values())
+        differing = int((~np.isclose(a, b, rtol=0, atol=TOL["P4"], equal_nan=True)).sum())
+        out[column] = dict(max_abs=worst, nan_mismatch=nan_mismatch, hours_differing=differing,
+                           bitwise=bool(np.array_equal(a, b, equal_nan=True)))
+    return out
+
+
+def _passes(columns, tolerance):
+    return all(v["max_abs"] <= tolerance and v["nan_mismatch"] == 0 for v in columns.values())
+
+
+# ---------------------------------------------------------------------- P3 + P4 (full period, hour by hour)
+def _session_bounds(start, end):
+    """Calendar-month sessions covering [start, end); each is replayed as its own growing fold."""
+    inner = [t for t in pd.date_range(start, end, freq="MS") if start < t < end]
+    edges = [start, *inner, end]
+    return list(zip(edges[:-1], edges[1:]))
+
+
+def _merge_signals(parts):
+    columns = {c: dict(max_abs=max(p["columns"][c]["max_abs"] for p in parts),
+                       nan_mismatch=sum(p["columns"][c]["nan_mismatch"] for p in parts),
+                       bitwise=all(p["columns"][c]["bitwise"] for p in parts)) for c in parts[0]["columns"]}
+    return dict(rows_app=sum(p["rows_app"] for p in parts), rows_reference=sum(p["rows_reference"] for p in parts),
+                only_app=sum(p["only_app"] for p in parts), only_reference=sum(p["only_reference"] for p in parts),
+                columns=columns, hours_differing=sorted({h for p in parts for h in p["hours_differing"]}))
+
+
+def _merge_ledgers(parts):
+    return {c: dict(max_abs=max(p[c]["max_abs"] for p in parts), nan_mismatch=sum(p[c]["nan_mismatch"] for p in parts),
+                    hours_differing=sum(p[c]["hours_differing"] for p in parts),
+                    bitwise=all(p[c]["bitwise"] for p in parts)) for c in parts[0]}
+
+
+def stage_p3_p4(ref, start=None, end=None):
+    """Every calendar month of [start, end) as its own session, engines hour by hour vs the batch.
+
+    A live session recomputes persistence over its whole table every hour (quadratic in the session
+    length), so one ten-month session would take many hours; monthly sessions keep the check to
+    every hour of the period at a fraction of the cost.
+    """
+    from tests import batch_reference
+
+    t0 = time.monotonic()
+    start, end = start or ref.START, end or ref.END
+    scored = ref.scored_tcn()
+    scored = scored[(scored.index >= start - WARMUP) & (scored.index < end)]
+    prices, rates = ref.market(start - WARMUP)
+    signal_parts, ledger_parts, sessions, runs = [], [], [], []
+    target_diff = 0.0
+    for first, last in _session_bounds(start, end):
+        t1 = time.monotonic()
+        part = scored[(scored.index >= first - WARMUP) & (scored.index < last)]
+        batch = batch_reference.run(part, prices, rates, first, last)
+        engines = run_engines(part, prices, rates, first, last)
+        signals = compare_blended(engines.blended, batch.blended)
+        session_diff = 0.0
+        for stamp, desired in engines.desired.items():
+            expected = batch.desired.loc[stamp]
+            session_diff = max(session_diff, float(np.abs(desired.reindex(expected.index, fill_value=0.0) - expected).max()),
+                               float(np.abs(desired.drop(expected.index, errors="ignore")).sum()))
+        ledger = compare_ledgers(engines.ledger, batch.ledger)
+        same_rows = len(engines.ledger) == len(batch.ledger)
+        p3 = signals["only_app"] == 0 and signals["only_reference"] == 0 and _passes(signals["columns"], TOL["P3"])
+        p4 = session_diff <= TOL["P4"] and same_rows and _passes(ledger, TOL["P4"])
+        sessions.append(dict(start=str(first), end=str(last), hours=int(len(engines.ledger)), P3=p3, P4=p4,
+                             forced_exits=int(engines.ledger.forced_exits.sum()), seconds=round(time.monotonic() - t1, 1)))
+        print(f"P3P4 {first:%Y-%m}: P3 {'PASS' if p3 else 'FAIL'}, P4 {'PASS' if p4 else 'FAIL'}, "
+              f"{sessions[-1]['seconds']} s", file=sys.stderr, flush=True)
+        signal_parts.append(signals)
+        ledger_parts.append(ledger)
+        target_diff = max(target_diff, session_diff)
+        runs.append(engines)
+    signals, ledger = _merge_signals(signal_parts), _merge_ledgers(ledger_parts)
+    p3_pass = all(s["P3"] for s in sessions)
+    p4_pass = all(s["P4"] for s in sessions)
+    combined = EngineRun(pd.concat([r.blended for r in runs], ignore_index=True), {},
+                         pd.concat([r.ledger for r in runs]))
+    v1 = _versus_v1(ref, combined, start, end)
+    scope = f"{start} .. {end}, every hour, {len(sessions)} monthly sessions (each starts flat after a 73 h warm-up)"
     return {
-        "P3": dict(status="PASS" if p3_pass else "FAIL", scope="2026-01-01 .. 2026-10-31, every decision hour",
-                   tolerance=TOL["P3"], rows=int(len(mine)), reference_rows=int(len(theirs)), keys_equal=bool(keys_equal),
-                   columns=p3),
-        "P4": dict(status="PASS" if p4_pass else "FAIL", scope="2026-01-01 .. 2026-10-31, every book row",
-                   tolerance=TOL["P4"], target_max_abs=target_diff, hours=int(len(ledger)), columns=p4,
-                   seconds=round(time.monotonic() - t0, 1)),
+        "P3": dict(status="PASS" if p3_pass else "FAIL", reference="crypto_quant batch (prepare_futures over the session fold)",
+                   scope=scope, tolerance=TOL["P3"], **signals),
+        "P4": dict(status="PASS" if p4_pass else "FAIL", reference="crypto_quant batch (book_replay.replay + ObservedFunding)",
+                   scope=scope, tolerance=TOL["P4"], target_max_abs=target_diff,
+                   hours=int(len(combined.ledger)), forced_exits=int(combined.ledger.forced_exits.sum()), columns=ledger,
+                   sessions=sessions, seconds=round(time.monotonic() - t0, 1)),
+        "P4_V1": v1,
     }
 
 
+def _versus_v1(ref, engines, start, end):
+    """The superseded TCN_L24_CAUSAL_EXECUTION_V1 artefacts, for the record: differences are reported."""
+    blended = ref.v1("blended")
+    blended = blended[(blended.timestamp >= start) & (blended.timestamp < end)]
+    ledger = ref.v1("ledger")
+    ledger = ledger[(ledger.index >= start) & (ledger.index < end)]
+    common = engines.ledger.index.intersection(ledger.index)
+    return dict(
+        status="REPORTED",
+        criterion="V1 broke score ties by symbol and held unpriced names; crypto_quant ranks ties causally and "
+                  "exits unpriced names (C13). V1 is one continuous run; the application's sessions here restart "
+                  "flat each month. Differences follow from those rules.",
+        signals=compare_blended(engines.blended, blended[["timestamp", "symbol", "w_x7", "w_b3", "weight"]]),
+        ledger=compare_ledgers(engines.ledger.loc[common], ledger.loc[common],
+                               [c for c in LEDGER_COLUMNS if c in ledger.columns]),
+        net_return_cumulative_app=float(engines.ledger.net_return.sum()),
+        net_return_cumulative_v1=float(ledger.net_return.sum()),
+    )
+
+
 # ---------------------------------------------------------------------- P5 (application replays)
-def _simulate(ref, start, end):
-    from research.tcn_l24_final_2026 import causal_execution as causal
-
-    scored = ref.scored_tcn()
-    prices, rates = ref.market()
-    return causal.simulate(scored[scored.index >= start - pd.Timedelta(hours=73)], prices,
-                           causal.CausalFundingEvents(rates), start, end)
-
-
 def _db(path):
     from paper_trading.storage.db import Database
 
@@ -171,6 +295,8 @@ def _db(path):
 
 
 def stage_p5(ref, archive_db=None, model_db=None):
+    from tests import batch_reference
+
     out = {}
     for label, path in (("P5a_archived_scores", archive_db), ("P5b_model_scores", model_db)):
         if not path:
@@ -179,21 +305,20 @@ def stage_p5(ref, archive_db=None, model_db=None):
         session = db.one("SELECT * FROM sessions")
         start = pd.Timestamp(session["start_hour"])
         ledger = db.frame("SELECT * FROM ledger ORDER BY stamp")
-        end = pd.Timestamp(ledger.stamp.iloc[-1]) + pd.Timedelta(hours=1)
-        sim = _simulate(ref, start, end)
-        book = sim.book.ledger
-        columns = {c: dict(zip(("max_abs", "nan_mismatch"), _max(ledger[c], book[c]))) for c in LEDGER_COLUMNS}
-        counts = {c: int((ledger[c].to_numpy() != book[c].to_numpy()).sum()) for c in COUNT_COLUMNS}
+        ledger.index = pd.to_datetime(ledger.stamp, utc=True)
+        end = ledger.index[-1] + HOUR
+        prices, rates = ref.market(start - WARMUP)
+        scored = ref.scored_tcn()
+        batch = batch_reference.run(scored[scored.index < end], prices, rates, start, end)
+        columns = compare_ledgers(ledger, batch.ledger, LEDGER_COLUMNS + COUNT_COLUMNS)
         equity = db.frame("SELECT day, sleeve_a, sleeve_b, product, cumulative FROM equity_daily ORDER BY day")
-        sim_a = book.net_return.groupby(book.index.floor("D")).sum()
         result = dict(db=str(path), session=session["session_id"], start=str(start), end=str(end), hours=int(len(ledger)),
-                      ledger=columns, count_rows_differing=counts,
-                      sleeve_a_cumulative_app=float(ledger.net_return.sum()), sleeve_a_cumulative_research=float(sim_a.sum()),
+                      ledger=columns, sleeve_a_cumulative_app=float(ledger.net_return.sum()),
+                      sleeve_a_cumulative_reference=float(batch.ledger.net_return.sum()),
                       product_cumulative_app=float(equity.cumulative.iloc[-1]) if len(equity) else None)
         if "archived" in label:
-            ok = all(v["max_abs"] <= TOL["P4"] and v["nan_mismatch"] == 0 for v in columns.values()) and not any(counts.values())
-            result["status"] = "PASS" if ok else "FAIL"
-            result["tolerance"] = TOL["P4"]
+            ok = len(ledger) == len(batch.ledger) and _passes(columns, TOL["P4"])
+            result.update(status="PASS" if ok else "FAIL", tolerance=TOL["P4"])
         else:
             predictions = db.frame("SELECT stamp, symbol, score FROM predictions ORDER BY stamp, symbol")
             predictions["timestamp"] = pd.to_datetime(predictions.stamp, utc=True)
@@ -202,17 +327,9 @@ def stage_p5(ref, archive_db=None, model_db=None):
             both = predictions.merge(archived, on=["timestamp", "symbol"], how="outer", indicator=True)
             matched = both[both._merge == "both"]
             corr = matched.groupby("timestamp").apply(lambda g: g.score.rank().corr(g.score_TCN_L24.rank()))
-            weights = db.frame("SELECT stamp, symbol, weight FROM signals WHERE weight IS NOT NULL ORDER BY stamp, symbol")
-            weights["timestamp"] = pd.to_datetime(weights.stamp, utc=True)
-            # The app also decides at the last stamp (end - 1h), for a book row after the replay;
-            # `simulate` excludes it by construction. Compare the common stamps only.
-            last = weights.timestamp == end - pd.Timedelta(hours=1)
-            result["decisions_at_last_stamp_excluded"] = int(last.sum())
-            weights = weights.loc[~last]
-            blended = sim.decisions.blended
-            w = weights.merge(blended[["timestamp", "symbol", "weight"]], on=["timestamp", "symbol"], how="outer",
-                              suffixes=("_app", "_research"), indicator=True)
-            wm = w[w._merge == "both"]
+            weights = db.frame("SELECT stamp, symbol, w_x7, w_b3, weight FROM signals "
+                               "WHERE weight IS NOT NULL AND weight != 0 AND COALESCE(applied, 1) = 1 ORDER BY stamp, symbol")
+            weights.insert(0, "timestamp", pd.to_datetime(weights.pop("stamp"), utc=True))
             result.update(
                 status="REPORTED",
                 criterion="differences reported; each must follow from the P2 score differences",
@@ -220,10 +337,7 @@ def stage_p5(ref, archive_db=None, model_db=None):
                             only_archive=int((both._merge == "right_only").sum()),
                             max_abs=float(np.abs(matched.score - matched.score_TCN_L24).max()),
                             min_rank_corr=float(corr.min()), hours=int(len(corr))),
-                weights=dict(rows_app=int((w._merge != "right_only").sum()), rows_research=int((w._merge != "left_only").sum()),
-                             only_app=int((w._merge == "left_only").sum()), only_research=int((w._merge == "right_only").sum()),
-                             max_abs=float(np.abs(wm.weight_app - wm.weight_research).max()) if len(wm) else None,
-                             sign_flips=int((np.sign(wm.weight_app) != np.sign(wm.weight_research)).sum())),
+                weights=compare_blended(weights, batch.blended),
             )
         out[label] = result
     return out
@@ -258,12 +372,12 @@ def stage_p6_p7(ref):
 
 
 def run(stages, out, archive_db=None, model_db=None):
-    ref = _reference()
-    from paper_trading import vendor
+    from paper_trading import shared_code
 
+    ref = _reference()
     out = Path(out)
     report = {"generated_at": pd.Timestamp.now(tz="UTC").isoformat(), "python": platform.python_version(),
-              "numpy": np.__version__, "pandas": pd.__version__, "vendor": vendor.verify(), "tolerances": TOL, "stages": {}}
+              "numpy": np.__version__, "pandas": pd.__version__, "shared_code": shared_code.report(), "tolerances": TOL, "stages": {}}
     timings = {}
     if out.is_file():  # re-running some stages updates them in an existing report
         previous = json.loads(out.read_text(encoding="utf-8"))

@@ -1,12 +1,11 @@
-"""Market data sources as the shared research code expects them: per-symbol Parquet directories.
+"""Market data sources: per-symbol Parquet directories and daily Binance metrics archives.
 
-The research functions (`holdout.build_panel`, `causal_universe.load_daily/read_bars`,
-`regime.hourly`) read per-symbol files from an ordered list of directories, first source wins
-on duplicate timestamps. The application keeps exactly that layout:
+Bars are read per symbol from an ordered list of directories, first source wins on duplicate
+timestamps (`market.bars`). The application keeps exactly that layout:
 
   archives (read-only research data, Binance Vision)  ->  live store (REST, this application)
 
-so the same functions read historical and live data without knowing which is which.
+so the same readers see historical and live data without knowing which is which.
 
 `as_of` makes any read that reaches past the controlled clock fail loudly: in replay and in
 tests the data layer itself enforces that nothing later than "now" can be observed.
@@ -18,8 +17,6 @@ from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
-
-from research.tcn_l24_final_2026 import regime
 
 METRIC_FIELDS = [
     "create_time",
@@ -96,6 +93,13 @@ class DirectoryMarketData:
         return frame.loc[(stamps >= start) & (stamps < end)].reset_index(drop=True)
 
 
-def regime_read_zip(path):
-    """Alias kept for symmetry with the research module (tests patch it)."""
-    return regime.read_zip(path)
+def metrics_hourly(snapshots):
+    """Hourly last-valid projection of 5-minute metrics snapshots (TCN_L24 regime producer).
+
+    Hour label h holds, per column, the last non-missing value among snapshots with create_time
+    in [h, h + 1h); it is known at h + 1h.
+    """
+    full = snapshots.copy()
+    full["create_time"] = pd.to_datetime(full["create_time"], utc=True).dt.as_unit("ns")
+    full = full.drop_duplicates(subset=["create_time"]).sort_values("create_time").set_index("create_time")
+    return full.resample("1h").last()

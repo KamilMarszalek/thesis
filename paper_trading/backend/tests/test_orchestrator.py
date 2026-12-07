@@ -36,7 +36,9 @@ def test_warm_up_then_cycles(world, tmp_path):
     results = run_hours(orch, clock, 30)
     assert [r["status"] for r in results] == ["COMPLETED"] * 30
     reasons = {r["reason"] for r in results}
-    assert reasons <= {"OK", "PERSISTENCE_WARMUP", "NO_ELIGIBLE_BOOK"} and "OK" in reasons
+    # the first cycle decides the origin an hour before the session: recorded, never applied
+    assert results[0]["reason"] == "BEFORE_SESSION"
+    assert {r["reason"] for r in results[1:]} <= {"OK", "PERSISTENCE_WARMUP", "NO_ELIGIBLE_BOOK"} and "OK" in reasons
     cycles = orch.db.frame("SELECT * FROM cycles WHERE kind = 'REPLAY' ORDER BY stamp")
     assert len(cycles) == 30 and cycles.cycle_id.is_unique
     assert cycles.cycle_id.iloc[0] == f"{sid}:{world.start.strftime('%Y-%m-%dT%H:%M:%SZ')}"
@@ -94,8 +96,8 @@ def test_catch_up_cycle_does_not_fill(world, tmp_path):
     assert result["status"] == "COMPLETED" and result["kind"] == "CATCH_UP"
     row = orch.db.one("SELECT * FROM ledger WHERE stamp = ?", (stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),))
     assert row["filled_orders"] == 0 and row["blocked_orders"] > 0 and row["traded"] == 0
-    blocked = orch.db.frame("SELECT status FROM orders WHERE row_stamp = ?", (stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),))
-    assert set(blocked.status) == {"BLOCKED"}
+    missed = orch.db.frame("SELECT status FROM orders WHERE row_stamp = ?", (stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),))
+    assert set(missed.status) == {"MISSED"}  # priced, but the data came after the execution deadline
     # the next ordinary cycle trades again
     run_hours(orch, clock, 1)
     nxt = orch.db.one("SELECT filled_orders FROM ledger ORDER BY stamp DESC LIMIT 1")
@@ -111,6 +113,11 @@ def test_missing_prices_block_orders(tmp_path):
     row = orch.db.one("SELECT * FROM ledger WHERE stamp = '2026-03-01T20:00:00Z'")
     assert row["prices_missing"] > 0
     assert orch.db.one("SELECT COUNT(*) AS n FROM orders WHERE status = 'BLOCKED'")["n"] > 0
+    # held names without a price are exited at their last mark (C13), fee-bearing, outside the cap
+    exits = orch.db.frame("SELECT * FROM orders WHERE status = 'FORCED_EXIT'")
+    assert len(exits) == row["forced_exits"] > 0 and (exits.row_stamp == "2026-03-01T20:00:00Z").all()
+    assert row["forced_traded"] > 0 and np.isclose(row["traded"] * orch.book.cost_one_way, -row["cost"], rtol=0, atol=1e-15)
+    assert orch.db.one("SELECT COUNT(*) AS n FROM trades WHERE order_id LIKE '%:FORCED_EXIT'")["n"] == len(exits)
 
 
 def test_risk_halt_pauses_and_survives_restart(world, tmp_path):

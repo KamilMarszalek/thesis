@@ -12,8 +12,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from research.tcn_l24_final_2026 import causal_execution as causal
-
 from paper_trading.settings import ArchiveSources, Settings
 
 
@@ -21,7 +19,7 @@ from paper_trading.settings import ArchiveSources, Settings
 class World:
     root: Path
     settings: Settings
-    scores: pd.DataFrame  # index timestamp; symbol, magnitude, return_168h_rank
+    scores: pd.DataFrame  # index timestamp; symbol, score, return_168h_rank
     symbols: list
     start: pd.Timestamp
     end: pd.Timestamp
@@ -73,7 +71,7 @@ def make_world(tmp, start="2026-03-01", hours=96, n=26, seed=7, missing_prices=(
         r168 = pd.Series(rng.random(n)).rank(pct=True).to_numpy()
         for j, symbol in enumerate(symbols):
             rows.append((stamp, symbol, values[j], r168[j]))
-    scores = pd.DataFrame(rows, columns=["timestamp", "symbol", causal.PRED, "return_168h_rank"]).set_index("timestamp")
+    scores = pd.DataFrame(rows, columns=["timestamp", "symbol", "score", "return_168h_rank"]).set_index("timestamp")
     archives = ArchiveSources(
         spot_1d=[str(dirs["spot_1d"])], spot_1h=[str(dirs["spot_1h"])], perp_1h=[str(dirs["perp_1h"])],
         funding=[str(dirs["funding"])], metrics=[str(dirs["metrics"])], complete_until=end.isoformat(),

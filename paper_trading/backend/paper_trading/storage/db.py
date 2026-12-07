@@ -172,6 +172,15 @@ MIGRATIONS = [
         );
         """,
     ),
+    (
+        3,
+        "C13 forced exits and applied decisions",
+        """
+        ALTER TABLE ledger ADD COLUMN forced_traded REAL;
+        ALTER TABLE ledger ADD COLUMN forced_exits INTEGER;
+        ALTER TABLE signals ADD COLUMN applied INTEGER;
+        """,
+    ),
 ]
 
 SCHEMA_VERSION = MIGRATIONS[-1][0]

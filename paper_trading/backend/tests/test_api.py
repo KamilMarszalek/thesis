@@ -8,6 +8,7 @@ from paper_trading.api.app import build_app
 from paper_trading.clock import ReplayClock
 from paper_trading.engine.replay import run_replay
 from paper_trading.runtime import Runtime
+from paper_trading.storage.db import iso
 from tests.synthetic import make_world
 
 HOURS = 50
@@ -93,6 +94,11 @@ def test_ranking_and_pagination(served):
     assert [r["position"] for r in rows] == list(range(1, 27))
     scores = [r["score"] for r in rows]
     assert scores == sorted(scores, reverse=True)  # higher score = better position
+    # the latest decision is the origin the last cycle finalized (cycle stamp - 1 h), with its weights
+    signals = client.get("/api/v1/signals/latest").json()["data"]
+    last = client.get("/api/v1/system/cycles", params={"limit": 1}).json()["data"]["items"][0]
+    assert ranking["stamp"] == signals["stamp"] == iso(pd.Timestamp(last["stamp"]) - pd.Timedelta(hours=1))
+    assert any(r["weight"] for r in ranking["rows"]) and signals["longs"] > 0 and signals["shorts"] > 0
     page = client.get("/api/v1/trades", params={"limit": 5, "offset": 0}).json()["data"]
     page2 = client.get("/api/v1/trades", params={"limit": 5, "offset": 5}).json()["data"]
     assert page["total"] == page2["total"] > 10 and len(page["items"]) == 5

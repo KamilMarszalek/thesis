@@ -203,16 +203,21 @@ def build_app(runtime, manage_runtime=True):
 
     # ------------------------------------------------------------------ ranking
     def latest_decision(sid):
-        return reader.db.one(
+        """The last completed cycle, with `stamp` replaced by the origin it finalized (cycle stamp - 1 h)."""
+        cycle = reader.db.one(
             "SELECT * FROM cycles WHERE session_id = ? AND kind != 'WARMUP' AND status = 'COMPLETED' ORDER BY stamp DESC LIMIT 1",
             (sid,))
+        if cycle is None:
+            return None
+        details = json.loads(cycle["details_json"]) if cycle.get("details_json") else {}
+        return {**cycle, "stamp": details.get("decision_stamp") or cycle["stamp"]}
 
     @router.get("/ranking/latest", response_model=S.Envelope[S.Ranking], tags=["ranking"])
     def ranking_latest():
         session = reader.session()
         sid = session["session_id"] if session else None
         cycle = latest_decision(sid) if sid else None
-        stamp = cycle["stamp"] if cycle else None
+        stamp = cycle["stamp"] if cycle else None  # the decision's origin: scores joined with its signals
         if stamp is None and sid:
             last = reader.db.one("SELECT MAX(stamp) AS s FROM predictions WHERE session_id = ?", (sid,))
             stamp = last["s"]

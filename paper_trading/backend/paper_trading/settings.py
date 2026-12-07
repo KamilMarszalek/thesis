@@ -15,7 +15,10 @@ from pydantic import BaseModel, Field
 
 from paper_trading import APP_ROOT, REPO_ROOT
 
-RAW = REPO_ROOT / "data" / "raw"
+# Checkout that holds the research archives (data/raw) and artefacts; another worktree can point
+# at the main checkout with PT_DATA_ROOT instead of copying the data.
+DATA_ROOT = Path(os.environ.get("PT_DATA_ROOT") or REPO_ROOT)
+RAW = DATA_ROOT / "data" / "raw"
 
 
 def _dirs(*parts):

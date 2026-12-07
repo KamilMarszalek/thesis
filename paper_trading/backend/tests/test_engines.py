@@ -1,23 +1,24 @@
-"""Incremental engines == the research batch functions, on synthetic inputs (bitwise)."""
+"""The application's hour-by-hour engines == crypto_quant's batch run of the same session (synthetic)."""
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from research.tcn_l24_final_2026 import causal_execution as causal
-from research.xsec import tracking
-
+from crypto_quant.accounting.funding.observed import ObservedFunding
+from paper_trading.parity import run_engines
 from paper_trading.strategy.book import PaperBook
-from paper_trading.strategy.signals import PortfolioEngine, SignalEngine
+from tests import batch_reference
 from tests.synthetic import make_world
 
+HOUR = pd.Timedelta(hours=1)
 
-def _events(world):
+
+def _observations(world):
     frames = {}
     for s in world.symbols:
         frames[s] = pd.read_parquet(f"{world.settings.archives.funding[0]}/{s}.parquet")
         frames[s].index = frames[s].index.as_unit("ns")
-    return causal.CausalFundingEvents(frames)
+    return frames
 
 
 def _prices(world, grid):
@@ -32,86 +33,101 @@ def _prices(world, grid):
 @pytest.fixture
 def synthetic(tmp_path):
     world = make_world(tmp_path, hours=120, missing_prices=["2026-03-02 05:00", "2026-03-03 10:00"])
-    grid = pd.date_range(world.start, world.end, freq="h", inclusive="left", name="timestamp").as_unit("ns")
-    return world, grid, _prices(world, grid), _events(world)
+    grid = pd.date_range(world.start - 73 * HOUR, world.end, freq="h", inclusive="left", name="timestamp").as_unit("ns")
+    return world, _prices(world, grid), _observations(world)
 
 
-def test_signal_and_portfolio_engines_equal_batch(synthetic):
-    world, grid, prices, events = synthetic
-    scored = world.scores[world.scores.index + pd.Timedelta(hours=1) < world.end]
-    batch = causal.simulate(scored, prices, events, world.start, world.end)
-    signals, portfolio = SignalEngine(world.start), PortfolioEngine(world.start)
-    blended = []
-    for stamp, part in scored.groupby(level=0, sort=True):
-        signals.add_scores(stamp, part.reset_index(drop=True))
-        if stamp >= world.start:
-            decision = signals.decide(stamp, prices.loc[[stamp]])
-            portfolio.add(stamp, decision.blended)
-            blended.append(decision.blended)
-    mine = pd.concat(blended, ignore_index=True).sort_values(["timestamp", "symbol"], ignore_index=True)
-    ref = batch.decisions.blended.sort_values(["timestamp", "symbol"], ignore_index=True)
-    assert len(mine) == len(ref) > 0
+def _replay(desired, prices, observations):
+    schedule = batch_reference.FoldSchedule(0, desired.index[0], desired.index[-1] + HOUR)
+    replay = batch_reference._replay(schedule, desired, prices.reindex(index=desired.index, columns=desired.columns))
+    return batch_reference._ledger(replay, desired, observations)
+
+
+def test_engines_equal_the_crypto_quant_batch(synthetic):
+    world, prices, observations = synthetic
+    batch = batch_reference.run(world.scores, prices, observations, world.start, world.end)
+    engines = run_engines(world.scores, prices, observations, world.start, world.end)
+    last = batch.blended.timestamp.max()
+    mine = engines.blended[engines.blended.timestamp <= last].reset_index(drop=True)
+    assert len(mine) == len(batch.blended) > 0
+    assert (mine.timestamp == batch.blended.timestamp).all() and (mine.symbol == batch.blended.symbol.astype(object)).all()
     for column in ("w_x7", "w_b3", "weight"):
-        assert np.array_equal(mine[column].to_numpy(), ref[column].to_numpy())
-    target = batch.book.target
-    for stamp in grid:
-        row = portfolio.target_row(stamp).reindex(target.columns, fill_value=0.0)
-        assert np.array_equal(row.to_numpy(), target.loc[stamp].to_numpy())
+        assert np.array_equal(mine[column].to_numpy(), batch.blended[column].to_numpy()), column
+    for stamp, desired in engines.desired.items():
+        expected = batch.desired.loc[stamp]
+        assert np.array_equal(desired.reindex(expected.index, fill_value=0.0).to_numpy(), expected.to_numpy())
+    assert engines.ledger.index.equals(batch.ledger.index)
+    for column in batch.ledger.columns:
+        np.testing.assert_allclose(engines.ledger[column].to_numpy(dtype=float), batch.ledger[column].to_numpy(dtype=float),
+                                   rtol=0, atol=1e-12, equal_nan=True, err_msg=column)
+    assert batch.ledger.forced_exits.sum() > 0  # missing prices forced exits
 
 
-def test_book_steps_equal_replay_bitwise_and_survive_restart(synthetic):
-    world, grid, prices, events = synthetic
+def test_book_steps_equal_the_c13_replay_and_survive_restart(synthetic):
+    world, prices, observations = synthetic
     rng = np.random.default_rng(3)
-    symbols = world.symbols
-    target = pd.DataFrame(rng.normal(0, 0.02, (len(grid), len(symbols))), index=grid, columns=symbols)
-    target.iloc[:3] = 0.0
-    ref = causal.replay(target, prices, events)
-    book = PaperBook(symbols)
+    grid = pd.date_range(world.start, world.end, freq="h", inclusive="left")
+    desired = pd.DataFrame(rng.normal(0, 0.02, (len(grid), len(world.symbols))), index=grid, columns=world.symbols)
+    desired.iloc[:3] = 0.0
+    ref = _replay(desired, prices, observations)
+    events = ObservedFunding(observations)
+    book = PaperBook(world.symbols)
     rows = []
     for i, stamp in enumerate(grid):
         if i == 50:  # persist and restore mid-way, as after a process restart
             book = PaperBook.from_state(book.state())
-        rows.append(book.step(stamp, target.loc[stamp], prices.loc[stamp], events).row)
+        rows.append(book.step(stamp, desired.loc[stamp], prices.loc[stamp], events).row)
     mine = pd.DataFrame(rows).set_index("timestamp")
-    # numpy's SIMD row sum of the batch's 2-D funding matrix depends on the row's memory alignment,
-    # so the funding total (and the returns that add it) can differ in the last bits (observed 2e-22).
+    # The batch sums one row of a 2-D funding matrix; numpy's SIMD row sum can differ in the last bits.
     summed = {"funding", "net_return", "net_return_complete"}
-    for column in ref.ledger.columns:
-        a, b = mine[column].to_numpy(dtype=float), ref.ledger[column].to_numpy(dtype=float)
+    for column in ref.columns:
+        a, b = mine[column].to_numpy(dtype=float), ref[column].to_numpy(dtype=float)
         if column in summed:
             np.testing.assert_allclose(a, b, rtol=0, atol=1e-15, equal_nan=True, err_msg=column)
         else:
             assert np.array_equal(a, b, equal_nan=True), column
-    assert ref.ledger.blocked_orders.sum() > 0  # missing prices were exercised
+    assert ref.forced_exits.sum() > 0 and ref.blocked_orders.sum() > 0
 
 
 def test_book_refuses_out_of_order_steps(synthetic):
-    world, grid, prices, events = synthetic
+    world, prices, observations = synthetic
+    events = ObservedFunding(observations)
     book = PaperBook(world.symbols)
-    book.step(grid[0], pd.Series(dtype=float), prices.loc[grid[0]], events)
+    first = world.start
+    book.step(first, pd.Series(dtype=float), prices.loc[first], events)
     with pytest.raises(ValueError):
-        book.step(grid[2], pd.Series(dtype=float), prices.loc[grid[2]], events)
+        book.step(first + 2 * HOUR, pd.Series(dtype=float), prices.loc[first + 2 * HOUR], events)
 
 
 def test_append_only_registry_matches_within_tolerance(synthetic):
     """Live registers symbols as they appear; only float summation order can differ (<= 1e-12)."""
-    world, grid, prices, events = synthetic
+    world, prices, observations = synthetic
     rng = np.random.default_rng(5)
-    target = pd.DataFrame(rng.normal(0, 0.02, (len(grid), len(world.symbols))), index=grid, columns=world.symbols)
-    ref = causal.replay(target, prices, events)
+    grid = pd.date_range(world.start, world.end, freq="h", inclusive="left")
+    desired = pd.DataFrame(rng.normal(0, 0.02, (len(grid), len(world.symbols))), index=grid, columns=world.symbols)
+    ref = _replay(desired, prices, observations)
+    events = ObservedFunding(observations)
     book = PaperBook()
     rows = []
     for stamp in grid:
-        desired = target.loc[stamp]
-        desired = desired[::-1]  # different registration order
-        rows.append(book.step(stamp, desired, prices.loc[stamp], events).row)
+        row = desired.loc[stamp][::-1]  # different registration order
+        rows.append(book.step(stamp, row, prices.reindex(columns=row.index).loc[stamp], events).row)
     mine = pd.DataFrame(rows).set_index("timestamp")
-    np.testing.assert_allclose(mine.net_return, ref.ledger.net_return, rtol=0, atol=1e-12)
-    assert (mine.filled_orders.to_numpy() == ref.ledger.filled_orders.to_numpy()).all()
+    np.testing.assert_allclose(mine.net_return, ref.net_return, rtol=0, atol=1e-12)
+    assert (mine.filled_orders.to_numpy() == ref.filled_orders.to_numpy()).all()
 
 
-def test_tracking_constants_used():
-    assert tracking.SLEEVES == 12 and tracking.ENTRY_OFFSET_HOURS == 1 and tracking.EXIT_OFFSET_HOURS == 13
+def test_catch_up_rows_mark_but_do_not_trade(synthetic):
+    world, prices, observations = synthetic
+    events = ObservedFunding(observations)
+    book = PaperBook(world.symbols)
+    target = pd.Series(0.01, index=world.symbols)
+    book.step(world.start, target, prices.loc[world.start], events)
+    held = book.quantity.copy()
+    stamp = world.start + HOUR
+    row = book.step(stamp, -target, prices.loc[stamp], events, trade=False).row
+    assert row["traded"] == 0.0 and row["filled_orders"] == 0
+    assert np.array_equal(book.quantity, held)
 
 
 def test_trend_run_ending_one_month_after_its_start(tmp_path):

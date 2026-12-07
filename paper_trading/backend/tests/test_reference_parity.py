@@ -3,22 +3,24 @@
 Tolerances are the ones declared before implementation in docs/IMPLEMENTATION_PLAN.md:
 features bitwise; scores |d| <= 1e-4 and per-hour rank correlation >= 0.9999 (CPU vs the
 archived GPU scores); signals, targets and ledger 1e-12 (bitwise expected); TREND and the
-product 1e-12. The full-period checks (Jan-Oct 2026) are run by `python -m paper_trading.parity`.
+product 1e-12. Signals and the ledger are held to crypto_quant's batch run of the same session
+(tests/batch_reference.py). The full-period checks (Jan-Oct 2026) are run by
+`python -m paper_trading parity`.
 """
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from research.tcn_l24_final_2026 import causal_execution as causal
-
 from paper_trading.engine.replay import run_replay
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.model.package import build_model, load_package
 from paper_trading.settings import Settings
 from paper_trading.strategy.features import FeaturePipeline
-from paper_trading.strategy.prediction import PRED, PredictionEngine
+from paper_trading.parity import compare_blended
+from paper_trading.strategy.prediction import SCORE, PredictionEngine
 from paper_trading.strategy.trend import TrendEngine
+from tests import batch_reference
 from tests import reference as ref
 
 pytestmark = pytest.mark.reference_data
@@ -68,32 +70,33 @@ def test_cpu_scores_match_the_archived_scores(pipeline):
     archived = pd.read_parquet(ref.PREDICTIONS, columns=["timestamp", "symbol", "score_TCN_L24"])
     both = scored.merge(archived, on=["timestamp", "symbol"], how="inner", validate="one_to_one")
     assert len(both) == len(scored) > 0
-    assert float(np.abs(both[PRED] - both.score_TCN_L24).max()) <= 1e-4
-    corr = both.groupby("timestamp").apply(lambda g: g[PRED].rank().corr(g.score_TCN_L24.rank()))
+    assert float(np.abs(both[SCORE] - both.score_TCN_L24).max()) <= 1e-4
+    corr = both.groupby("timestamp").apply(lambda g: g[SCORE].rank().corr(g.score_TCN_L24.rank()))
     assert float(corr.min()) >= 0.9999
 
 
-def test_app_replay_equals_the_research_simulation(tmp_path):
-    """Full application engine (archived scores) vs `causal_execution.simulate` from the same anchor."""
+def test_app_replay_equals_the_crypto_quant_batch(tmp_path):
+    """Full application engine on the archived scores vs crypto_quant's batch run of the same session."""
     start, end = pd.Timestamp("2026-10-01", tz="UTC"), pd.Timestamp("2026-10-03", tz="UTC")
     scored = ref.scored_tcn()
     orch = run_replay(Settings(var_dir=str(tmp_path)), start, end, db_path=tmp_path / "r.sqlite3", score_override=scored)
     ledger = orch.db.frame("SELECT * FROM ledger ORDER BY stamp")
-    prices, rates = ref.market()
-    sim = causal.simulate(scored[scored.index >= start - pd.Timedelta(hours=73)], prices,
-                          causal.CausalFundingEvents(rates), start, end)
-    book = sim.book.ledger
+    prices, rates = ref.market(start - pd.Timedelta(hours=73))
+    batch = batch_reference.run(scored[scored.index < end], prices, rates, start, end)
+    book = batch.ledger
     assert len(ledger) == len(book) == 48
-    for column in ("price", "funding", "cost", "traded", "alpha", "gross", "net", "net_return", "tracking_error", "cash"):
+    for column in ("price", "funding", "cost", "traded", "forced_traded", "alpha", "gross", "net", "net_return",
+                   "tracking_error", "cash"):
         np.testing.assert_allclose(ledger[column].to_numpy(dtype=float), book[column].to_numpy(dtype=float),
                                    rtol=0, atol=1e-12, err_msg=column)
-    for column in ("longs", "shorts", "filled_orders", "blocked_orders"):
+    for column in ("longs", "shorts", "forced_exits", "filled_orders", "blocked_orders"):
         assert (ledger[column].to_numpy() == book[column].to_numpy()).all(), column
-    weights = orch.db.frame("SELECT stamp, symbol, weight FROM signals WHERE weight IS NOT NULL AND stamp < ? ORDER BY stamp, symbol",
-                            ((end - pd.Timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),))
-    blended = sim.decisions.blended.sort_values(["timestamp", "symbol"])
-    assert len(weights) == len(blended)
-    np.testing.assert_allclose(weights.weight.to_numpy(), blended.weight.to_numpy(), rtol=0, atol=1e-12)
+    weights = orch.db.frame("SELECT stamp, symbol, w_x7, w_b3, weight FROM signals "
+                            "WHERE weight IS NOT NULL AND weight != 0 AND COALESCE(applied, 1) = 1 ORDER BY stamp, symbol")
+    weights.insert(0, "timestamp", pd.to_datetime(weights.pop("stamp"), utc=True))
+    report = compare_blended(weights, batch.blended)
+    assert report["rows_reference"] > 0 and report["only_app"] == report["only_reference"] == 0
+    assert all(c["max_abs"] <= 1e-12 and c["nan_mismatch"] == 0 for c in report["columns"].values())
 
 
 def test_trend_prefix_equals_the_full_run(pipeline):

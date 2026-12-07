@@ -1,8 +1,7 @@
 """Perpetual closes and funding observations for the paper book, from archives + live store.
 
-Precedence and cleaning are those of `evaluate_causal_execution.observations/market_inputs`:
-sources in declared order, first source wins on a duplicate timestamp, stable sort, and a bar
-with a non-finite or non-positive price is treated as absent (`futures.on_hourly_grid`).
+Sources are read in declared order, the first source wins on a duplicate timestamp, rows are
+stably sorted, and a bar with a non-finite or non-positive open, high, low or close is absent.
 Frames are cached per symbol and re-read only when a file changes.
 """
 
@@ -12,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from research.tcn_l24_final_2026 import causal_execution as causal
+from crypto_quant.accounting.funding.observed import ObservedFunding
 
 
 class _Cached:
@@ -66,7 +65,7 @@ class MarketReader:
         return pd.DataFrame(out, index=stamps, columns=list(symbols), dtype=float)
 
     def funding_events(self, symbols, known_at):
-        """CausalFundingEvents built from observations with calc_time <= known_at."""
+        """Observed funding settlements with calc_time <= known_at."""
         known_at = pd.Timestamp(known_at)
         observations = {}
         for symbol in symbols:
@@ -76,4 +75,4 @@ class MarketReader:
             frame = frame.loc[frame.index <= known_at]
             if len(frame):
                 observations[symbol] = frame
-        return causal.CausalFundingEvents(observations)
+        return ObservedFunding(observations)

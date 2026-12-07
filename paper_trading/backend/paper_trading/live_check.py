@@ -23,7 +23,7 @@ from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.model.package import build_model, load_package
 from paper_trading.storage.db import Database
 from paper_trading.strategy.features import FeaturePipeline
-from paper_trading.strategy.prediction import PRED, PredictionEngine
+from paper_trading.strategy.prediction import SCORE, PredictionEngine
 
 
 def _utc(series):
@@ -86,7 +86,7 @@ def run(db_path, out, settings):
         theirs_o["ready"] = theirs_o.ready.astype(bool)
         both = scored.merge(stored.loc[stored.stamp == stamp, ["symbol", "score"]], on="symbol", how="outer", indicator=True)
         matched = both[both._merge == "both"]
-        diff = np.abs(matched[PRED].to_numpy() - matched.score.to_numpy())
+        diff = np.abs(matched[f"{SCORE}_x"].to_numpy() - matched[f"{SCORE}_y"].to_numpy())
         hours.append(dict(
             stamp=stamp.strftime("%Y-%m-%dT%H:%MZ"),
             origins=int(len(mine_o)), ready=int(mine_o.ready.sum()),
@@ -94,7 +94,7 @@ def run(db_path, out, settings):
             scores=int(len(matched)), only_recomputed=int((both._merge == "left_only").sum()),
             only_stored=int((both._merge == "right_only").sum()),
             max_abs=float(diff.max()) if len(diff) else 0.0,
-            bitwise=bool(len(diff) and np.array_equal(matched[PRED].to_numpy(), matched.score.to_numpy())),
+            bitwise=bool(len(diff) and np.array_equal(matched[f"{SCORE}_x"].to_numpy(), matched[f"{SCORE}_y"].to_numpy())),
         ))
     stamps = [pd.Timestamp(s) for s in sorted(stored.stamp.unique())]
     late, total = late_rows(settings.market_dir, decision_starts(stamps, cycles))

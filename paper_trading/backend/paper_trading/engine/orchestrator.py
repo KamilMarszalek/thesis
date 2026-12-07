@@ -4,12 +4,14 @@ Clock and stamps (all UTC):
 
   row / stamp u      open time of hourly candle u; the candle closes at u + 1h - 1 ms
   cycle for u        runs at u + 1h + grace, once the candle has closed and the data is fetched
-    1. book row u    fills at close[u] towards target(u) = mean of decisions stamped u-13 .. u-2
-                     (all known before close[u]); funding for settlements in (C_{u-1}, C_u]
-    2. decision u    features from data with open_time <= u, TCN scores, persistence, quintile
-                     books, sizing, blend 50/50 (first used by book row u + 2)
-    3. pending u+1   orders for row u + 1 at the last mark (filled at the next cycle)
-    4. day close     at u = 23:00: TREND through day floor(u), product equity, risk halt
+    1. book row u    fills at close[u] towards target(u) = mean of origins u-13 .. u-2 (all
+                     finalized before close[u]); funding for settlements in (C_{u-1}, C_u]
+    2. scores u      features from data with open_time <= u, TCN scores of origin u
+    3. decision u-1  origin u-1 is finalized now that the perp closes of u-1 and u are known:
+                     72 h persistence, magnitude-sized quintile book, B3, blend 50/50 (first used
+                     by book row u + 1)
+    4. pending u+1   orders for row u + 1 at the last mark (filled at the next cycle)
+    5. day close     at u = 23:00: TREND through day floor(u), product equity, risk halt
 
 Identifiers are deterministic: decision/cycle id = "<session>:<stamp>", order id =
 "<session>:<row>:<symbol>". A cycle already completed is skipped (idempotent), and one cycle is
@@ -23,30 +25,29 @@ import json
 import logging
 import threading
 import time
-import traceback
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
 
-from research.xsec import persistence
-
-from paper_trading import vendor
+from crypto_quant.portfolio.sleeves.persistence import WINDOW_HOURS
+from paper_trading import shared_code
 from paper_trading.market.reader import MarketReader
 from paper_trading.model.package import build_model, load_package
 from paper_trading.storage.db import Database, dumps, insert_many, iso
-from paper_trading.strategy import accounting, allocation
+from paper_trading.strategy import allocation
 from paper_trading.strategy.book import EPSILON, PaperBook
 from paper_trading.strategy.config import verify_strategy
 from paper_trading.strategy.features import FeaturePipeline
-from paper_trading.strategy.prediction import PRED, PredictionEngine
-from paper_trading.strategy.signals import PortfolioEngine, SignalEngine
-from paper_trading.strategy.trend import TrendEngine, params_from
+from paper_trading.strategy.prediction import SCORE, PredictionEngine
+from paper_trading.strategy.signals import PortfolioEngine, SignalEngine, StampDecision
+from paper_trading.strategy.trend import TrendEngine
+from research.serving.tcn_features import feature_span
 
 log = logging.getLogger(__name__)
 HOUR = pd.Timedelta(hours=1)
 DAY = pd.Timedelta(days=1)
-CHAIN_WARMUP_HOURS = persistence.WINDOW_HOURS + 1  # anchor = start - 73 h, as the V1 backtest
+CHAIN_WARMUP_HOURS = WINDOW_HOURS + 1  # anchor = start - 73 h: origin `start` has 72 h of scores
 
 STATES = ("INITIALIZING", "WARMING_UP", "READY", "RUNNING", "DEGRADED", "PAUSED", "ERROR")
 
@@ -89,14 +90,14 @@ class Orchestrator:
     def initialise(self):
         """Verify the code and the model package, open the database, resume or create a session."""
         self.db.migrate()
-        self.vendor_report = vendor.verify()
+        self.code_report = shared_code.report()
         self.package = load_package(self.settings.model_package)
         self.strategy = verify_strategy(self.package.strategy)
         self.model = build_model(self.package, self.settings.device, self.settings.torch_threads)
         self.pipeline = FeaturePipeline(self.market, self.package.manifest)
         self.prediction = PredictionEngine(self.model, self.package.manifest)
         self.reader = MarketReader(self.market)
-        self.trend = TrendEngine(self.strategy.trend_history_start, params_from(self.package.strategy["sleeve_b"]["params"]))
+        self.trend = TrendEngine(self.strategy.trend_history_start)
         existing = self.db.one("SELECT * FROM sessions ORDER BY created_at DESC LIMIT 1") if not self.settings.session_id else \
             self.db.one("SELECT * FROM sessions WHERE session_id = ?", (self.settings.session_id,))
         if existing:
@@ -105,8 +106,8 @@ class Orchestrator:
             self._restore()
         else:
             self.session = self._create_session()
-            self.signals = SignalEngine(self.session.start)
-            self.portfolio = PortfolioEngine(self.session.start)
+            self.signals = SignalEngine(self.session.anchor, self.session.start)
+            self.portfolio = PortfolioEngine(self.session.anchor)
             self.book = PaperBook()
         with self.db.transaction() as conn:  # sessions created before the allocation table get the package split
             allocation.ensure_default(conn, self.session.session_id, self.session.start, (self.strategy.w_a, self.strategy.w_b),
@@ -145,7 +146,7 @@ class Orchestrator:
         config = {
             "settings": json.loads(self.settings.model_dump_json()),
             "strategy": self.package.strategy,
-            "vendor": self.vendor_report,
+            "shared_code": self.code_report,
             "score_override": self.score_override is not None,
             "block_features": self.block_features,
         }
@@ -168,22 +169,21 @@ class Orchestrator:
     def _restore(self):
         """Rebuild the in-memory engines from persisted rows (same arithmetic, same order)."""
         sid = self.session.session_id
-        self.signals = SignalEngine(self.session.start)
+        self.signals = SignalEngine(self.session.anchor, self.session.start)
         scores = self.db.frame(
             "SELECT stamp, symbol, score, return_168h_rank FROM predictions WHERE session_id = ? ORDER BY stamp, symbol",
             (sid,),
         )
         for stamp, part in scores.groupby("stamp", sort=True):
-            frame = part.rename(columns={"score": PRED})[["symbol", PRED, "return_168h_rank"]]
-            self.signals.add_scores(pd.Timestamp(stamp), frame)
-        self.portfolio = PortfolioEngine(self.session.start)
+            self.signals.add_scores(pd.Timestamp(stamp), part[["symbol", SCORE, "return_168h_rank"]])
+        self.portfolio = PortfolioEngine(self.session.anchor)
         blended = self.db.frame(
-            "SELECT stamp, symbol, weight FROM signals WHERE session_id = ? AND weight IS NOT NULL AND stamp NOT IN "
-            "(SELECT stamp FROM cycles WHERE session_id = ? AND reason = 'PAUSED') ORDER BY stamp, rowid",
-            (sid, sid),
+            "SELECT stamp, symbol, weight FROM signals WHERE session_id = ? AND weight IS NOT NULL AND weight != 0"
+            " AND COALESCE(applied, 1) = 1 ORDER BY stamp, symbol",
+            (sid,),
         )
         for stamp, part in blended.groupby("stamp", sort=True):
-            self.portfolio.add(pd.Timestamp(stamp), part.rename(columns={"stamp": "timestamp"}))
+            self.portfolio.add(pd.Timestamp(stamp), pd.Series(part.weight.to_numpy(dtype=float), index=part.symbol.to_numpy()))
         state = self.db.one("SELECT state_json FROM book_state WHERE session_id = ?", (sid,))
         self.book = PaperBook.from_state(json.loads(state["state_json"])) if state else PaperBook()
         app = self.db.one("SELECT * FROM app_state WHERE session_id = ?", (sid,))
@@ -240,9 +240,9 @@ class Orchestrator:
         day = end.floor("D")
         reports.append(acq.sync_klines("spot_1d", sorted(self._daily_symbols()), day))
         members = self.pipeline.membership(stamp.floor("D"))
-        window_start = (stamp - (self.pipeline.length - 1 + 1464) * HOUR).floor("D")
-        spot_symbols = sorted(members.loc[members.date >= window_start, "symbol"].unique())
-        floor = stamp - (self.pipeline.length - 1 + 1464 + 48) * HOUR
+        span = feature_span((stamp,))
+        spot_symbols = sorted(members.loc[members.date >= span.start.floor("D"), "symbol"].unique())
+        floor = span.start
         reports.append(acq.sync_klines("spot_1h", spot_symbols, end, floor=floor))
         perp_listed = acq.exchange_symbols("perp")
         today = set(members.loc[members.date == stamp.floor("D"), "symbol"])
@@ -315,8 +315,8 @@ class Orchestrator:
         ready = batch.origins.ready.to_numpy()
         x = batch.x[keep[ready]]
         origins = batch.origins.loc[keep].reset_index(drop=True)
-        panel = batch.panel.loc[batch.panel.timestamp.isin(hours)]
-        return type(batch)(hours, origins, x, panel, batch.macro, dict(batch.stats, block=str(day.date())))
+        ranks = batch.ranks.loc[batch.ranks.timestamp.isin(hours)]
+        return type(batch)(hours, origins, x, ranks, dict(batch.stats, block=str(day.date())))
 
     # ================================================================== warm-up
     def warm_up(self):
@@ -360,15 +360,13 @@ class Orchestrator:
             ], replace=True)
         usable = scored.dropna(subset=["return_168h_rank"]) if len(scored) else scored
         if len(usable):
-            frame = usable[["symbol", PRED, "return_168h_rank"]].reset_index(drop=True)
+            frame = usable[["symbol", SCORE, "return_168h_rank"]].reset_index(drop=True)
             self.signals.add_scores(stamp, frame)
-            ranked = persistence.cross_sectional_rank(
-                frame.set_index(pd.DatetimeIndex([stamp] * len(frame), name="timestamp")), PRED)
-            ranks = dict(zip(ranked.symbol, ranked["rank"]))
+            rank_pct = frame[SCORE].rank(pct=True, method="average").to_numpy()
             insert_many(conn, "predictions", [
-                dict(session_id=sid, stamp=iso(stamp), symbol=r.symbol, score=float(getattr(r, PRED)),
-                     return_168h_rank=float(r.return_168h_rank), rank_pct=ranks.get(r.symbol), origin=origin)
-                for r in frame.itertuples()
+                dict(session_id=sid, stamp=iso(stamp), symbol=r.symbol, score=float(getattr(r, SCORE)),
+                     return_168h_rank=float(r.return_168h_rank), rank_pct=float(pct), origin=origin)
+                for r, pct in zip(frame.itertuples(), rank_pct, strict=True)
             ], replace=True)
 
     # ================================================================== the hourly cycle
@@ -384,7 +382,7 @@ class Orchestrator:
         return stamp + HOUR + pd.Timedelta(minutes=self.settings.execution_deadline_minutes)
 
     def run_cycle(self, stamp, kind="LIVE", data_reports=None):
-        """Book row `stamp`, decision `stamp`, pending orders for `stamp + 1h`; one transaction.
+        """Book row `stamp`, scores `stamp`, decision `stamp - 1h`, pending orders for `stamp + 1h`; one transaction.
 
         The engines advance in memory before the transaction commits. If anything fails, the
         transaction is rolled back and the engines are rebuilt from the database, so memory and
@@ -413,27 +411,30 @@ class Orchestrator:
         # ---- 1. book row `stamp`
         desired = self.portfolio.target_row(stamp)
         symbols = sorted(set(self.book.symbols) | set(desired.index))
-        if kind == "CATCH_UP":
-            prices = pd.Series(np.nan, index=symbols)  # no fills on data that arrived after the deadline
-        else:
-            prices = self.reader.perp_closes(symbols, [stamp]).iloc[0] if symbols else pd.Series(dtype=float)
+        prices = self.reader.perp_closes(symbols, [stamp]).iloc[0] if symbols else pd.Series(dtype=float)
         events = self.reader.funding_events(symbols, self.clock.now())
-        step = self.book.step(stamp, desired, prices, events)
+        # CATCH_UP: the data arrived after the execution deadline; the book is marked, nothing is traded.
+        step = self.book.step(stamp, desired, prices, events, trade=kind != "CATCH_UP")
         timings["book"] = round(time.monotonic() - t0, 3)
 
-        # ---- 2. decision `stamp`
+        # ---- 2. scores `stamp`
         t1 = time.monotonic()
         scored, batch = self.scores_for(pd.DatetimeIndex([stamp]))
         timings["features_and_scores"] = round(time.monotonic() - t1, 3)
         t2 = time.monotonic()
-        decision_prices = self.reader.perp_closes(sorted(set(scored.symbol)) if len(scored) else [], [stamp])
+        origin = stamp - HOUR
         with self.db.transaction() as conn:
             self._record_scores(conn, stamp, scored, batch, origin="PROSPECTIVE" if kind == "LIVE" else kind)
-            decision = self.signals.decide(stamp, decision_prices)
-            applied = self.state != "PAUSED"  # risk halt: decisions are recorded but not traded
+            # ---- 3. decision `stamp - 1h`, finalized with the perp closes of origin and origin + 1h
+            if origin >= self.session.start:
+                names = list(self.signals.scores.frame().columns)
+                decision = self.signals.decide(origin, self.reader.perp_closes(names, [origin, stamp]))
+            else:
+                decision = StampDecision(origin, None, pd.Series(dtype=float), "BEFORE_SESSION")
+            applied = self.state != "PAUSED" and origin >= self.session.start  # risk halt: recorded, not traded
             if applied:
-                self.portfolio.add(stamp, decision.blended)
-            self._record_decision(conn, stamp, decision)
+                self.portfolio.add(origin, decision.weights)
+            self._record_decision(conn, origin, decision, applied)
             self._record_book(conn, stamp, step, kind, started)
             pending = self._record_pending(conn, stamp + HOUR, step)
             day_summary = None
@@ -441,7 +442,8 @@ class Orchestrator:
                 day_summary = self._close_day(conn, stamp.floor("D"))
             timings["decision_and_persist"] = round(time.monotonic() - t2, 3)
             n_universe = None if batch is None else int(len(batch.origins))
-            details = {"timings": timings, "decision_reason": decision.reason, "prices_missing": int(np.isnan(step.mark[: len(step.symbols)]).sum()),
+            details = {"timings": timings, "decision_stamp": iso(origin), "decision_reason": decision.reason,
+                       "prices_missing": int((~step.tradable).sum()), "forced_exits": int(step.row["forced_exits"]),
                        "funding_complete": bool(step.row["funding_complete"]), "pending_orders": pending,
                        "day": day_summary, "feature_stats": None if batch is None else _jsonable(batch.stats),
                        "data": [r.as_dict() for r in data_reports or []]}
@@ -450,7 +452,7 @@ class Orchestrator:
                 (cycle_id, sid, iso(stamp), kind, "COMPLETED", iso(self.due_at(stamp)), iso(started),
                  iso(self.clock.now()), iso(stamp + HOUR), n_universe,
                  None if batch is None else int(batch.origins.ready.sum()), int(len(scored)),
-                 int((decision.blended.weight != 0).sum()) if len(decision.blended) else 0,
+                 int((decision.weights != 0).sum()),
                  int(step.row["filled_orders"] + step.row["blocked_orders"]),
                  decision.reason if applied else "PAUSED", None, dumps(details)),
             )
@@ -467,24 +469,16 @@ class Orchestrator:
         return {"cycle_id": cycle_id, "status": "COMPLETED", "kind": kind, "reason": decision.reason, "timings": timings}
 
     # ---------------------------------------------------------------- persistence helpers
-    def _record_decision(self, conn, stamp, decision):
+    def _record_decision(self, conn, origin, decision, applied):
         sid = self.session.session_id
-        if decision.decisions is None:
+        if decision.rows is None or not len(decision.rows):
             return
-        d = decision.decisions
-        strength = d.strength.loc[stamp] if stamp in d.strength.index else pd.Series(dtype=float)
-        selection = dict(zip(d.selection.symbol, d.selection.weight)) if len(d.selection) else {}
-        eligible = set(d.eligible.symbol)
-        blended = d.blended.set_index("symbol") if len(d.blended) else pd.DataFrame(columns=["w_x7", "w_b3", "weight"])
         rows = []
-        for r in d.persistent.itertuples():
-            b = blended.loc[r.symbol] if r.symbol in blended.index else None
+        for symbol, r in decision.rows.iterrows():
             rows.append(dict(
-                session_id=sid, stamp=iso(stamp), symbol=r.symbol, p_mag=float(r.p_mag),
-                strength=_num(strength.get(r.symbol)), eligible=int(r.symbol in eligible),
-                selection=_num(selection.get(r.symbol)),
-                w_x7=None if b is None else _num(b.w_x7), w_b3=None if b is None else _num(b.w_b3),
-                weight=None if b is None else _num(b.weight),
+                session_id=sid, stamp=iso(origin), symbol=symbol, p_mag=_num(r.p_mag), strength=_num(r.strength),
+                eligible=int(bool(r.eligible)), selection=_num(r.selection), w_x7=_num(r.w_x7), w_b3=_num(r.w_b3),
+                weight=_num(r.weight), applied=int(applied),
             ))
         insert_many(conn, "signals", rows, replace=True)
 
@@ -493,7 +487,7 @@ class Orchestrator:
         row = dict(step.row)
         ledger = dict(session_id=sid, stamp=iso(stamp), **{
             k: (None if isinstance(v, float) and not np.isfinite(v) else (int(v) if isinstance(v, (bool, np.bool_)) else v))
-            for k, v in row.items() if k not in ("timestamp", "discretionary_traded", "forced_traded")
+            for k, v in row.items() if k != "timestamp"
         })
         ledger["prices_missing"] = int((~step.tradable).sum())
         insert_many(conn, "ledger", [ledger], replace=True)
@@ -509,12 +503,26 @@ class Orchestrator:
         executed = iso(stamp + HOUR - pd.Timedelta(milliseconds=1))
         cost_rate = self.book.cost_one_way
         for j, symbol in enumerate(step.symbols):
-            gap = step.desired[j] - step.pre[j]
+            forced = step.forced[j]
+            if abs(forced) > EPSILON:  # held name without a price: exited at its last mark
+                order_id = f"{sid}:{iso(stamp)}:{symbol}:FORCED_EXIT"
+                orders.append(dict(order_id=order_id, session_id=sid, created_at=iso(started), row_stamp=iso(stamp),
+                                   symbol=symbol, side="BUY" if forced > 0 else "SELL", target_weight=0.0,
+                                   requested_notional=float(forced * capital), filled_notional=float(forced * capital),
+                                   fill_price=_num(step.mark[j]), alpha=None, cost=float(-cost_rate * abs(forced) * capital),
+                                   status="FORCED_EXIT", updated_at=iso(self.clock.now())))
+                trades.append(dict(trade_id=f"T:{order_id}", session_id=sid, stamp=iso(stamp), executed_at=executed,
+                                   symbol=symbol, side="BUY" if forced > 0 else "SELL", notional=float(forced * capital),
+                                   quantity=float(forced * capital / step.mark[j]), price=float(step.mark[j]),
+                                   cost=float(-cost_rate * abs(forced) * capital), order_id=order_id))
+            gap = step.desired[j] - (step.pre[j] if step.tradable[j] else 0.0)
             fill = step.fills[j]
             if abs(gap) <= EPSILON and abs(step.blocked[j]) <= EPSILON:
                 continue
             if not step.tradable[j]:
                 status = "BLOCKED"
+            elif abs(step.blocked[j]) > EPSILON:
+                status = "MISSED"
             elif abs(fill - gap) <= 1e-12 * max(1.0, abs(gap)):
                 status = "FILLED"
             else:

@@ -1,20 +1,18 @@
 """Read-only access to the archived TCN_L24_CAUSAL_EXECUTION_V1 inputs and outputs.
 
-These loaders rebuild exactly the inputs `evaluate_causal_execution.main` used (scored rows,
-perp closes on the hourly grid, funding observations), reading the same files, without importing
-`research/tcn_l24_final_2026/backtest.py` (that module rewrites `sys.path` at import time).
-Nothing here writes anywhere.
+These loaders rebuild the inputs the V1 evaluation used (scored rows, perp closes on the hourly
+grid, funding observations) from the same files under PT_DATA_ROOT. Nothing here writes anywhere.
 """
 
 from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
-from research.tcn_l24_final_2026 import causal_execution as causal
-from research.xsec import futures
+from paper_trading.settings import DATA_ROOT
 
-MAIN = Path(__file__).resolve().parents[3]
+MAIN = DATA_ROOT
 WT = Path("C:/Users/kamil/.codex/worktrees/50b8/thesis")
 F1 = WT / "artifacts/forward1"
 MONTHS = ["2026-09", "2026-10"]
@@ -57,7 +55,7 @@ def scored_tcn():
     """`evaluate_causal_execution.scored_inputs()['tcn']`."""
     tp = pd.read_parquet(PREDICTIONS, columns=["timestamp", "symbol", "score_TCN_L24"])
     return (
-        tp.rename(columns={"score_TCN_L24": causal.PRED})
+        tp.rename(columns={"score_TCN_L24": "score"})
         .merge(
             panel().reset_index()[["timestamp", "symbol", "return_168h_rank"]],
             on=["timestamp", "symbol"],
@@ -80,20 +78,32 @@ def observations(sources, symbol, columns, start=None):
     return frame if start is None else frame[frame.index >= start]
 
 
-@lru_cache(maxsize=1)
-def market():
-    """(prices on GRID, funding observations) as `evaluate_causal_execution.market_inputs`."""
+@lru_cache(maxsize=2)
+def market(start=START):
+    """(closes on the hourly grid [start, END), funding observations), as V1's `market_inputs` loaded them."""
+    grid = pd.date_range(start, END, freq="h", inclusive="left", name="timestamp").as_unit("ns")
     symbols = sorted(set(scored_tcn().symbol))
     prices, funding = {}, {}
     for symbol in symbols:
-        bars = observations(PERP, symbol, ["open", "high", "low", "close"], START)
+        bars = observations(PERP, symbol, ["open", "high", "low", "close"], start)
         if bars is not None and len(bars):
-            bars = futures.on_hourly_grid(bars, START, END)
-            prices[symbol] = bars.close.reindex(GRID)
+            bars = on_hourly_grid(bars, start, END)
+            prices[symbol] = bars.close.reindex(grid)
         rates = observations(FUND, symbol, ["last_funding_rate", "funding_interval_hours"])
         if rates is not None:
             funding[symbol] = rates
-    return pd.DataFrame(prices, index=GRID), funding
+    return pd.DataFrame(prices, index=grid), funding
+
+
+def on_hourly_grid(bars, start, end):
+    """Perp bars on the unbroken hourly clock, with malformed prices removed (as the V1 loader)."""
+    bars = bars[(bars.index >= start) & (bars.index < end)]
+    if bars.empty:
+        return None
+    wide = bars.reindex(pd.date_range(bars.index.min(), bars.index.max(), freq="h", tz="UTC"))
+    price = wide[["open", "high", "low", "close"]]
+    wide.loc[(~np.isfinite(price) | (price <= 0)).any(axis=1), ["open", "high", "low", "close"]] = np.nan
+    return wide
 
 
 def v1(name):

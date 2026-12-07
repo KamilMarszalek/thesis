@@ -1,8 +1,8 @@
 {
   "strategy_id": "TCN_L24_B3_TREND_PRODUCT",
-  "execution_variant": "TCN_L24_CAUSAL_EXECUTION_V1",
+  "execution_variant": "SP550_C12_C13_OBSERVED_FUNDING",
   "decision_frequency_hours": 1,
-  "note": "Recorded values of the approved strategy. They are not tunable here: at start-up every value is compared with the constants of the shared research modules and a mismatch refuses the session.",
+  "note": "Recorded values of the approved strategy. They are not tunable here: at start-up every value is compared with crypto_quant (constants, or the rule run on a probe input) and a mismatch refuses the session.",
   "sleeve_a": {
     "persistence_window_hours": 72,
     "min_cross_section": 20,

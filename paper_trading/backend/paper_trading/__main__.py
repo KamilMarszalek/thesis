@@ -3,9 +3,9 @@
   serve            API + live scheduler (default live mode; PT_RUN_SCHEDULER=false serves a database read-only)
   replay           replay the live engine on archived data into a separate database
   verify-model     load a model package, check its contract and run a smoke inference
-  verify-vendor    check the SHA-256 pins of the vendored research files
+  shared-code      SHA-256 of the production modules (crypto_quant, research.serving) the strategy imports
   openapi          write the OpenAPI schema (used to generate the frontend types)
-  parity           backtest/live parity stages P1-P7 against the research artefacts (evidence JSON)
+  parity           live/batch parity stages P1-P7: app vs crypto_quant batch, and vs the V1 research artefacts
 """
 
 import argparse
@@ -64,10 +64,10 @@ def cmd_verify_model(args):
     print(json.dumps({"identity": package.identity, "status": "OK", "model": type(model).__name__}, indent=2))
 
 
-def cmd_verify_vendor(_args):
-    from paper_trading import vendor
+def cmd_shared_code(_args):
+    from paper_trading import shared_code
 
-    print(json.dumps(vendor.verify(), indent=2))
+    print(json.dumps(shared_code.report(), indent=2))
 
 
 def cmd_openapi(args):
@@ -114,8 +114,8 @@ def main(argv=None):
     p = sub.add_parser("verify-model")
     p.add_argument("package")
     p.set_defaults(fn=cmd_verify_model)
-    p = sub.add_parser("verify-vendor")
-    p.set_defaults(fn=cmd_verify_vendor)
+    p = sub.add_parser("shared-code")
+    p.set_defaults(fn=cmd_shared_code)
     p = sub.add_parser("openapi")
     p.add_argument("--out", default="openapi.json")
     p.set_defaults(fn=cmd_openapi)

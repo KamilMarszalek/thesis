@@ -9,13 +9,12 @@ overlap: they run one at a time on this single thread.
 import logging
 import os
 import threading
-import time
 import traceback
 from pathlib import Path
 
 import pandas as pd
 
-from paper_trading import vendor
+from paper_trading import shared_code
 from paper_trading.clock import SystemClock
 from paper_trading.engine.orchestrator import DataNotReady, Orchestrator
 from paper_trading.market.acquisition import DataAcquisition
@@ -25,7 +24,7 @@ from paper_trading.market.store import LiveStore
 from paper_trading.model.package import load_package
 from paper_trading.storage.db import Database, dumps, iso
 from paper_trading.strategy import allocation
-from paper_trading.strategy.features import BASE_FEATURES
+from research.serving.tcn_features import MACRO_CHANNELS
 
 log = logging.getLogger(__name__)
 MAX_CONSECUTIVE_FAILURES = 3
@@ -160,29 +159,25 @@ class Runtime:
 
         pkg = self._package()
         m = pkg.manifest
-        regime = set(m.features) - set(BASE_FEATURES)
+        regime = set(MACRO_CHANNELS)
         features = [S.FeatureOut(index=i, name=f, group="regime (lag 48 h)" if f in regime else "cross-sectional rank")
                     for i, f in enumerate(m.features)]
-        try:
-            vendor_report = vendor.verify()
-        except vendor.VendorIntegrityError as error:
-            vendor_report = {"error": str(error)}
         return S.ModelInfo(
             model_id=m.model_id, model_version=m.model_version, display_name=m.display_name,
             architecture=m.architecture.type, architecture_config=m.architecture.config,
             checkpoint_sha256=m.checkpoint.sha256, manifest_sha256=pkg.manifest_sha256, sequence_length=m.sequence_length,
             num_features=len(m.features), features=features, feature_pipeline=f"{m.feature_pipeline.name}@{m.feature_pipeline.version}",
             score=m.score.model_dump(), training=m.training.model_dump(),
-            synthetic=m.synthetic, provenance=m.provenance, strategy=pkg.strategy, vendor=vendor_report,
+            synthetic=m.synthetic, provenance=m.provenance, strategy=pkg.strategy, shared_code=shared_code.report(),
             inference={"device": self.settings.device, "torch_threads": self.settings.torch_threads,
                        "batching": "one forward pass per decision hour", "input": f"[batch, {m.sequence_length}, {len(m.features)}] float32"},
         )
 
     def reference_summary(self):
         if self._reference is None:
-            from paper_trading import REPO_ROOT
+            from paper_trading.settings import DATA_ROOT
 
-            path = REPO_ROOT / "artifacts/TCN_L24_CAUSAL_EXECUTION_V1/daily_equity.csv"
+            path = DATA_ROOT / "artifacts/TCN_L24_CAUSAL_EXECUTION_V1/daily_equity.csv"
             ref = {"variant": "TCN_L24_CAUSAL_EXECUTION_V1", "period": "2026-01-01 .. 2026-10-31 (backtest/replay, not live)"}
             if path.is_file():
                 eq = pd.read_csv(path, usecols=["causal_tcn_sleeve_observed", "causal_tcn_product_observed", "B_trend"])

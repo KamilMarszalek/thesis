@@ -1,28 +1,37 @@
+import hashlib
+import importlib
 import json
 import shutil
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from paper_trading import vendor
+from paper_trading import shared_code
 from paper_trading.model.architectures import TorchRankingModel, build
 from paper_trading.model.contract import ModelContractError, check_scores
 from paper_trading.model.package import build_model, load_package
-from paper_trading.strategy.config import verify_strategy
+from paper_trading.strategy.config import shared_constants, verify_strategy
 from paper_trading.strategy.features import FeaturePipeline
 
 
-def test_vendored_files_match_pins():
-    report = vendor.verify()
-    assert set(report) == set(vendor.PINS)
-    assert all(len(r["sha256"]) == 64 for r in report.values())
+def test_shared_code_report_covers_every_strategy_module():
+    report = shared_code.report()
+    assert set(report) == set(shared_code.MODULES)
+    assert all(len(digest) == 64 for digest in report.values())
+    for name in ("crypto_quant.execution.book_tracking", "research.serving.tcn_features"):
+        path = Path(importlib.import_module(name).__file__)
+        assert path.is_relative_to(shared_code.REPO_ROOT)  # imported in place, not a copy
+        assert report[name] == hashlib.sha256(path.read_text(encoding="utf-8").encode("utf-8")).hexdigest()  # LF-normalised
 
 
-def test_tampered_pin_is_refused(monkeypatch):
-    name = "sequences.py"
-    monkeypatch.setitem(vendor.PINS, name, ("0" * 64, vendor.PINS[name][1]))
-    with pytest.raises(vendor.VendorIntegrityError):
-        vendor.verify()
+def test_strategy_json_records_what_the_shared_code_implements(package_path):
+    raw = json.loads((package_path / "strategy.json").read_text())
+    verify_strategy(raw)
+    constants = shared_constants()
+    assert constants[("sleeve_a", "sleeves")] == 12
+    assert (constants[("sleeve_a", "entry_offset_hours")], constants[("sleeve_a", "exit_offset_hours")]) == (1, 13)
+    assert constants[("sleeve_a", "quantile")] == 0.2 and constants[("sleeve_a", "blend_ratio")] == 0.5
 
 
 def test_final_package_loads_and_scores(package_path):

@@ -11,8 +11,8 @@ import numpy as np
 import torch
 from torch import nn
 
-from paper_trading import vendor
 from paper_trading.model.contract import ModelContractError, check_scores
+from research.serving.tcn_model import TCNRankNet
 
 REGISTRY = {}
 
@@ -27,12 +27,11 @@ def register(name):
 
 @register("tcn_ranknet")
 def build_tcn(config, sequence_length, num_features):
-    cls = vendor.tcn_ranknet().TCNRankNet
     expected = dict(in_channels=num_features, sequence_length=sequence_length)
     for key, value in expected.items():
         if key in config and config[key] != value:
             raise ModelContractError(f"tcn_ranknet config {key}={config[key]} != package {value}")
-    module = cls(
+    module = TCNRankNet(
         in_channels=num_features,
         hidden_channels=config.get("hidden_channels", 16),
         sequence_length=sequence_length,

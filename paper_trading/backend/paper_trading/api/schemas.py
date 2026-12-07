@@ -142,7 +142,7 @@ class ModelInfo(BaseModel):
     synthetic: bool
     provenance: dict
     strategy: dict
-    vendor: dict
+    shared_code: dict = Field(description="SHA-256 (LF-normalised) of each production module the strategy imports")
     inference: dict
 
 
