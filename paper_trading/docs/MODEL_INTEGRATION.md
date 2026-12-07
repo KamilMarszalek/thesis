@@ -39,7 +39,7 @@ Pola `manifest.json` (walidacja pydantic `ModelManifest`):
 | `checkpoint.path`, `.sha256`, `.format`, `.original_path` | `checkpoint.pt`, `a0202de5…7ffcc2`, `torch_state_dict`, ścieżka artefaktu badawczego |
 | `sequence_length` | 24 |
 | `features` | 22 nazwy: 13 rang przekrojowych + 8 cech reżimu BTC/ETH + `metrics_available` |
-| `feature_pipeline` | `xsec13_regime9@1.0` (jedyny zaimplementowany pipeline) |
+| `feature_pipeline` | `sp550_tcn_inputs@1.0` (`research.serving.tcn_features`; jedyny pipeline) |
 | `preprocessing` | float32, opóźnienie reżimu 48 h, min. przekrój 20, reguła okna (24 kolejne godziny tego samego aktywa, bez uzupełniania), normalizacja rangowa |
 | `normalisation` | `cross_sectional_rank` (brak dopasowanych parametrów) |
 | `score` | `higher_is_better`, nieskalibrowany, wymagana skończoność |
@@ -53,8 +53,8 @@ Pola `manifest.json` (walidacja pydantic `ModelManifest`):
 zduplikowane cechy, niezarejestrowana architektura, brak checkpointu, **SHA-256 checkpointu ≠
 manifest**, brak `strategy.json`. `build_model()` buduje architekturę z rejestru, ładuje wagi z
 `strict=True` (checkpoint o innym kształcie → błąd) i wykonuje test dymny kontraktu na zerowym wejściu.
-`FeaturePipeline` sprawdza, że pipeline z manifestu jest zaimplementowany i że każda cecha należy do katalogu.
-`verify_strategy()` porównuje `strategy.json` ze stałymi współdzielonych modułów badawczych — różnica odrzuca sesję
+`FeaturePipeline` sprawdza, że pipeline z manifestu to `sp550_tcn_inputs@1.0`, a cechy i długość okna są dokładnie jego (22 cechy w kolejności, L = 24).
+`verify_strategy()` porównuje `strategy.json` ze stałymi i regułami `crypto_quant` — różnica odrzuca sesję
 (pakiet nie może „przemycić” innej strategii).
 
 Tożsamość pakietu (`model_id`, wersja, architektura, SHA checkpointu i manifestu, L, liczba cech,
@@ -71,7 +71,7 @@ pipeline, `synthetic`) jest zapisywana w sesji. Wznowienie sesji innym pakietem 
        return MojaSiec(num_features, **config), "BLF"   # albo "BFL" dla kanałów najpierw
    ```
 2. Przygotuj katalog pakietu: `checkpoint.pt` (`torch.save(model.state_dict(), ...)`), `manifest.json`
-   (SHA-256 checkpointu, `sequence_length`, lista cech z katalogu `xsec13_regime9`, dowolny podzbiór/kolejność),
+   (SHA-256 checkpointu, `sequence_length` = 24, 22 cechy pipeline'u `sp550_tcn_inputs` w jego kolejności),
    `strategy.json` skopiowany z pakietu TCN (strategia się nie zmienia).
 3. Zweryfikuj pakiet:
 
@@ -79,26 +79,25 @@ pipeline, `synthetic`) jest zapisywana w sesji. Wznowienie sesji innym pakietem 
    cd paper_trading\backend; .venv\Scripts\python.exe -m paper_trading verify-model ..\model_packages\<pakiet>
    ```
 4. Uruchom z `PT_MODEL_PACKAGE=<ścieżka>` i nową bazą (`PT_VAR_DIR` lub `PT_DB_PATH`). Okno historii,
-   rozgrzewanie i kolejność cech wynikają z manifestu (`build_windows_general` dla dowolnego L).
+   rozgrzewanie i kolejność cech wynikają z pipeline'u.
 
-Ograniczenia: zaimplementowany jest jeden pipeline cech (`xsec13_regime9@1.0`); model wymagający innych cech
-potrzebuje nowego pipeline'u w `strategy/features.py`. Format checkpointu: `torch_state_dict`.
+Ograniczenia: aplikacja serwuje jeden pipeline cech (`sp550_tcn_inputs@1.0`, wspólny z `research.serving`); model
+wymagający innych cech lub innej długości okna potrzebuje nowego pipeline'u w kodzie produkcyjnym, nie w aplikacji. Format checkpointu: `torch_state_dict`.
 
 ## 5. Modele syntetyczne (testy wymienialności)
 
 `paper_trading/model/testing.py::create_synthetic_package` tworzy pakiety z **losowo
 zainicjalizowanymi, nietrenowanymi** sieciami (`synthetic: true`, `training.trained: false`,
 `model_version: 0.0.1-test`, nazwa „untrained, test only”). Służą wyłącznie do dowodu, że aplikacja
-uruchamia każdą zgodną architekturę i odrzuca niezgodne; nigdy nie są przedstawiane jako modele wytrenowane,
+uruchamia każdą zgodną architekturę i odrzuca niezgodne (warstwa modelu przyjmuje dowolne L i układ cech; pipeline cech tylko własny); nigdy nie są przedstawiane jako modele wytrenowane,
 a UI oznacza je jako modele testowe.
 
 | Test (`backend/tests/test_exchangeability.py`) | Co dowodzi |
 |---|---|
-| `test_general_window_builder_equals_the_vendored_one_at_l24` (3 seedy) | ogólny builder okien = builder badawczy dla L=24 (bitowo) |
-| `test_shorter_windows_need_less_history` | krótsze okno → więcej gotowych originów; okna są sufiksami dłuższych |
 | `test_synthetic_packages_satisfy_the_contract[mlp_ranker L12, 9 cech]` | inna architektura, krótsze okno, podzbiór cech, układ BLF |
 | `test_synthetic_packages_satisfy_the_contract[gru_ranker L36, odwrócony katalog]` | rekurencyjna sieć, dłuższe okno, permutacja cech |
-| `test_synthetic_packages_satisfy_the_contract[tcn_ranknet L16]` | ta sama rodzina co model finalny, inna konfiguracja, układ BFL |
+| `test_synthetic_packages_satisfy_the_contract[tcn_ranknet L24]` | ta sama rodzina co model finalny, inna konfiguracja, układ BFL |
+| `test_the_pipeline_serves_a_synthetic_package_of_its_own_layout` | pipeline cech przyjmuje pakiet o swoim układzie, odrzuca inną długość okna |
 | `test_a_checkpoint_from_another_shape_is_refused` | niezgodny checkpoint/manifest → `ModelContractError` |
 
 Dodatkowo każdy test sprawdza deterministyczność inferencji oraz odrzucenie wejścia o innej długości okna i innej liczbie cech.

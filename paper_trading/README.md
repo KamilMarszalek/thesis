@@ -11,11 +11,27 @@ Dokumentacja: [architektura](docs/ARCHITECTURE.md) · [integracja modelu](docs/M
 [zgodność z backtestem](docs/BACKTEST_LIVE_PARITY_REPORT.md) · [przyczynowość](docs/CAUSALITY_AND_REGRESSION_AUDIT.md) ·
 [raport końcowy](docs/FINAL_IMPLEMENTATION_REPORT.md) · [wykorzystanie w pracy](docs/THESIS_INTEGRATION_GUIDE.md).
 
+## Kod strategii
+
+Aplikacja nie ma własnej kopii strategii. Importuje na miejscu kod produkcyjny repozytorium:
+`crypto_quant` (`src/`: uniwersum, persystencja 72 h, wagi XSEC i B3, mieszanie 50/50, transze,
+księga C13 z wymuszonym wyjściem bez ceny, obserwowany funding, rękaw TREND) oraz `research.serving`
+(cechy i sieć TCN). Backend dokłada tylko pobieranie danych, zegar, bazę i API. Skróty SHA-256 tych
+modułów są zapisywane z każdą sesją:
+
+```powershell
+cd paper_trading\backend; .venv\Scripts\python.exe -m paper_trading shared-code
+```
+
+Sesja założona przed przejściem na `crypto_quant` (manifest pakietu `xsec13_regime9`) nie zostanie
+wznowiona; trzeba założyć nową.
+
 ## Wymagania
 
 * Python 3.14 i [uv](https://docs.astral.sh/uv/) (backend ma własne środowisko `backend/.venv`; wspólne `.venv` repozytorium nie jest używane).
 * Node.js 22+ (frontend).
 * Archiwa badawcze w `data/raw` (Binance Vision, do 2026-11-01) — z nich startuje historia; brakujące godziny pobierane są z REST.
+  Katalog z danymi wskazuje `PT_DATA_ROOT` (domyślnie korzeń repozytorium), np. gdy kod jest w osobnym worktree.
 * Dostęp do `api.binance.com`, `fapi.binance.com`, `data.binance.vision` (tylko publiczne GET).
 
 ## Uruchomienie lokalne (bez Dockera)
@@ -73,7 +89,7 @@ domyślnie obowiązuje podział zatwierdzonego produktu (66,96 % / 33,04 %). Szc
 Ustawienia procesu:
 
 Kolejność: wartości domyślne < plik JSON wskazany w `PT_CONFIG` < zmienne `PT_<POLE>`.
-Najważniejsze: `PT_VAR_DIR`, `PT_DB_PATH`, `PT_MODEL_PACKAGE`, `PT_INITIAL_CAPITAL` (10000),
+Najważniejsze: `PT_DATA_ROOT`, `PT_VAR_DIR`, `PT_DB_PATH`, `PT_MODEL_PACKAGE`, `PT_INITIAL_CAPITAL` (10000),
 `PT_SESSION_START` (`next_hour` lub ISO), `PT_SESSION_ID`, `PT_RUN_SCHEDULER` (`false` = tylko odczyt bazy),
 `PT_HOST`/`PT_PORT`, `PT_ALLOWED_HOSTS` (dozwolone nagłówki `Host`, domyślnie `127.0.0.1,localhost`; chroni przed DNS rebinding — dodaj nazwę hosta, jeśli API jest otwierane pod inną nazwą),
 `PT_TORCH_THREADS`, `PT_CYCLE_GRACE_SECONDS` (90), `PT_EXECUTION_DEADLINE_MINUTES` (50),
@@ -90,7 +106,9 @@ cd paper_trading\backend; .venv\Scripts\python.exe -m paper_trading replay --sta
 Opcje: `--scores archive` (wyniki z archiwum zamiast modelu), `--strict` (cechy godzina po godzinie pod strażnikiem as-of),
 `--resume` (dokończenie przerwanego replayu). Podgląd bazy replayu w UI: `PT_RUN_SCHEDULER=false PT_DB_PATH=<baza> … serve`.
 
-Zgodność z backtestem (P1–P7) i weryfikacja pakietu/plików zamrożonych:
+Zgodność z backtestem (P1–P7) i weryfikacja pakietu modelu. Silniki aplikacji, liczone godzina po
+godzinie, porównywane są z przebiegiem wsadowym tej samej sesji liczonym wyłącznie przez `crypto_quant`
+(`backend/tests/batch_reference.py`); artefakty V1 są tylko raportowane (`P4_V1`):
 
 ```powershell
 cd paper_trading\backend; .venv\Scripts\python.exe -m paper_trading parity --out ..\docs\evidence\parity.json
@@ -110,8 +128,8 @@ cd paper_trading\backend; .venv\Scripts\python.exe -m pytest -q
 cd paper_trading\frontend; npm run typecheck; npm test; npm run e2e
 ```
 
-`pytest` obejmuje testy jednostkowe, integracyjne, wymienialności modeli i — gdy archiwa są dostępne —
-testy zgodności na prawdziwych danych (`-m "not reference_data"` je pomija). `npm run e2e` (Playwright, lokalny Chrome)
+`pytest` obejmuje testy jednostkowe, integracyjne, wymienialności modeli i — gdy archiwa są dostępne
+(`PT_DATA_ROOT`) — testy zgodności na prawdziwych danych (`-m "not reference_data"` je pomija). `npm run e2e` (Playwright, lokalny Chrome)
 sam uruchamia backend z syntetycznym rynkiem (`tests/e2e_server.py`, sesja oznaczona jako demo) i zbudowany frontend.
 Zrzuty ekranu: `node scripts/screenshots.mjs <url> ../docs/screenshots <prefiks>`.
 

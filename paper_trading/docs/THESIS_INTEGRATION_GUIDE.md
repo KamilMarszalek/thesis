@@ -107,9 +107,10 @@ testy podstawiają rynek syntetyczny i zegar ręczny. Wzorce: adapter (układ te
 rejestr/fabryka (architektury), strategia (zegary), repozytorium (dostęp do SQLite), unit of work
 (cykl = jedna transakcja), maszyna stanów (stany aplikacji), szablon cyklu (orkiestrator).
 
-**Współdzielenie logiki backtest ↔ paper trading.** Aplikacja nie przepisuje strategii: woła te same
-funkcje `research.*` i zamrożone pliki `vendor/` (SHA-256). Silniki przyrostowe dają bitowo ten sam wynik
-co wsadowy backtest (P3–P4), a replay to dokładnie ten sam kod cyklu z innym zegarem.
+**Współdzielenie logiki backtest ↔ paper trading.** Aplikacja nie ma własnej wersji strategii: importuje
+kod produkcyjny `crypto_quant` i `research.serving`, ten sam, którym liczony jest backtest. Silniki
+przyrostowe, wołane godzina po godzinie, dają ten sam wynik co wsadowy przebieg `crypto_quant` tej samej
+sesji (sygnały bitowo, księga z dokładnością 1e-12; P3–P4), a replay to dokładnie ten sam kod cyklu z innym zegarem.
 
 **Trwałość stanu i obsługa awarii.** Jedna transakcja na cykl, deterministyczne klucze (idempotencja),
 odtworzenie silników z bazy po wyjątku, wznowienie po restarcie bitowo równe pracy ciągłej, CATCH_UP bez

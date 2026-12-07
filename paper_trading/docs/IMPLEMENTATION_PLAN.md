@@ -2,6 +2,9 @@
 
 Spisany 2026-12-06, przed implementacją i przed jakimkolwiek porównaniem z backtestem.
 
+> **Aktualizacja 2026-12-07.** Katalog `vendor/` i kopie `research.*` zastąpiono bezpośrednim użyciem
+> `crypto_quant` i `research.serving` (zob. `ARCHITECTURE.md`); plan poniżej pozostaje w wersji pierwotnej.
+
 ## 1. Umiejscowienie
 
 Nowy katalog `paper_trading/` w głównym repo (modularny monolit):

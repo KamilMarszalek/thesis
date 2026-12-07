@@ -13,16 +13,16 @@ Diagramy są w Mermaid (edytowalne; GitHub/VS Code renderują je do SVG).
 |---|---|---|
 | Konfiguracja | `settings.py` | `Settings` (pydantic) z env `PT_*` / pliku `PT_CONFIG`; ścieżki archiwów, bazy, pakietu modelu, kapitał, port, urządzenie |
 | Zegar | `clock.py` | `SystemClock` (live), `ManualClock` (testy), `ReplayClock` (replay) — wspólny protokół `now()/sleep_until()` |
-| Kod badawczy | `vendor/` + import `research.*` | pliki zamrożone przypięte SHA-256 (`vendor.verify()`); logika strategii importowana, nie kopiowana |
+| Kod strategii | import `crypto_quant` (`src/`) i `research.serving` | jedyna implementacja strategii, importowana na miejscu (bez kopii); `shared_code.report()` zapisuje SHA-256 modułów z sesją |
 | Dane rynkowe | `market/binance.py` | klient publicznego REST/Vision: limity wagi, ponowienia z backoffem, paginacja, walidacja schematu, odrzucanie niezamkniętych świec |
 | | `market/store.py` | `LiveStore`: magazyn append-only (Parquet), deduplikacja, liczenie konfliktów, zapis atomowy |
 | | `market/acquisition.py` | `DataAcquisition`: synchronizacja zbiorów, raporty jakości (`OK/DEGRADED/STALE/ERROR`) |
 | | `market/sources.py`, `market/reader.py` | jeden widok archiwum (Vision) + danych live; strażnik as-of (replay), odczyt cen/fundingu |
 | Model | `model/contract.py`, `model/package.py`, `model/architectures.py` | kontrakt `[B, L, F] → [B]`, wersjonowany pakiet (manifest + SHA-256), rejestr architektur |
-| Strategia | `strategy/features.py` | `FeaturePipeline`: uniwersum, 13 rang przekrojowych + 9 cech reżimu (opóźnienie 48 h), okna L |
+| Strategia | `strategy/features.py` | `FeaturePipeline`: dane z archiwów i live → `crypto_quant.universe.membership` i `research.serving.tcn_features.compute_tcn_features` (22 cechy, reżim z opóźnieniem 48 h, okna L = 24) |
 | | `strategy/prediction.py` | `PredictionEngine`: ocena gotowych originów, jedna godzina na przebieg |
-| | `strategy/signals.py` | `SignalEngine` (trwałość 72 h, siła, kwintyle, sizing, B3, blend 50/50), `PortfolioEngine` (12 rękawów, cel = średnia decyzji u−13…u−2) |
-| | `strategy/book.py` | `PaperBook`: księga godzinowa (budżet obrotu, koszt 15 bp, blokada bez ceny, funding zdarzeniowy) |
+| | `strategy/signals.py` | `SignalEngine`: sesja jako jeden rosnący fold; origin t finalizowany w t + 2 h przez `prepare_futures`, `weights_from_support`, `weights_from_anchors`, `blend_targets`; `PortfolioEngine`: `desired_futures` (12 transz, origins u−13…u−2) |
+| | `strategy/book.py` | `PaperBook`: stan księgi między restartami; krok godzinowy to `crypto_quant.execution.book_tracking.track_hour` (C13: limit obrotu, koszt 15 bp, wymuszone wyjście bez ceny) i `ObservedFunding` |
 | | `strategy/trend.py`, `strategy/accounting.py` | rękaw B (TREND), produkt 0,669608·A + 0,330392·B, metryki, zatrzymanie ryzyka |
 | Orkiestracja | `engine/orchestrator.py` | sesja, rozgrzewanie, cykl godzinowy (1 transakcja SQLite), idempotencja, stany |
 | | `runtime.py` | wątek harmonogramu, blokada zapisującego, ponowienia danych, CATCH_UP, ERROR po 3 porażkach |
@@ -57,7 +57,7 @@ flowchart LR
     RT[Runtime\nscheduler thread]
     DB[(SQLite WAL\nvar/paper_trading.sqlite3)]
     API[FastAPI\nGET /api/v1/*]
-    RES[[research.* + vendor\nSHA-256 pinned]]
+    RES[[crypto_quant + research.serving\nimported in place]]
   end
   subgraph FE[Frontend - przeglądarka]
     UI[React SPA\n6 widoków]
@@ -213,8 +213,8 @@ Domyślnie wszystkie porty są wiązane do `127.0.0.1`. Jeden proces zapisuje ba
 
 ## 8. Inicjalizacja (cold start)
 
-1. `vendor.verify()` — SHA-256 zamrożonych plików badawczych; niezgodność → `ERROR`.
-2. `load_package()` — manifest, SHA-256 checkpointu i manifestu, rejestr architektury, kontrakt; `verify_strategy()` porównuje `strategy.json` ze stałymi kodu badawczego.
+1. `shared_code.report()` — SHA-256 importowanych modułów `crypto_quant` i `research.serving`, zapisywane z sesją.
+2. `load_package()` — manifest, SHA-256 checkpointu i manifestu, rejestr architektury, kontrakt; `verify_strategy()` porównuje `strategy.json` ze stałymi i regułami `crypto_quant` (stałe wprost, kwintyle, transze i proporcję mieszania przez uruchomienie na małym wejściu).
 3. Nowa sesja: `S` = następna pełna godzina (lub `PT_SESSION_START`), kotwica łańcucha `S − 73 h`, start TREND `ceil(S, dzień)`.
 4. Rozgrzewanie: pobranie brakującej historii (od końca archiwów, 2026-11-01) i ocena 73 godzin `[S−73h, S)` z **prawdziwych danych** — tak jak w backteście V1 (kotwica `S − 73 h`). Ostatnia godzina rozgrzewania (`S−1h`) jest gotowa dopiero po zamknięciu jej świecy, więc rozgrzewanie czeka do `S`.
 5. `READY`, potem pierwszy cykl `S` w `S + 1h + 90 s`. Portfel buduje się od wiersza `S + 2h` (cel = średnia decyzji u−13…u−2; pełne 12 rękawów po 13 godzinach).
@@ -244,7 +244,7 @@ kwoty w USDT, wagi jako ułamki kapitału rękawa. Metryki niezdefiniowane (np. 
 | `GET /api/v1/system/cycles` | `limit, offset, include_warmup` | historia cykli (rodzaj, czasy, liczności, powód, błąd) |
 | `GET /api/v1/system/data-quality` | `history` | ostatnia kontrola każdego zbioru |
 | `GET /api/v1/system/events` | `limit, offset, level` | dziennik zdarzeń |
-| `GET /api/v1/model` | — | tożsamość pakietu, architektura, cechy, trening, `synthetic`, piny vendor |
+| `GET /api/v1/model` | — | tożsamość pakietu, architektura, cechy, trening, `synthetic`, SHA-256 kodu strategii (`shared_code`) |
 | `GET /api/v1/ranking/latest` | — | ostatni ranking: wynik, ranga, trwałość, siła, wykonalność, waga |
 | `GET /api/v1/ranking/history` | `symbol, from, to, limit, offset` | historia rang |
 | `GET /api/v1/universe` | — | członkowie, gotowość, przyczyny niegotowości |

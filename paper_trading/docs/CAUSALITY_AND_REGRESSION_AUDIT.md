@@ -4,6 +4,11 @@ Cel: wykazać, że (1) każda decyzja aplikacji korzysta wyłącznie z informacj
 podjęcia, (2) aplikacja nie zmieniła strategii ani modelu względem zatwierdzonego badania i (3) nie
 naruszyła istniejących artefaktów. Każde twierdzenie ma wskazany dowód (test, plik lub komenda).
 
+> **Aktualizacja 2026-12-07.** Audyt opisuje wersję z 2026-12-06 (kopie `research.*` i `vendor/` z pinami
+> SHA-256). Obecnie backend wywołuje `crypto_quant` i `research.serving` w miejscu, a skróty używanych
+> modułów raportuje `python -m paper_trading shared-code`; zgodność z batchem `crypto_quant` pokazuje
+> `BACKTEST_LIVE_PARITY_REPORT.md`.
+
 ## 1. Zegary decyzji i wykonania
 
 Oznaczenia: `u` — znacznik godziny (czas otwarcia świecy 1h); świeca `u` jest znana po `u + 1h`.

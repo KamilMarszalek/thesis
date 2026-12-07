@@ -3,6 +3,14 @@
 Data raportu: 2026-12-06. Lokalizacja: `C:\Users\kamil\thesis\paper_trading\` (wszystkie zmiany w working
 tree, bez `git add/commit/push`). Specyfikacja: `PAPER_TRADING_APP_TASK.md`.
 
+> **Aktualizacja 2026-12-07.** Kopie `research/xsec`, `research/alloc`, `research/port_opt`,
+> `research/tcn_l24_final_2026/{causal_*, regime}` i `backend/paper_trading/vendor/` usunięto: backend
+> wywołuje bezpośrednio `crypto_quant` (uniwersum, persistence, sizing, blend, księga C13, funding, TREND)
+> i `research.serving` (cechy TCN). Reguły, którymi `crypto_quant` różni się od V1 (remisy, wymuszone
+> wyjście bez ceny, sesja jako jeden rosnący fold), i nowe wyniki parity opisuje
+> `BACKTEST_LIVE_PARITY_REPORT.md`. Opisy kodu `vendor/` i `research.*` poniżej dotyczą stanu z 2026-12-06;
+> sesji zapisanej przez tamtą wersję nie da się wznowić.
+
 Oznaczenia statusu używane w raporcie:
 **ZWERYFIKOWANE** — zaimplementowane i potwierdzone testem lub uruchomieniem z zapisanym dowodem;
 **CZĘŚCIOWO** — zaimplementowane, potwierdzone tylko w części zakresu;
