@@ -81,8 +81,8 @@ MIGRATIONS = [
         );
         CREATE TABLE signals (
             session_id TEXT NOT NULL, stamp TEXT NOT NULL, symbol TEXT NOT NULL,
-            p_mag REAL, strength REAL, eligible INTEGER, selection REAL,
-            w_x7 REAL, w_b3 REAL, weight REAL,
+            persistent_rank REAL, strength REAL, eligible INTEGER, selection REAL,
+            tcn_weight REAL, momentum_weight REAL, weight REAL, applied INTEGER,
             PRIMARY KEY (session_id, stamp, symbol)
         );
         CREATE TABLE targets (
@@ -91,8 +91,9 @@ MIGRATIONS = [
         );
         CREATE TABLE ledger (
             session_id TEXT NOT NULL, stamp TEXT NOT NULL,
-            price REAL, funding REAL, cost REAL, traded REAL, alpha REAL, pre_gross REAL,
-            desired_turnover REAL, gross REAL, net REAL, longs INTEGER, shorts INTEGER, largest REAL,
+            price REAL, funding REAL, cost REAL, traded REAL, forced_traded REAL, forced_exits INTEGER,
+            alpha REAL, pre_gross REAL, desired_turnover REAL, gross REAL, net REAL,
+            longs INTEGER, shorts INTEGER, largest REAL,
             tracking_error REAL, stale_gross REAL, filled_orders INTEGER, blocked_orders INTEGER,
             funding_unknown_gross REAL, funding_complete INTEGER, net_return REAL,
             net_return_complete REAL, cash REAL, prices_missing INTEGER,
@@ -155,12 +156,6 @@ MIGRATIONS = [
             missing INTEGER, details_json TEXT
         );
         CREATE INDEX dq_dataset_at ON data_quality(dataset, checked_at);
-        """,
-    ),
-    (
-        2,
-        "capital allocation between the sleeves",
-        """
         CREATE TABLE allocations (
             session_id TEXT NOT NULL,
             effective_day TEXT NOT NULL,
@@ -170,15 +165,6 @@ MIGRATIONS = [
             source TEXT NOT NULL,
             PRIMARY KEY (session_id, effective_day)
         );
-        """,
-    ),
-    (
-        3,
-        "C13 forced exits and applied decisions",
-        """
-        ALTER TABLE ledger ADD COLUMN forced_traded REAL;
-        ALTER TABLE ledger ADD COLUMN forced_exits INTEGER;
-        ALTER TABLE signals ADD COLUMN applied INTEGER;
         """,
     ),
 ]

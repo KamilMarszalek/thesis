@@ -1069,8 +1069,8 @@ export interface components {
             score: number;
             /** Rank Pct */
             rank_pct?: number | null;
-            /** P Mag */
-            p_mag?: number | null;
+            /** Persistent Rank */
+            persistent_rank?: number | null;
             /** Weight */
             weight?: number | null;
         };
@@ -1087,10 +1087,10 @@ export interface components {
             /** Return 168H Rank */
             return_168h_rank?: number | null;
             /**
-             * P Mag
+             * Persistent Rank
              * @description 72 h mean of the hourly cross-sectional rank (persistence)
              */
-            p_mag?: number | null;
+            persistent_rank?: number | null;
             /** Strength */
             strength?: number | null;
             /** Eligible */
@@ -1102,7 +1102,7 @@ export interface components {
             selection?: number | null;
             /**
              * Weight
-             * @description Blended decision weight (0.5 TCN sized + 0.5 B3)
+             * @description Blended decision weight (0.5 TCN + 0.5 weekly momentum)
              */
             weight?: number | null;
             /** Side */
@@ -1131,18 +1131,18 @@ export interface components {
         SignalRow: {
             /** Symbol */
             symbol: string;
-            /** P Mag */
-            p_mag?: number | null;
+            /** Persistent Rank */
+            persistent_rank?: number | null;
             /** Strength */
             strength?: number | null;
             /** Eligible */
             eligible?: boolean | null;
             /** Selection */
             selection?: number | null;
-            /** W X7 */
-            w_x7?: number | null;
-            /** W B3 */
-            w_b3?: number | null;
+            /** Tcn Weight */
+            tcn_weight?: number | null;
+            /** Momentum Weight */
+            momentum_weight?: number | null;
             /** Weight */
             weight?: number | null;
         };

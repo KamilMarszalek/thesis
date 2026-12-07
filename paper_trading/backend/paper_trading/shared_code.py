@@ -1,27 +1,26 @@
-"""Identity of the production code the application imports, recorded with every session.
+"""SHA-256 fingerprint of the `quant` production modules imported by each session.
 
-The strategy runs on the repository's own packages (`quant`, `research.serving`), imported
-in place. The report gives each module's SHA-256 over its text with line endings normalised to
-LF, so a Windows checkout, a Linux checkout and the Docker image of one commit report the same.
+Hashes are computed over LF-normalised file bytes so Windows checkouts, Linux checkouts,
+and Docker images built from the same commit produce identical digests.
 """
 
 import hashlib
 import importlib
 from pathlib import Path
 
-from paper_trading import REPO_ROOT  # noqa: F401  (the checkout the modules are imported from)
+from paper_trading import REPO_ROOT  # noqa: F401  (ensures repository root is on sys.path)
 
 MODULES = (
-    "quant.universe.membership",
-    "quant.portfolio.sleeves.persistence",
-    "quant.portfolio.sleeves.sizing",
-    "quant.portfolio.sleeves.xsec_weights",
-    "quant.portfolio.sleeves.b3_signals",
-    "quant.portfolio.sleeves.trend",
-    "quant.execution.book_tracking",
-    "quant.accounting.funding.observed",
-    "research.serving.tcn_features",
-    "research.serving.tcn_model",
+    "quant.universe",
+    "quant.features",
+    "quant.models.tcn",
+    "quant.signals.persistence",
+    "quant.signals.sizing",
+    "quant.signals.cross_sectional",
+    "quant.signals.trend",
+    "quant.execution",
+    "quant.funding",
+    "quant.metrics",
 )
 
 

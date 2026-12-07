@@ -4,9 +4,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from quant.accounting.funding.observed import ObservedFunding
 from paper_trading.parity import run_engines
 from paper_trading.strategy.book import PaperBook
+from quant.execution import replay_book
+from quant.funding import ObservedFunding
 from tests import batch_reference
 from tests.synthetic import make_world
 
@@ -38,9 +39,11 @@ def synthetic(tmp_path):
 
 
 def _replay(desired, prices, observations):
-    schedule = batch_reference.FoldSchedule(0, desired.index[0], desired.index[-1] + HOUR)
-    replay = batch_reference._replay(schedule, desired, prices.reindex(index=desired.index, columns=desired.columns))
-    return batch_reference._ledger(replay, desired, observations)
+    return replay_book(
+        desired,
+        prices.reindex(index=desired.index, columns=desired.columns),
+        ObservedFunding(observations),
+    )
 
 
 def test_engines_equal_the_quant_batch(synthetic):
@@ -51,7 +54,7 @@ def test_engines_equal_the_quant_batch(synthetic):
     mine = engines.blended[engines.blended.timestamp <= last].reset_index(drop=True)
     assert len(mine) == len(batch.blended) > 0
     assert (mine.timestamp == batch.blended.timestamp).all() and (mine.symbol == batch.blended.symbol.astype(object)).all()
-    for column in ("w_x7", "w_b3", "weight"):
+    for column in ("tcn_weight", "momentum_weight", "weight"):
         assert np.array_equal(mine[column].to_numpy(), batch.blended[column].to_numpy()), column
     for stamp, desired in engines.desired.items():
         expected = batch.desired.loc[stamp]
@@ -63,7 +66,7 @@ def test_engines_equal_the_quant_batch(synthetic):
     assert batch.ledger.forced_exits.sum() > 0  # missing prices forced exits
 
 
-def test_book_steps_equal_the_c13_replay_and_survive_restart(synthetic):
+def test_book_steps_equal_batch_replay_and_survive_restart(synthetic):
     world, prices, observations = synthetic
     rng = np.random.default_rng(3)
     grid = pd.date_range(world.start, world.end, freq="h", inclusive="left")

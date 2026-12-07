@@ -17,7 +17,8 @@ from fastapi.responses import JSONResponse
 
 from paper_trading.api import schemas as S
 from paper_trading.storage.db import iso
-from paper_trading.strategy import accounting, allocation
+from paper_trading.strategy import allocation
+from quant import metrics as qmetrics
 
 API = "/api/v1"
 
@@ -224,14 +225,14 @@ def build_app(runtime, manage_runtime=True):
         rows = []
         if stamp:
             preds = reader.db.query(
-                "SELECT p.symbol, p.score, p.rank_pct, p.return_168h_rank, s.p_mag, s.strength, s.eligible, s.selection, s.weight"
+                "SELECT p.symbol, p.score, p.rank_pct, p.return_168h_rank, s.persistent_rank, s.strength, s.eligible, s.selection, s.weight"
                 " FROM predictions p LEFT JOIN signals s ON s.session_id = p.session_id AND s.stamp = p.stamp AND s.symbol = p.symbol"
                 " WHERE p.session_id = ? AND p.stamp = ? ORDER BY p.score DESC, p.symbol", (sid, stamp))
             for i, r in enumerate(preds, start=1):
                 w = _f(r["weight"])
                 rows.append(S.RankingRow(
                     position=i, symbol=r["symbol"], score=r["score"], rank_pct=_f(r["rank_pct"]),
-                    return_168h_rank=_f(r["return_168h_rank"]), p_mag=_f(r["p_mag"]), strength=_f(r["strength"]),
+                    return_168h_rank=_f(r["return_168h_rank"]), persistent_rank=_f(r["persistent_rank"]), strength=_f(r["strength"]),
                     eligible=None if r["eligible"] is None else bool(r["eligible"]), selection=_f(r["selection"]), weight=w,
                     side=None if w is None or w == 0 else ("LONG" if w > 0 else "SHORT")))
         details = json.loads(cycle["details_json"]) if cycle and cycle.get("details_json") else {}
@@ -258,11 +259,11 @@ def build_app(runtime, manage_runtime=True):
         clause = " AND ".join(where)
         total = reader.db.one(f"SELECT COUNT(*) AS n FROM predictions p WHERE {clause}", tuple(params))["n"]
         rows = reader.db.query(
-            f"SELECT p.stamp, p.symbol, p.score, p.rank_pct, s.p_mag, s.weight FROM predictions p LEFT JOIN signals s"
+            f"SELECT p.stamp, p.symbol, p.score, p.rank_pct, s.persistent_rank, s.weight FROM predictions p LEFT JOIN signals s"
             f" ON s.session_id = p.session_id AND s.stamp = p.stamp AND s.symbol = p.symbol WHERE {clause}"
             f" ORDER BY p.stamp DESC, p.score DESC LIMIT ? OFFSET ?", (*params, limit, offset))
         items = [S.RankingPoint(stamp=r["stamp"], symbol=r["symbol"], score=r["score"], rank_pct=_f(r["rank_pct"]),
-                                p_mag=_f(r["p_mag"]), weight=_f(r["weight"])) for r in rows]
+                                persistent_rank=_f(r["persistent_rank"]), weight=_f(r["weight"])) for r in rows]
         return S.Envelope(meta=reader.meta(), data=S.Page(items=items, total=total, limit=limit, offset=offset))
 
     @router.get("/universe", response_model=S.Envelope[S.Universe], tags=["ranking"])
@@ -290,9 +291,9 @@ def build_app(runtime, manage_runtime=True):
         stamp = cycle["stamp"] if cycle else None
         rows = reader.db.query("SELECT * FROM signals WHERE session_id = ? AND stamp = ? ORDER BY weight DESC, symbol",
                                (sid, stamp)) if stamp else []
-        out = [S.SignalRow(symbol=r["symbol"], p_mag=_f(r["p_mag"]), strength=_f(r["strength"]),
+        out = [S.SignalRow(symbol=r["symbol"], persistent_rank=_f(r["persistent_rank"]), strength=_f(r["strength"]),
                            eligible=None if r["eligible"] is None else bool(r["eligible"]), selection=_f(r["selection"]),
-                           w_x7=_f(r["w_x7"]), w_b3=_f(r["w_b3"]), weight=_f(r["weight"])) for r in rows]
+                           tcn_weight=_f(r["tcn_weight"]), momentum_weight=_f(r["momentum_weight"]), weight=_f(r["weight"])) for r in rows]
         weights = [r.weight for r in out if r.weight]
         details = json.loads(cycle["details_json"]) if cycle and cycle.get("details_json") else {}
         data = S.Signals(stamp=stamp, reason=details.get("decision_reason"), longs=sum(1 for w in weights if w > 0),
@@ -460,7 +461,7 @@ def build_app(runtime, manage_runtime=True):
         totals = reader.db.one(
             "SELECT SUM(cost) AS cost, SUM(funding) AS funding, SUM(traded) AS traded, COUNT(*) AS n,"
             " SUM(funding_complete) AS fc FROM ledger WHERE session_id = ?", (sid,)) if sid else {}
-        sleeve_a, sleeve_b = accounting.metrics(a, cap_a), accounting.metrics(b, cap_b)
+        sleeve_a, sleeve_b = qmetrics.summary_metrics(a, cap_a), qmetrics.summary_metrics(b, cap_b)
         if len(eq):  # P&L in USDT with the sleeve capital of each day (the allocation may have changed)
             ca, cb = reader.daily_capital(session, list(eq.day))
             sleeve_a["pnl"] = float(np.nansum(a.to_numpy() * ca))
@@ -470,7 +471,7 @@ def build_app(runtime, manage_runtime=True):
                                  " WHERE session_id = ? GROUP BY day ORDER BY day", (sid,)) if sid else []
         ca_cost = reader.daily_capital(session, [r["day"] for r in by_day])[0] if by_day else np.array([])
         data = S.Performance(
-            product=S.Metrics(**accounting.metrics(product, k0)), sleeve_a=S.Metrics(**sleeve_a),
+            product=S.Metrics(**qmetrics.summary_metrics(product, k0)), sleeve_a=S.Metrics(**sleeve_a),
             sleeve_b=S.Metrics(**sleeve_b),
             costs_usdt=float(sum((r["cost"] or 0.0) * c for r, c in zip(by_day, ca_cost))),
             funding_usdt=float(sum((r["funding"] or 0.0) * c for r, c in zip(by_day, ca_cost))),

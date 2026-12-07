@@ -79,16 +79,15 @@ def test_change_applies_from_the_next_utc_day(world100, tmp_path):
     assert orch.db.one("SELECT COUNT(*) AS n FROM events WHERE kind = 'ALLOCATION'")["n"] == 4
 
 
-def test_default_split_is_recorded_and_migrated(world, tmp_path):
+def test_default_split_is_recorded_and_restored(world, tmp_path):
     db = tmp_path / "a.sqlite3"
     orch, clock = _session(world, db)
     sid = orch.session.session_id
     rows = allocation.history(orch.db.connect(), sid)
     assert [(r.w_a, r.w_b, r.source) for r in rows] == [(orch.strategy.w_a, orch.strategy.w_b, "package")]
-    # a database written before the allocation table existed (schema 1)
+    # a session without recorded allocation rows gets the default package split on resume
     with orch.db.transaction() as conn:
-        conn.execute("DROP TABLE allocations")
-        conn.execute("DELETE FROM schema_migrations WHERE version = 2")
+        conn.execute("DELETE FROM allocations WHERE session_id = ?", (sid,))
     resumed, _ = make_orchestrator(world, db_path=db, clock=ReplayClock(clock.now()))
     resumed.initialise()
     assert [(r.w_a, r.source) for r in allocation.history(resumed.db.connect(), sid)] == [(orch.strategy.w_a, "package")]

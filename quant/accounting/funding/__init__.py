@@ -1,1 +1,0 @@
-"""Perpetual-futures funding contracts."""

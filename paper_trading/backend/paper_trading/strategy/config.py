@@ -1,10 +1,8 @@
-"""The approved strategy configuration, checked against the production code it runs on.
+"""Startup verification of `strategy.json` against the imported `quant` strategy code.
 
-The strategy is defined by `quant`. The package's strategy.json records the values it was
-approved with; this check makes sure the code the application imports still implements exactly
-that configuration. Named constants are compared directly; rules that `quant` writes as
-arithmetic (quintile legs, tranche offsets, blend ratio) are probed by running them on a tiny
-input. A mismatch is a refusal, never an adaptation.
+Named constants are compared directly; rules encoded as arithmetic (quintile legs, tranche
+offsets, blend ratio) are verified by probing `quant` on minimal inputs. Any mismatch raises
+`ModelContractError`.
 """
 
 from dataclasses import dataclass
@@ -12,13 +10,13 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from quant.execution.book_tracking import HOURLY_TURNOVER_CAP, ONE_WAY_FEE
-from quant.portfolio.sleeves import persistence, trend
-from quant.portfolio.sleeves.sizing import size_target
-from quant.portfolio.sleeves.xsec_weights import TargetWeights, blend_targets, desired_futures
 from paper_trading.model.contract import ModelContractError
+from quant.execution import HOURLY_TURNOVER_CAP, ONE_WAY_FEE
+from quant.signals import persistence, trend
+from quant.signals.cross_sectional import TargetWeights, blend_weights, desired_book
+from quant.signals.sizing import size_target
 
-EXECUTION_VARIANT = "SP550_C12_C13_OBSERVED_FUNDING"
+EXECUTION_VARIANT = "hourly_turnover_capped_observed_funding"
 
 
 @dataclass(frozen=True)
@@ -51,7 +49,7 @@ class StrategyConfig:
 
 
 def _quintile_legs():
-    """(quantile, leg gross) of `size_target` on 20 distinct scores."""
+    """Probe `(quantile, leg_gross)` of `size_target` on 20 distinct scores."""
     names = [f"S{i:02d}" for i in range(20)]
     weights = size_target(pd.Series(np.arange(20.0), index=names))
     longs = weights[weights > 0]
@@ -59,22 +57,27 @@ def _quintile_legs():
 
 
 def _tranches():
-    """(entry offset, exit offset, sleeves) of `desired_futures` from one unit target."""
+    """Probe `(entry_offset, exit_offset, sleeves)` of `desired_book` from one unit target."""
     start = pd.Timestamp("2026-01-01", tz="UTC")
-    schedule = persistence.FoldSchedule(0, start, start + 24 * persistence.HOUR)
+    schedule = persistence.HourlySchedule(start, start + 24 * persistence.HOUR)
     index = pd.MultiIndex.from_tuples([(start, "S")], names=["timestamp", "symbol"])
-    desired = desired_futures(TargetWeights(schedule, "XSEC+B3", pd.Series([1.0], index=index)), schedule.end_exclusive)
+    desired = desired_book(
+        TargetWeights(schedule, "tcn+momentum", pd.Series([1.0], index=index)),
+        schedule.end_exclusive,
+    )
     active = np.flatnonzero(desired["S"].to_numpy() != 0)
     return int(active[0]) - 1, int(active[-1]), int(round(1 / desired["S"].iloc[active[0]]))
 
 
 def _blend_ratio():
-    """XSEC share r of `blend_targets`: XSEC 1 and B3 3 blend to r + 3 (1 - r)."""
+    """Probe TCN share `r` of `blend_weights`: TCN=1 and momentum=3 blend to `r + 3 * (1 - r)`."""
     start = pd.Timestamp("2026-01-01", tz="UTC")
-    schedule = persistence.FoldSchedule(0, start, start + persistence.HOUR)
+    schedule = persistence.HourlySchedule(start, start + persistence.HOUR)
     index = pd.MultiIndex.from_tuples([(start, "S")], names=["timestamp", "symbol"])
-    blended = blend_targets(TargetWeights(schedule, "XSEC", pd.Series([1.0], index=index)),
-                            TargetWeights(schedule, "B3", pd.Series([3.0], index=index)))
+    blended = blend_weights(
+        TargetWeights(schedule, "tcn", pd.Series([1.0], index=index)),
+        TargetWeights(schedule, "momentum", pd.Series([3.0], index=index)),
+    )
     return (3.0 - float(blended.weights.iloc[0])) / 2.0
 
 
@@ -87,7 +90,7 @@ def shared_constants():
         ("sleeve_a", "min_executable"): persistence.MIN_NAMES,
         ("sleeve_a", "quantile"): quantile,
         ("sleeve_a", "leg_gross"): leg_gross,
-        ("sleeve_a", "b3_anchor"): ["return_168h", 1.0],
+        ("sleeve_a", "momentum_anchor"): ["return_168h", 1.0],
         ("sleeve_a", "blend_ratio"): _blend_ratio(),
         ("sleeve_a", "sleeves"): sleeves,
         ("sleeve_a", "entry_offset_hours"): entry,
@@ -95,14 +98,14 @@ def shared_constants():
         ("sleeve_a", "annual_turnover"): HOURLY_TURNOVER_CAP * 8760,
         ("sleeve_a", "cost_one_way"): ONE_WAY_FEE,
         ("sleeve_b", "params"): dict(trend.TREND_PARAMETERS),
-        ("product", "w_A"): trend.FUTURES_RETURN_COEFFICIENT,
-        ("product", "w_B"): trend.TREND_RETURN_COEFFICIENT,
+        ("product", "w_A"): trend.TCN_SLEEVE_WEIGHT,
+        ("product", "w_B"): trend.TREND_SLEEVE_WEIGHT,
         ("execution_variant",): EXECUTION_VARIANT,
     }
 
 
 def verify_strategy(raw):
-    """Return the StrategyConfig, or raise ModelContractError listing every mismatch."""
+    """Return `StrategyConfig`, or raise `ModelContractError` listing every mismatch."""
     problems = []
     for key, expected in shared_constants().items():
         recorded = raw.get(key[0]) if len(key) == 1 else raw.get(key[0], {}).get(key[1])

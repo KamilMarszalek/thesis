@@ -1,7 +1,7 @@
 [project]
 name = "quant"
 version = "0.1.0"
-description = "Cross-sectional quantitative trading, provenance, execution replay, and TCN verification."
+description = "Cross-sectional quantitative trading library: universe, TCN features/model, signals, execution, funding, and metrics."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
@@ -42,7 +42,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["quant*", "research*"]
-
-[tool.setuptools.package-data]
-"quant.historical.catalog" = ["catalog.json"]
+include = ["quant*"]

@@ -91,7 +91,7 @@ def test_app_replay_equals_the_quant_batch(tmp_path):
                                    rtol=0, atol=1e-12, err_msg=column)
     for column in ("longs", "shorts", "forced_exits", "filled_orders", "blocked_orders"):
         assert (ledger[column].to_numpy() == book[column].to_numpy()).all(), column
-    weights = orch.db.frame("SELECT stamp, symbol, w_x7, w_b3, weight FROM signals "
+    weights = orch.db.frame("SELECT stamp, symbol, tcn_weight, momentum_weight, weight FROM signals "
                             "WHERE weight IS NOT NULL AND weight != 0 AND COALESCE(applied, 1) = 1 ORDER BY stamp, symbol")
     weights.insert(0, "timestamp", pd.to_datetime(weights.pop("stamp"), utc=True))
     report = compare_blended(weights, batch.blended)

@@ -1,0 +1,66 @@
+"""Portfolio signal construction: hourly cross-sectional TCN + momentum, and daily spot trend."""
+
+from quant.signals.cross_sectional import (
+    DEFAULT_TCN_BLEND_SHARE,
+    TRANCHE_COUNT,
+    FuturesSupport,
+    TargetWeights,
+    blend_weights,
+    desired_book,
+    momentum_weights,
+    prepare_futures,
+    tcn_weights,
+)
+from quant.signals.persistence import (
+    HOUR,
+    MIN_NAMES,
+    WINDOW_HOURS,
+    HourlySchedule,
+    persistent_signals,
+)
+from quant.signals.sizing import select_quintiles, size_target
+from quant.signals.trend import (
+    TCN_SLEEVE_WEIGHT,
+    TREND_ONE_WAY_FEE,
+    TREND_PARAMETERS,
+    TREND_SLEEVE_WEIGHT,
+    DailyBars,
+    SpotTarget,
+    TrendReplay,
+    TrendSignal,
+    apply_band,
+    mark_for_day,
+    replay,
+    signal_for_day,
+)
+
+__all__ = [
+    "DEFAULT_TCN_BLEND_SHARE",
+    "DailyBars",
+    "FuturesSupport",
+    "HOUR",
+    "HourlySchedule",
+    "MIN_NAMES",
+    "SpotTarget",
+    "TCN_SLEEVE_WEIGHT",
+    "TRANCHE_COUNT",
+    "TREND_ONE_WAY_FEE",
+    "TREND_PARAMETERS",
+    "TREND_SLEEVE_WEIGHT",
+    "TargetWeights",
+    "TrendReplay",
+    "TrendSignal",
+    "WINDOW_HOURS",
+    "apply_band",
+    "blend_weights",
+    "desired_book",
+    "mark_for_day",
+    "momentum_weights",
+    "persistent_signals",
+    "prepare_futures",
+    "replay",
+    "select_quintiles",
+    "signal_for_day",
+    "size_target",
+    "tcn_weights",
+]

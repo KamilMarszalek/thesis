@@ -1,1 +1,0 @@
-"""Historical prediction intake contracts."""

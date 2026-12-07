@@ -3,9 +3,9 @@
   serve            API + live scheduler (default live mode; PT_RUN_SCHEDULER=false serves a database read-only)
   replay           replay the live engine on archived data into a separate database
   verify-model     load a model package, check its contract and run a smoke inference
-  shared-code      SHA-256 of the production modules (quant, research.serving) the strategy imports
+  shared-code      SHA-256 of the production `quant` modules the strategy imports
   openapi          write the OpenAPI schema (used to generate the frontend types)
-  parity           live/batch parity stages P1-P7: app vs quant batch, and vs the V1 research artefacts
+  parity           live/batch parity stages P1-P7: app vs quant batch, and vs archived backtest outputs
 """
 
 import argparse

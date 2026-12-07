@@ -8,8 +8,8 @@ Clock and stamps (all UTC):
                      finalized before close[u]); funding for settlements in (C_{u-1}, C_u]
     2. scores u      features from data with open_time <= u, TCN scores of origin u
     3. decision u-1  origin u-1 is finalized now that the perp closes of u-1 and u are known:
-                     72 h persistence, magnitude-sized quintile book, B3, blend 50/50 (first used
-                     by book row u + 1)
+                     72 h persistence, magnitude-sized TCN quintiles, weekly momentum, 50/50 blend
+                     (first used by book row u + 1)
     4. pending u+1   orders for row u + 1 at the last mark (filled at the next cycle)
     5. day close     at u = 23:00: TREND through day floor(u), product equity, risk halt
 
@@ -30,7 +30,6 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from quant.portfolio.sleeves.persistence import WINDOW_HOURS
 from paper_trading import shared_code
 from paper_trading.market.reader import MarketReader
 from paper_trading.model.package import build_model, load_package
@@ -42,7 +41,8 @@ from paper_trading.strategy.features import FeaturePipeline
 from paper_trading.strategy.prediction import SCORE, PredictionEngine
 from paper_trading.strategy.signals import PortfolioEngine, SignalEngine, StampDecision
 from paper_trading.strategy.trend import TrendEngine
-from research.serving.tcn_features import feature_span
+from quant.features import feature_span
+from quant.signals.persistence import WINDOW_HOURS
 
 log = logging.getLogger(__name__)
 HOUR = pd.Timedelta(hours=1)
@@ -478,8 +478,9 @@ class Orchestrator:
         rows = []
         for symbol, r in decision.rows.iterrows():
             rows.append(dict(
-                session_id=sid, stamp=iso(origin), symbol=symbol, p_mag=_num(r.p_mag), strength=_num(r.strength),
-                eligible=int(bool(r.eligible)), selection=_num(r.selection), w_x7=_num(r.w_x7), w_b3=_num(r.w_b3),
+                session_id=sid, stamp=iso(origin), symbol=symbol, persistent_rank=_num(r.persistent_rank),
+                strength=_num(r.strength), eligible=int(bool(r.eligible)), selection=_num(r.selection),
+                tcn_weight=_num(r.tcn_weight), momentum_weight=_num(r.momentum_weight),
                 weight=_num(r.weight), applied=int(applied),
             ))
         insert_many(conn, "signals", rows, replace=True)

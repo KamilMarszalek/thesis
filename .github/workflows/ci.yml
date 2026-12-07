@@ -33,16 +33,16 @@ jobs:
         run: uv sync --locked --dev
 
       - name: Check formatting
-        run: uv run ruff format --check quant research tests
+        run: uv run ruff format --check quant tests
 
       - name: Ruff lint
-        run: uv run ruff check quant research tests
+        run: uv run ruff check quant tests
 
       - name: Type check
-        run: uv run ty check quant research
+        run: uv run ty check quant
 
-  core-tests:
-    name: Core & Runtime Tests
+  quant-tests:
+    name: Quant Core Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -62,78 +62,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --dev
 
-      - name: Run core, contract, and runtime tests
-        run: uv run pytest -v tests --ignore-glob='tests/test_w9_6b_*.py'
-
-  tcn-verification:
-    name: TCN Verification (${{ matrix.shard }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - shard: tcn-capital
-            command: uv run pytest -v tests/test_w9_6b_tcn_capital.py tests/test_w9_6b_integrated_verification.py
-          - shard: sp550-scenario
-            command: uv run pytest -v tests/test_w9_6b_scenario.py tests/test_w9_6b_engine_equivalence.py
-          - shard: adversarial-model
-            command: uv run pytest -v tests/test_w9_6b_adversarial.py -k "valid or model_and_input"
-          - shard: adversarial-allocation
-            command: uv run pytest -v tests/test_w9_6b_adversarial.py -k "allocation_and_replay"
-          - shard: adversarial-finance
-            command: uv run pytest -v tests/test_w9_6b_adversarial.py -k "finance"
-          - shard: causality-smoke
-            command: uv run python research/scripts/w9_6b_tcn_demo.py --names 20
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-
-      - name: Install dependencies
-        run: uv sync --locked --dev
-
-      - name: Run ${{ matrix.shard }}
-        run: ${{ matrix.command }}
-
-  packaging:
-    name: Packaging & Isolation
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-
-      - name: Install dependencies
-        run: uv sync --locked --dev
-
-      - name: Build wheel and verify C17 resource isolation
-        run: |
-          uv build --wheel --out-dir dist
-          wheel="$(ls dist/quant-*.whl)"
-          target="$(mktemp -d)"
-          uv pip install --no-deps --target "$target" "$wheel"
-          W0_TEST_WHEEL="$wheel" W0_INSTALLED_TARGET="$target" uv run pytest tests/test_c17.py
+      - name: Run quant unit tests
+        run: uv run pytest -v tests
 
   paper-trading-backend:
     name: Paper Trading Backend

@@ -2997,7 +2997,7 @@
             ],
             "title": "Rank Pct"
           },
-          "p_mag": {
+          "persistent_rank": {
             "anyOf": [
               {
                 "type": "number"
@@ -3006,7 +3006,7 @@
                 "type": "null"
               }
             ],
-            "title": "P Mag"
+            "title": "Persistent Rank"
           },
           "weight": {
             "anyOf": [
@@ -3064,7 +3064,7 @@
             ],
             "title": "Return 168H Rank"
           },
-          "p_mag": {
+          "persistent_rank": {
             "anyOf": [
               {
                 "type": "number"
@@ -3073,7 +3073,7 @@
                 "type": "null"
               }
             ],
-            "title": "P Mag",
+            "title": "Persistent Rank",
             "description": "72 h mean of the hourly cross-sectional rank (persistence)"
           },
           "strength": {
@@ -3120,7 +3120,7 @@
               }
             ],
             "title": "Weight",
-            "description": "Blended decision weight (0.5 TCN sized + 0.5 B3)"
+            "description": "Blended decision weight (0.5 TCN + 0.5 weekly momentum)"
           },
           "side": {
             "anyOf": [
@@ -3196,7 +3196,7 @@
             "type": "string",
             "title": "Symbol"
           },
-          "p_mag": {
+          "persistent_rank": {
             "anyOf": [
               {
                 "type": "number"
@@ -3205,7 +3205,7 @@
                 "type": "null"
               }
             ],
-            "title": "P Mag"
+            "title": "Persistent Rank"
           },
           "strength": {
             "anyOf": [
@@ -3240,7 +3240,7 @@
             ],
             "title": "Selection"
           },
-          "w_x7": {
+          "tcn_weight": {
             "anyOf": [
               {
                 "type": "number"
@@ -3249,9 +3249,9 @@
                 "type": "null"
               }
             ],
-            "title": "W X7"
+            "title": "Tcn Weight"
           },
-          "w_b3": {
+          "momentum_weight": {
             "anyOf": [
               {
                 "type": "number"
@@ -3260,7 +3260,7 @@
                 "type": "null"
               }
             ],
-            "title": "W B3"
+            "title": "Momentum Weight"
           },
           "weight": {
             "anyOf": [
