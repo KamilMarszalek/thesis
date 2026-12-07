@@ -82,6 +82,112 @@ class BookStep:
         return 1.0 - self.gross
 
 
+@dataclass(frozen=True, slots=True)
+class TrackedHour:
+    """Arrays and totals of one tracked bar close, aligned to the caller's roster."""
+
+    previous_mark: np.ndarray
+    last: np.ndarray
+    tradable: np.ndarray
+    stranded: np.ndarray
+    forced: np.ndarray
+    trade: np.ndarray
+    quantity: np.ndarray
+    post: np.ndarray
+    price_pnl: float
+    forced_turnover: float
+    discretionary_turnover: float
+    desired_turnover: float
+    alpha: float
+    pre_gross: float
+    gross: float
+    net: float
+    largest: float
+    tracking_error: float
+
+    @property
+    def turnover(self) -> float:
+        return self.discretionary_turnover + self.forced_turnover
+
+
+def track_hour(
+    quantity: np.ndarray, last: np.ndarray, desired: np.ndarray, current: np.ndarray
+) -> TrackedHour:
+    """One SP550 bar-close transition of the tracked book on unit reference capital.
+
+    `quantity` and `last` are the inventory and last valid marks carried in (NaN where a symbol
+    was never marked), `desired` the target weights and `current` this close (NaN or <= 0 where
+    unobservable). A held position without a valid price is exited at its last mark, outside the
+    turnover cap and with the fee; the remaining gap trades at most `HOURLY_TURNOVER_CAP`.
+    """
+    current = np.asarray(current, dtype=np.float64)
+    target = np.asarray(desired, dtype=np.float64)
+    previous_quantity = np.asarray(quantity, dtype=np.float64)
+    previous_mark = np.asarray(last, dtype=np.float64)
+    if not current.shape == target.shape == previous_quantity.shape == previous_mark.shape:
+        raise ValueError("C13 roster arrays must share one shape")
+    tradable = np.isfinite(current) & (current > 0)
+    last = np.where(tradable, current, previous_mark)
+    mark = np.where(np.isfinite(last), last, 0.0)
+
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            moved = np.zeros_like(mark)
+            np.subtract(mark, previous_mark, out=moved, where=np.isfinite(previous_mark))
+            price_pnl = float(previous_quantity @ moved)
+
+            notional = previous_quantity * mark
+            stranded = (~tradable) & (previous_quantity != 0)
+            forced = np.where(stranded, -notional, 0.0)
+            forced_turnover = float(np.abs(notional[stranded]).sum())
+            quantity = np.where(stranded, 0.0, previous_quantity)
+            notional = quantity * mark
+            pre_gross = float(np.abs(notional).sum())
+
+            gap = np.where(tradable, target - notional, 0.0)
+            wanted = float(np.abs(gap).sum())
+            alpha = 1.0 if wanted <= HOURLY_TURNOVER_CAP else HOURLY_TURNOVER_CAP / wanted
+            trade = alpha * gap
+            traded = float(np.abs(trade).sum())
+            change = np.zeros_like(trade)
+            np.divide(trade, mark, out=change, where=tradable)
+            quantity = quantity + change
+            post = quantity * mark
+            gross = float(np.abs(post).sum())
+            net = float(post.sum())
+            largest = float(np.abs(post).max(initial=0.0))
+            tracking_error = float(np.abs(target - post).sum())
+    except FloatingPointError as exc:
+        raise ValueError("C13 nonfinite accounting state") from exc
+
+    if (
+        np.any(stranded & (forced == 0))
+        or np.any((trade != 0) & (change == 0))
+        or np.any((quantity != 0) & (post == 0))
+    ):
+        raise ValueError("C13 underflow erased a nonzero quantity or notional")
+    return TrackedHour(
+        previous_mark=previous_mark,
+        last=last,
+        tradable=tradable,
+        stranded=stranded,
+        forced=forced,
+        trade=trade,
+        quantity=quantity,
+        post=post,
+        price_pnl=price_pnl,
+        forced_turnover=forced_turnover,
+        discretionary_turnover=traded,
+        desired_turnover=wanted,
+        alpha=alpha,
+        pre_gross=pre_gross,
+        gross=gross,
+        net=net,
+        largest=largest,
+        tracking_error=tracking_error,
+    )
+
+
 class _TrackedBook:
     """Mutable inventory local to one validated replay. The public result is immutable."""
 
@@ -99,50 +205,9 @@ class _TrackedBook:
         observations: tuple[tuple[float | None, pd.Timestamp], ...],
     ) -> BookStep:
         current = np.asarray([price for price, _ in observations], dtype=np.float64)
-        target = np.asarray(desired, dtype=np.float64)
-        tradable = np.isfinite(current) & (current > 0)
-        previous_mark = self._last
-        last = np.where(tradable, current, previous_mark)
-        mark = np.where(np.isfinite(last), last, 0.0)
-        previous_quantity = self._quantity
-
-        try:
-            with np.errstate(over="raise", invalid="raise", divide="raise"):
-                moved = np.zeros_like(mark)
-                np.subtract(mark, previous_mark, out=moved, where=np.isfinite(previous_mark))
-                price_pnl = float(previous_quantity @ moved)
-
-                notional = previous_quantity * mark
-                stranded = (~tradable) & (previous_quantity != 0)
-                forced = np.where(stranded, -notional, 0.0)
-                forced_turnover = float(np.abs(notional[stranded]).sum())
-                quantity = np.where(stranded, 0.0, previous_quantity)
-                notional = quantity * mark
-                pre_gross = float(np.abs(notional).sum())
-
-                gap = np.where(tradable, target - notional, 0.0)
-                wanted = float(np.abs(gap).sum())
-                alpha = 1.0 if wanted <= HOURLY_TURNOVER_CAP else HOURLY_TURNOVER_CAP / wanted
-                trade = alpha * gap
-                traded = float(np.abs(trade).sum())
-                change = np.zeros_like(trade)
-                np.divide(trade, mark, out=change, where=tradable)
-                quantity = quantity + change
-                post = quantity * mark
-                gross = float(np.abs(post).sum())
-                net = float(post.sum())
-                largest = float(np.abs(post).max())
-                tracking_error = float(np.abs(target - post).sum())
-        except FloatingPointError as exc:
-            raise ValueError("C13 nonfinite accounting state") from exc
-
-        if (
-            np.any(stranded & (forced == 0))
-            or np.any((trade != 0) & (change == 0))
-            or np.any((quantity != 0) & (post == 0))
-        ):
-            raise ValueError("C13 underflow erased a nonzero quantity or notional")
-
+        hour = track_hour(
+            self._quantity, self._last, np.asarray(desired, dtype=np.float64), current
+        )
         step = BookStep(
             timestamp=timestamp,
             target_finalized_at=finalized_at,
@@ -151,35 +216,35 @@ class _TrackedBook:
                 PositionStep(
                     symbol=symbol,
                     source_id=source,
-                    desired_weight=float(target[i]),
-                    price_valid=bool(tradable[i]),
+                    desired_weight=float(desired[i]),
+                    price_valid=bool(hour.tradable[i]),
                     market_available_at=observations[i][1],
                     previous_mark=(
-                        float(previous_mark[i]) if np.isfinite(previous_mark[i]) else None
+                        float(hour.previous_mark[i]) if np.isfinite(hour.previous_mark[i]) else None
                     ),
-                    mark=float(last[i]) if np.isfinite(last[i]) else None,
-                    pre_quantity=float(previous_quantity[i]),
-                    forced_trade=float(forced[i]),
-                    discretionary_trade=float(trade[i]),
-                    post_quantity=float(quantity[i]),
+                    mark=float(hour.last[i]) if np.isfinite(hour.last[i]) else None,
+                    pre_quantity=float(self._quantity[i]),
+                    forced_trade=float(hour.forced[i]),
+                    discretionary_trade=float(hour.trade[i]),
+                    post_quantity=float(hour.quantity[i]),
                 )
                 for i, (symbol, source) in enumerate(self._sources)
             ),
-            price_pnl=price_pnl,
-            discretionary_turnover=traded,
-            forced_turnover=forced_turnover,
-            forced_exits=int(stranded.sum()),
-            desired_turnover=wanted,
-            alpha=alpha,
-            pre_gross=pre_gross,
-            gross=gross,
-            net=net,
-            longs=int((post > 0).sum()),
-            shorts=int((post < 0).sum()),
-            largest=largest,
-            tracking_error=tracking_error,
+            price_pnl=hour.price_pnl,
+            discretionary_turnover=hour.discretionary_turnover,
+            forced_turnover=hour.forced_turnover,
+            forced_exits=int(hour.stranded.sum()),
+            desired_turnover=hour.desired_turnover,
+            alpha=hour.alpha,
+            pre_gross=hour.pre_gross,
+            gross=hour.gross,
+            net=hour.net,
+            longs=int((hour.post > 0).sum()),
+            shorts=int((hour.post < 0).sum()),
+            largest=hour.largest,
+            tracking_error=hour.tracking_error,
         )
         if not np.isfinite((step.price_pnl, step.turnover, step.fee, step.price_less_fees)).all():
             raise ValueError("C13 nonfinite accounting state")
-        self._quantity, self._last = quantity, last
+        self._quantity, self._last = hour.quantity, hour.last
         return step

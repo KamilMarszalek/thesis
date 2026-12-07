@@ -1,0 +1,37 @@
+# Paper trading (simulation only: no exchange keys, no order endpoints).
+#   docker compose up --build        ->  UI http://localhost:8080 , API http://localhost:8000/docs
+# Host ports can be changed with PT_WEB_PORT / PT_API_PORT (e.g. when a local backend already uses 8000).
+# The research archives (Binance Vision, read-only) are mounted from the repository; live data,
+# the SQLite database and logs live in the `paper-var` volume, separate from the research data.
+name: paper-trading
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      additional_contexts:
+        src: ../src
+        research: ../research
+    environment:
+      PT_INITIAL_CAPITAL: ${PT_INITIAL_CAPITAL:-10000}
+      PT_SESSION_START: ${PT_SESSION_START:-next_hour}
+      PT_TORCH_THREADS: ${PT_TORCH_THREADS:-1}
+      PT_LOG_LEVEL: ${PT_LOG_LEVEL:-INFO}
+    volumes:
+      - paper-var:/data/var
+      - ../data/raw:/repo/data/raw:ro
+      - ../artifacts/TCN_L24_CAUSAL_EXECUTION_V1:/repo/artifacts/TCN_L24_CAUSAL_EXECUTION_V1:ro
+    ports:
+      - "127.0.0.1:${PT_API_PORT:-8000}:8000"
+    restart: unless-stopped
+  frontend:
+    build:
+      context: frontend
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${PT_WEB_PORT:-8080}:80"
+    restart: unless-stopped
+volumes:
+  paper-var:

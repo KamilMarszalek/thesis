@@ -1,0 +1,81 @@
+{
+  "format_version": "1.0",
+  "model_id": "TCN_L24_REPAIRED_FINAL_PRE2026",
+  "model_version": "1.0.0",
+  "display_name": "TCN-RankNet L24 (final pre-2026 fit, seed 1735)",
+  "architecture": {
+    "type": "tcn_ranknet",
+    "config": {
+      "in_channels": 22,
+      "hidden_channels": 16,
+      "sequence_length": 24,
+      "dilations": [1, 2, 4],
+      "dropout": 0.1,
+      "parameters": 5361,
+      "receptive_field": 29
+    }
+  },
+  "checkpoint": {
+    "path": "checkpoint.pt",
+    "sha256": "a0202de53027b6700b69c03c67628fc8a99c3e12d61e7be4af3f0a9a9c7ffcc2",
+    "format": "torch_state_dict",
+    "original_path": "artifacts/tcn_l24_final_2026_equity1/checkpoint/TCN_L24_REPAIRED_FINAL_PRE2026.pt"
+  },
+  "sequence_length": 24,
+  "features": [
+    "return_1h_rank",
+    "return_6h_rank",
+    "return_24h_rank",
+    "return_168h_rank",
+    "residual_return_24h_rank",
+    "residual_return_168h_rank",
+    "market_beta_720h_rank",
+    "idiosyncratic_volatility_168h_rank",
+    "volatility_24h_rank",
+    "log_quote_volume_z_720h_rank",
+    "turnover_rank",
+    "distance_from_high_168h_rank",
+    "trade_count_z_720h_rank",
+    "btc_oi_log_diff_24h",
+    "btc_oi_log_diff_168h",
+    "btc_retail_ratio_z_168h",
+    "btc_top_trader_ratio_z_168h",
+    "btc_sentiment_divergence_z",
+    "btc_taker_ratio_24h",
+    "eth_oi_log_diff_24h",
+    "eth_retail_ratio_z_168h",
+    "metrics_available"
+  ],
+  "feature_pipeline": {"name": "sp550_tcn_inputs", "version": "1.0"},
+  "preprocessing": {
+    "dtype": "float32",
+    "regime_lag_hours": 48,
+    "min_cross_section": 20,
+    "window_rule": "24 consecutive same-asset hourly rows ending at the origin hour, all 22 features finite (research.serving.tcn_features.compute_tcn_features)",
+    "base_normalisation": "cross-sectional average-tie percentile rank per hour over the as-of members (research.serving.tcn_features.rank_features)"
+  },
+  "normalisation": {"type": "cross_sectional_rank", "parameters": {}},
+  "score": {
+    "orientation": "higher_is_better",
+    "semantics": "uncalibrated relative ranking score (not a return forecast)",
+    "finite_required": true
+  },
+  "strategy_file": "strategy.json",
+  "training": {
+    "window_start_utc": "2023-01-01T00:00:00Z",
+    "window_end_exclusive_utc": "2025-12-28T23:00:00Z",
+    "last_label_close_utc": "2025-12-31T23:00:00Z",
+    "protocol_sha256": "a4718c7117143b356160b9a611882530ae3455a47c1aaf3b91a581451a953cd6",
+    "seed": 1735,
+    "epochs": 9,
+    "trained": true,
+    "note": "Single frozen deployment fit (owner-authorized 2026-11-09); target 72 h execution-aware relative return, cost-aware RankNet loss."
+  },
+  "synthetic": false,
+  "provenance": {
+    "protocol": "artifacts/tcn_l24_final_2026_equity1/FINAL_TCN_TRAINING_PROTOCOL.json",
+    "architecture_source_sha256": "6cba152c022739668563fbc5ea4cc56f494860ecf5db295cab6e6e535dd213a0",
+    "reference_predictions": "artifacts/tcn_l24_final_2026_equity1/tcn_2026_predictions.parquet",
+    "reference_execution_variant": "artifacts/TCN_L24_CAUSAL_EXECUTION_V1"
+  }
+}

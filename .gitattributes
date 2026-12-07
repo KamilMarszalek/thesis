@@ -1,0 +1,2 @@
+# Model packages are hash-checked byte for byte; store them without EOL conversion.
+paper_trading/model_packages/** -text

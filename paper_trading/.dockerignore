@@ -1,0 +1,7 @@
+var
+backend/.venv
+backend/**/__pycache__
+backend/.pytest_cache
+frontend
+docs
+tools
