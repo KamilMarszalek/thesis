@@ -79,7 +79,9 @@ class DirectoryMarketData:
         directories = [Path(d) for d in self.archives.metrics]
         if self.live_dir is not None:
             directories.append(self.live_dir / "metrics")  # Vision zips fetched by the application
-        for day in pd.date_range(start.floor("D"), (end - pd.Timedelta(microseconds=1)).floor("D"), freq="D"):
+        for day in pd.date_range(
+            start.floor("D"), (end - pd.Timedelta(microseconds=1)).floor("D"), freq="D"
+        ):
             for directory in directories:
                 path = directory / symbol / f"{symbol}-metrics-{day:%Y-%m-%d}.zip"
                 if path.is_file():
@@ -101,5 +103,9 @@ def metrics_hourly(snapshots):
     """
     full = snapshots.copy()
     full["create_time"] = pd.to_datetime(full["create_time"], utc=True).dt.as_unit("ns")
-    full = full.drop_duplicates(subset=["create_time"]).sort_values("create_time").set_index("create_time")
+    full = (
+        full.drop_duplicates(subset=["create_time"])
+        .sort_values("create_time")
+        .set_index("create_time")
+    )
     return full.resample("1h").last()

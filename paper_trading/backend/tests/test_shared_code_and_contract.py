@@ -6,13 +6,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
-from paper_trading import shared_code
 from paper_trading.model.architectures import TorchRankingModel, build
 from paper_trading.model.contract import ModelContractError, check_scores
 from paper_trading.model.package import build_model, load_package
 from paper_trading.strategy.config import shared_constants, verify_strategy
 from paper_trading.strategy.features import FeaturePipeline
+
+from paper_trading import shared_code
 
 
 def test_shared_code_report_covers_every_strategy_module():
@@ -22,7 +22,10 @@ def test_shared_code_report_covers_every_strategy_module():
     for name in ("quant.execution", "quant.features"):
         path = Path(importlib.import_module(name).__file__)
         assert path.is_relative_to(shared_code.REPO_ROOT)  # imported in place, not a copy
-        assert report[name] == hashlib.sha256(path.read_text(encoding="utf-8").encode("utf-8")).hexdigest()  # LF-normalised
+        assert (
+            report[name]
+            == hashlib.sha256(path.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
+        )  # LF-normalised
 
 
 def test_strategy_json_records_what_the_shared_code_implements(package_path):
@@ -30,8 +33,13 @@ def test_strategy_json_records_what_the_shared_code_implements(package_path):
     verify_strategy(raw)
     constants = shared_constants()
     assert constants[("sleeve_a", "sleeves")] == 12
-    assert (constants[("sleeve_a", "entry_offset_hours")], constants[("sleeve_a", "exit_offset_hours")]) == (1, 13)
-    assert constants[("sleeve_a", "quantile")] == 0.2 and constants[("sleeve_a", "blend_ratio")] == 0.5
+    assert (
+        constants[("sleeve_a", "entry_offset_hours")],
+        constants[("sleeve_a", "exit_offset_hours")],
+    ) == (1, 13)
+    assert (
+        constants[("sleeve_a", "quantile")] == 0.2 and constants[("sleeve_a", "blend_ratio")] == 0.5
+    )
 
 
 def test_final_package_loads_and_scores(package_path):
@@ -80,7 +88,11 @@ def test_incompatible_packages_are_refused(package_path, tmp_path, change, messa
 
 def test_checkpoint_that_does_not_fit_the_architecture_is_refused(package_path, tmp_path):
     path = _copy(package_path, tmp_path)
-    _edit(path, sequence_length=12, features=json.loads((path / "manifest.json").read_text())["features"][:10])
+    _edit(
+        path,
+        sequence_length=12,
+        features=json.loads((path / "manifest.json").read_text())["features"][:10],
+    )
     package = load_package(path)
     with pytest.raises(ModelContractError, match="does not fit|!= package"):
         build_model(package)

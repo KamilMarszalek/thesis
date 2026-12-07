@@ -141,7 +141,9 @@ class SignalEngine:
         ranks = support.ranks.loc[[origin]]
         finite = ranks.columns[np.isfinite(ranks.loc[origin].to_numpy(dtype=float))]
         if not len(finite):
-            return StampDecision(origin, _empty_rows(), pd.Series(dtype=float), "PERSISTENCE_WARMUP")
+            return StampDecision(
+                origin, _empty_rows(), pd.Series(dtype=float), "PERSISTENCE_WARMUP"
+            )
         part = FuturesSupport(
             schedule, ranks, support.strength.loc[[origin]], support.members.loc[[origin]]
         )
@@ -189,7 +191,8 @@ class PortfolioEngine:
         if self._targets is None:
             parts = [
                 pd.Series(
-                    w.to_numpy(), index=pd.MultiIndex.from_product([[t], w.index], names=TARGET_INDEX)
+                    w.to_numpy(),
+                    index=pd.MultiIndex.from_product([[t], w.index], names=TARGET_INDEX),
                 )
                 for t, w in sorted(self.signals.items())
             ]

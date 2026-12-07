@@ -78,7 +78,9 @@ class SessionStore:
             " AND COALESCE(applied, 1) = 1 ORDER BY stamp, symbol",
             (session_id,),
         )
-        book_row = self.db.one("SELECT state_json FROM book_state WHERE session_id = ?", (session_id,))
+        book_row = self.db.one(
+            "SELECT state_json FROM book_state WHERE session_id = ?", (session_id,)
+        )
         book_state = json.loads(book_row["state_json"]) if book_row else None
         app_state = self.db.one("SELECT * FROM app_state WHERE session_id = ?", (session_id,))
         return scores, blended, book_state, app_state
@@ -142,7 +144,9 @@ class SessionStore:
         row = self.db.one("SELECT status FROM cycles WHERE cycle_id = ?", (cycle_id,))
         return row["status"] if row else None
 
-    def save_warmup_cycle(self, conn, session_id, day, first_stamp, now, n_ready, n_scored, details):
+    def save_warmup_cycle(
+        self, conn, session_id, day, first_stamp, now, n_ready, n_scored, details
+    ):
         now_iso = iso(now)
         conn.execute(
             "INSERT OR IGNORE INTO cycles"
@@ -283,7 +287,10 @@ class SessionStore:
                 dumps(details),
             ),
         )
-        conn.execute("INSERT OR REPLACE INTO book_state VALUES (?,?,?)", (session_id, stamp_iso, dumps(book_state)))
+        conn.execute(
+            "INSERT OR REPLACE INTO book_state VALUES (?,?,?)",
+            (session_id, stamp_iso, dumps(book_state)),
+        )
         conn.execute(
             "UPDATE app_state SET last_cycle_id = ?, last_stamp = ?, heartbeat_at = ?, next_cycle_at = ?"
             " WHERE session_id = ?",
@@ -377,7 +384,9 @@ class SessionStore:
         )
 
     def min_drawdown(self, conn, session_id):
-        row = conn.execute("SELECT MIN(drawdown) FROM equity_daily WHERE session_id = ?", (session_id,)).fetchone()
+        row = conn.execute(
+            "SELECT MIN(drawdown) FROM equity_daily WHERE session_id = ?", (session_id,)
+        ).fetchone()
         return row[0] if row else None
 
     def mark_halted(self, conn, session_id):

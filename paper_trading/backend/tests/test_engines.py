@@ -3,9 +3,9 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 from paper_trading.parity import run_engines
 from paper_trading.strategy.book import PaperBook
+
 from quant.execution import replay_book
 from quant.funding import ObservedFunding
 from tests import batch_reference
@@ -34,7 +34,9 @@ def _prices(world, grid):
 @pytest.fixture
 def synthetic(tmp_path):
     world = make_world(tmp_path, hours=120, missing_prices=["2026-03-02 05:00", "2026-03-03 10:00"])
-    grid = pd.date_range(world.start - 73 * HOUR, world.end, freq="h", inclusive="left", name="timestamp").as_unit("ns")
+    grid = pd.date_range(
+        world.start - 73 * HOUR, world.end, freq="h", inclusive="left", name="timestamp"
+    ).as_unit("ns")
     return world, _prices(world, grid), _observations(world)
 
 
@@ -53,16 +55,26 @@ def test_engines_equal_the_quant_batch(synthetic):
     last = batch.blended.timestamp.max()
     mine = engines.blended[engines.blended.timestamp <= last].reset_index(drop=True)
     assert len(mine) == len(batch.blended) > 0
-    assert (mine.timestamp == batch.blended.timestamp).all() and (mine.symbol == batch.blended.symbol.astype(object)).all()
+    assert (mine.timestamp == batch.blended.timestamp).all() and (
+        mine.symbol == batch.blended.symbol.astype(object)
+    ).all()
     for column in ("tcn_weight", "momentum_weight", "weight"):
         assert np.array_equal(mine[column].to_numpy(), batch.blended[column].to_numpy()), column
     for stamp, desired in engines.desired.items():
         expected = batch.desired.loc[stamp]
-        assert np.array_equal(desired.reindex(expected.index, fill_value=0.0).to_numpy(), expected.to_numpy())
+        assert np.array_equal(
+            desired.reindex(expected.index, fill_value=0.0).to_numpy(), expected.to_numpy()
+        )
     assert engines.ledger.index.equals(batch.ledger.index)
     for column in batch.ledger.columns:
-        np.testing.assert_allclose(engines.ledger[column].to_numpy(dtype=float), batch.ledger[column].to_numpy(dtype=float),
-                                   rtol=0, atol=1e-12, equal_nan=True, err_msg=column)
+        np.testing.assert_allclose(
+            engines.ledger[column].to_numpy(dtype=float),
+            batch.ledger[column].to_numpy(dtype=float),
+            rtol=0,
+            atol=1e-12,
+            equal_nan=True,
+            err_msg=column,
+        )
     assert batch.ledger.forced_exits.sum() > 0  # missing prices forced exits
 
 
@@ -70,7 +82,9 @@ def test_book_steps_equal_batch_replay_and_survive_restart(synthetic):
     world, prices, observations = synthetic
     rng = np.random.default_rng(3)
     grid = pd.date_range(world.start, world.end, freq="h", inclusive="left")
-    desired = pd.DataFrame(rng.normal(0, 0.02, (len(grid), len(world.symbols))), index=grid, columns=world.symbols)
+    desired = pd.DataFrame(
+        rng.normal(0, 0.02, (len(grid), len(world.symbols))), index=grid, columns=world.symbols
+    )
     desired.iloc[:3] = 0.0
     ref = _replay(desired, prices, observations)
     events = ObservedFunding(observations)
@@ -107,7 +121,9 @@ def test_append_only_registry_matches_within_tolerance(synthetic):
     world, prices, observations = synthetic
     rng = np.random.default_rng(5)
     grid = pd.date_range(world.start, world.end, freq="h", inclusive="left")
-    desired = pd.DataFrame(rng.normal(0, 0.02, (len(grid), len(world.symbols))), index=grid, columns=world.symbols)
+    desired = pd.DataFrame(
+        rng.normal(0, 0.02, (len(grid), len(world.symbols))), index=grid, columns=world.symbols
+    )
     ref = _replay(desired, prices, observations)
     events = ObservedFunding(observations)
     book = PaperBook()
@@ -140,11 +156,18 @@ def test_trend_run_ending_one_month_after_its_start(tmp_path):
     from paper_trading.strategy.trend import TrendEngine
 
     world = make_world(tmp_path, start="2026-03-01", hours=24 * 31 + 2, n=30)
-    daily = TrendEngine.load([Path(world.settings.archives.spot_1d[0])], pd.Timestamp("2026-04-01", tz="UTC"))
+    daily = TrendEngine.load(
+        [Path(world.settings.archives.spot_1d[0])], pd.Timestamp("2026-04-01", tz="UTC")
+    )
     engine = TrendEngine("2025-01-01")
     start = pd.Timestamp("2026-03-01", tz="UTC")
     month = engine.run(daily, start, pd.Timestamp("2026-04-01", tz="UTC"))
     assert len(month.daily) == 31 and month.daily.index[-1] == pd.Timestamp("2026-03-31", tz="UTC")
-    shorter = engine.run(daily.loc[daily.date < pd.Timestamp("2026-03-20", tz="UTC")], start,
-                         pd.Timestamp("2026-03-20", tz="UTC"))
-    np.testing.assert_array_equal(shorter.daily.net.to_numpy(), month.daily.net.iloc[:19].to_numpy())
+    shorter = engine.run(
+        daily.loc[daily.date < pd.Timestamp("2026-03-20", tz="UTC")],
+        start,
+        pd.Timestamp("2026-03-20", tz="UTC"),
+    )
+    np.testing.assert_array_equal(
+        shorter.daily.net.to_numpy(), month.daily.net.iloc[:19].to_numpy()
+    )

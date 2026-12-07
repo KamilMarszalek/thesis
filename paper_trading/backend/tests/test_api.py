@@ -3,12 +3,12 @@
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
-
 from paper_trading.api.app import build_app
 from paper_trading.clock import ReplayClock
 from paper_trading.engine.replay import run_replay
 from paper_trading.runtime import Runtime
 from paper_trading.storage.db import iso
+
 from tests.synthetic import make_world
 
 HOURS = 50
@@ -20,8 +20,13 @@ def served(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("api")
     world = make_world(tmp, hours=HOURS + 2)
     db = tmp / "replay.sqlite3"
-    run_replay(world.settings, world.start, world.start + pd.Timedelta(hours=HOURS), db_path=db,
-               score_override=world.scores)
+    run_replay(
+        world.settings,
+        world.start,
+        world.start + pd.Timedelta(hours=HOURS),
+        db_path=db,
+        score_override=world.scores,
+    )
     settings = world.settings.model_copy(update={"db_path": str(db), "run_scheduler": False})
     clock = ReplayClock(world.start + pd.Timedelta(hours=HOURS, minutes=5))
     app = build_app(Runtime(settings, clock=clock), manage_runtime=False)
@@ -61,7 +66,10 @@ def test_only_get_routes_exist(served):
                 continue
             assert getattr(client, method)(path).status_code == 405, (method, path)
     # no order endpoint, and the one writable setting is refused on a read-only database
-    assert not any("order" in p and ops != {"get"} for p, ops in ((p, set(o)) for p, o in app.openapi()["paths"].items()))
+    assert not any(
+        "order" in p and ops != {"get"}
+        for p, ops in ((p, set(o)) for p, o in app.openapi()["paths"].items())
+    )
     assert client.put("/api/v1/config/allocation", json={"tcn_share": 0.5}).status_code == 409
 
 
@@ -72,7 +80,9 @@ def test_status_and_readiness(served):
     assert ready.status_code == 200 and ready.json()["state"] == "RUNNING"
     status = client.get("/api/v1/system/status").json()["data"]
     assert status["cycles_completed"] == HOURS and status["cycles_failed"] == 0
-    assert status["last_cycle"]["stamp"] == (world.start + pd.Timedelta(hours=HOURS - 1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert status["last_cycle"]["stamp"] == (world.start + pd.Timedelta(hours=HOURS - 1)).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
     assert status["session"]["initial_capital"] == 10_000.0
 
 
@@ -97,12 +107,20 @@ def test_ranking_and_pagination(served):
     # the latest decision is the origin the last cycle finalized (cycle stamp - 1 h), with its weights
     signals = client.get("/api/v1/signals/latest").json()["data"]
     last = client.get("/api/v1/system/cycles", params={"limit": 1}).json()["data"]["items"][0]
-    assert ranking["stamp"] == signals["stamp"] == iso(pd.Timestamp(last["stamp"]) - pd.Timedelta(hours=1))
-    assert any(r["weight"] for r in ranking["rows"]) and signals["longs"] > 0 and signals["shorts"] > 0
+    assert (
+        ranking["stamp"]
+        == signals["stamp"]
+        == iso(pd.Timestamp(last["stamp"]) - pd.Timedelta(hours=1))
+    )
+    assert (
+        any(r["weight"] for r in ranking["rows"]) and signals["longs"] > 0 and signals["shorts"] > 0
+    )
     page = client.get("/api/v1/trades", params={"limit": 5, "offset": 0}).json()["data"]
     page2 = client.get("/api/v1/trades", params={"limit": 5, "offset": 5}).json()["data"]
     assert page["total"] == page2["total"] > 10 and len(page["items"]) == 5
-    assert {t["trade_id"] for t in page["items"]}.isdisjoint({t["trade_id"] for t in page2["items"]})
+    assert {t["trade_id"] for t in page["items"]}.isdisjoint(
+        {t["trade_id"] for t in page2["items"]}
+    )
     assert client.get("/api/v1/trades", params={"limit": 0}).status_code == 422
 
 
@@ -117,7 +135,9 @@ def test_portfolio_is_consistent_with_positions(served):
 
 def test_ready_is_503_without_a_session(tmp_path):
     world = make_world(tmp_path, hours=4)
-    settings = world.settings.model_copy(update={"db_path": str(tmp_path / "empty.sqlite3"), "run_scheduler": False})
+    settings = world.settings.model_copy(
+        update={"db_path": str(tmp_path / "empty.sqlite3"), "run_scheduler": False}
+    )
     app = build_app(Runtime(settings, clock=ReplayClock(world.start)), manage_runtime=False)
     with TestClient(app, base_url=LOCAL) as client:
         assert client.get("/ready").status_code == 503
@@ -129,5 +149,10 @@ def test_foreign_host_header_is_refused(served):
     client, _, _ = served
     rebound = {"host": "rebind.example:8000"}
     assert client.get("/health", headers=rebound).status_code == 400
-    assert client.put("/api/v1/config/allocation", json={"tcn_share": 0.5}, headers=rebound).status_code == 400
+    assert (
+        client.put(
+            "/api/v1/config/allocation", json={"tcn_share": 0.5}, headers=rebound
+        ).status_code
+        == 400
+    )
     assert client.get("/health", headers={"host": "localhost:8000"}).status_code == 200

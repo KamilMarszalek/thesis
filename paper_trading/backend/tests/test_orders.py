@@ -3,7 +3,6 @@
 import numpy as np
 import pandas as pd
 import pytest
-
 from paper_trading.engine.orders import (
     build_book_records,
     build_pending_records,
@@ -55,7 +54,9 @@ def test_build_book_records_handles_filled_partial_blocked_missed_and_forced_exi
         funding_by_symbol=np.array([0.0, 0.0, -0.0002, 0.0]),
         funding_known=np.array([True, True, True, True]),
     )
-    records = build_book_records("S1", STAMP, step, capital=10_000.0, cost_rate=0.0015, started_at=NOW, now=NOW)
+    records = build_book_records(
+        "S1", STAMP, step, capital=10_000.0, cost_rate=0.0015, started_at=NOW, now=NOW
+    )
 
     assert records.ledger["prices_missing"] == 1
     assert records.ledger["funding_complete"] == 1
@@ -101,11 +102,19 @@ def test_build_pending_records_emits_nonzero_gaps_and_targets():
         funding_by_symbol=np.zeros(2),
         funding_known=np.ones(2, dtype=bool),
     )
-    desired = pd.Series({"AAAUSDT": 0.10, "CCCUSDT": 0.08})  # AAA unchanged, BBB exits to 0, CCC new
-    orders, targets = build_pending_records("S1", STAMP + pd.Timedelta(hours=1), desired, step, 10_000.0, NOW)
+    desired = pd.Series(
+        {"AAAUSDT": 0.10, "CCCUSDT": 0.08}
+    )  # AAA unchanged, BBB exits to 0, CCC new
+    orders, targets = build_pending_records(
+        "S1", STAMP + pd.Timedelta(hours=1), desired, step, 10_000.0, NOW
+    )
     by_symbol = {o["symbol"]: o for o in orders}
     assert set(by_symbol) == {"BBBUSDT", "CCCUSDT"}
-    assert by_symbol["BBBUSDT"]["side"] == "BUY" and by_symbol["BBBUSDT"]["requested_notional"] == pytest.approx(500.0)
-    assert by_symbol["CCCUSDT"]["side"] == "BUY" and by_symbol["CCCUSDT"]["requested_notional"] == pytest.approx(800.0)
+    assert by_symbol["BBBUSDT"]["side"] == "BUY" and by_symbol["BBBUSDT"][
+        "requested_notional"
+    ] == pytest.approx(500.0)
+    assert by_symbol["CCCUSDT"]["side"] == "BUY" and by_symbol["CCCUSDT"][
+        "requested_notional"
+    ] == pytest.approx(800.0)
     assert all(o["status"] == "PENDING" for o in orders)
     assert {t["symbol"]: t["weight"] for t in targets} == {"AAAUSDT": 0.10, "CCCUSDT": 0.08}

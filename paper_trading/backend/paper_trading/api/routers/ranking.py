@@ -20,7 +20,9 @@ def build_router(runtime, reader):
         cycle = reader.latest_decision(sid) if sid else None
         stamp = cycle["stamp"] if cycle else None
         if stamp is None and sid:
-            last = reader.db.one("SELECT MAX(stamp) AS s FROM predictions WHERE session_id = ?", (sid,))
+            last = reader.db.one(
+                "SELECT MAX(stamp) AS s FROM predictions WHERE session_id = ?", (sid,)
+            )
             stamp = last["s"]
         rows = []
         if stamp:
@@ -60,7 +62,9 @@ def build_router(runtime, reader):
         )
         return S.Envelope(meta=reader.meta(cycle), data=data)
 
-    @router.get("/ranking/history", response_model=S.Envelope[S.Page[S.RankingPoint]], tags=["ranking"])
+    @router.get(
+        "/ranking/history", response_model=S.Envelope[S.Page[S.RankingPoint]], tags=["ranking"]
+    )
     def ranking_history(
         symbol: str | None = None,
         start: str | None = Query(None, alias="from"),
@@ -81,7 +85,9 @@ def build_router(runtime, reader):
             where.append("p.stamp < ?")
             params.append(iso(pd.Timestamp(end)))
         clause = " AND ".join(where)
-        total = reader.db.one(f"SELECT COUNT(*) AS n FROM predictions p WHERE {clause}", tuple(params))["n"]
+        total = reader.db.one(
+            f"SELECT COUNT(*) AS n FROM predictions p WHERE {clause}", tuple(params)
+        )["n"]
         rows = reader.db.query(
             f"SELECT p.stamp, p.symbol, p.score, p.rank_pct, s.persistent_rank, s.weight"
             f" FROM predictions p LEFT JOIN signals s"
@@ -108,7 +114,11 @@ def build_router(runtime, reader):
     def universe():
         session = reader.session()
         sid = session["session_id"] if session else None
-        last = reader.db.one("SELECT MAX(stamp) AS s FROM origins WHERE session_id = ?", (sid,)) if sid else None
+        last = (
+            reader.db.one("SELECT MAX(stamp) AS s FROM origins WHERE session_id = ?", (sid,))
+            if sid
+            else None
+        )
         stamp = last["s"] if last else None
         rows = (
             reader.db.query(

@@ -24,7 +24,7 @@ const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'danger' | '
 
 const orderColumns = [
   oc.accessor('row_stamp', { header: 'Candle', cell: (i) => utc(i.getValue()) }),
-  oc.accessor('symbol', { header: 'Aktywo' }),
+  oc.accessor('symbol', { header: 'Asset' }),
   oc.accessor('side', { header: 'Side', cell: (i) => <Badge tone={i.getValue() === 'BUY' ? 'long' : 'short'}>{i.getValue() === 'BUY' ? 'buy' : 'sell'}</Badge> }),
   oc.accessor('status', { header: 'Status', cell: (i) => <Badge tone={STATUS[i.getValue()]?.tone ?? 'neutral'}>{STATUS[i.getValue()]?.label ?? i.getValue()}</Badge> }),
   oc.accessor('target_weight', { header: 'Target weight', cell: (i) => pct(i.getValue(), 2), meta: { align: 'right' } }),
@@ -35,7 +35,7 @@ const orderColumns = [
 ]
 const tradeColumns = [
   tc.accessor('executed_at', { header: 'Time', cell: (i) => utc(i.getValue()) }),
-  tc.accessor('symbol', { header: 'Aktywo' }),
+  tc.accessor('symbol', { header: 'Asset' }),
   tc.accessor('side', { header: 'Side', cell: (i) => <Badge tone={i.getValue() === 'BUY' ? 'long' : 'short'}>{i.getValue() === 'BUY' ? 'buy' : 'sell'}</Badge> }),
   tc.accessor('notional', { header: 'Value', cell: (i) => usdt(i.getValue()), meta: { align: 'right' } }),
   tc.accessor('quantity', { header: 'Quantity', cell: (i) => price(i.getValue()), meta: { align: 'right' } }),

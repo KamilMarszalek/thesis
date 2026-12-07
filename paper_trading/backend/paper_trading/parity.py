@@ -22,11 +22,41 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-TOL = {"P1": "bitwise float32", "P2_abs": 1e-4, "P2_rank_corr": 0.9999, "P3": 1e-12, "P4": 1e-12, "P6": 1e-12, "P7": 1e-12}
-SAMPLE_DAYS = ["2026-01-15", "2026-02-10", "2026-03-20", "2026-04-05", "2026-05-25", "2026-06-30", "2026-07-14",
-               "2026-08-08", "2026-09-17", "2026-10-29"]
-LEDGER_COLUMNS = ["price", "funding", "cost", "traded", "forced_traded", "alpha", "gross", "net", "net_return",
-                  "tracking_error", "funding_unknown_gross", "cash"]
+TOL = {
+    "P1": "bitwise float32",
+    "P2_abs": 1e-4,
+    "P2_rank_corr": 0.9999,
+    "P3": 1e-12,
+    "P4": 1e-12,
+    "P6": 1e-12,
+    "P7": 1e-12,
+}
+SAMPLE_DAYS = [
+    "2026-01-15",
+    "2026-02-10",
+    "2026-03-20",
+    "2026-04-05",
+    "2026-05-25",
+    "2026-06-30",
+    "2026-07-14",
+    "2026-08-08",
+    "2026-09-17",
+    "2026-10-29",
+]
+LEDGER_COLUMNS = [
+    "price",
+    "funding",
+    "cost",
+    "traded",
+    "forced_traded",
+    "alpha",
+    "gross",
+    "net",
+    "net_return",
+    "tracking_error",
+    "funding_unknown_gross",
+    "cash",
+]
 COUNT_COLUMNS = ["longs", "shorts", "forced_exits", "filled_orders", "blocked_orders"]
 
 
@@ -59,7 +89,9 @@ def stage_p1_p2(ref, days=SAMPLE_DAYS):
     pipeline = FeaturePipeline(DirectoryMarketData(settings.archives), package.manifest)
     engine = PredictionEngine(build_model(package, threads=1), package.manifest)
     data = ref.MAIN / "data/processed/tcn_l24_final"
-    rows = pd.read_parquet(data / "final_rows.parquet", columns=["timestamp", "symbol", "input_ready"])
+    rows = pd.read_parquet(
+        data / "final_rows.parquet", columns=["timestamp", "symbol", "input_ready"]
+    )
     values = np.load(data / "final_source_values.npy", mmap_mode="r")
     windows = np.load(data / "final_window_indices.npy", mmap_mode="r")
     archived = pd.read_parquet(ref.PREDICTIONS, columns=["timestamp", "symbol", "score_TCN_L24"])
@@ -71,32 +103,72 @@ def stage_p1_p2(ref, days=SAMPLE_DAYS):
         sel = rows.index[rows.timestamp.isin(hours)]
         expected_rows = rows.loc[sel].reset_index(drop=True)
         same_origins = expected_rows[["timestamp", "symbol"]].equals(
-            batch.origins[["timestamp", "symbol"]].reset_index(drop=True))
-        same_ready = same_origins and bool((expected_rows.input_ready.to_numpy() == batch.origins.ready.to_numpy()).all())
-        expected = values[windows[sel[rows.loc[sel].input_ready.to_numpy()]]] if same_ready else None
-        bitwise = bool(same_ready and expected.shape == batch.x.shape
-                       and np.array_equal(expected.view(np.uint32), batch.x.view(np.uint32)))
-        p1.append(dict(day=day, origins=int(len(batch.origins)), ready=int(batch.origins.ready.sum()),
-                       origins_equal=bool(same_origins), ready_equal=same_ready, tensors_bitwise=bitwise,
-                       seconds=round(time.monotonic() - t0, 1)))
+            batch.origins[["timestamp", "symbol"]].reset_index(drop=True)
+        )
+        same_ready = same_origins and bool(
+            (expected_rows.input_ready.to_numpy() == batch.origins.ready.to_numpy()).all()
+        )
+        expected = (
+            values[windows[sel[rows.loc[sel].input_ready.to_numpy()]]] if same_ready else None
+        )
+        bitwise = bool(
+            same_ready
+            and expected.shape == batch.x.shape
+            and np.array_equal(expected.view(np.uint32), batch.x.view(np.uint32))
+        )
+        p1.append(
+            dict(
+                day=day,
+                origins=int(len(batch.origins)),
+                ready=int(batch.origins.ready.sum()),
+                origins_equal=bool(same_origins),
+                ready_equal=same_ready,
+                tensors_bitwise=bitwise,
+                seconds=round(time.monotonic() - t0, 1),
+            )
+        )
         scored = engine.score(batch)
         day_archive = archived.loc[archived.timestamp.isin(hours)]
         both = scored.merge(day_archive, on=["timestamp", "symbol"], how="outer", indicator=True)
         matched = both[both._merge == "both"]
         diff = np.abs(matched[SCORE] - matched.score_TCN_L24)
-        corr = matched.groupby("timestamp").apply(lambda g: g[SCORE].rank().corr(g.score_TCN_L24.rank()))
-        p2.append(dict(day=day, rows=int(len(scored)), only_app=int((both._merge == "left_only").sum()),
-                       only_archive=int((both._merge == "right_only").sum()), max_abs=float(diff.max()),
-                       min_rank_corr=float(corr.min())))
+        corr = matched.groupby("timestamp").apply(
+            lambda g: g[SCORE].rank().corr(g.score_TCN_L24.rank())
+        )
+        p2.append(
+            dict(
+                day=day,
+                rows=int(len(scored)),
+                only_app=int((both._merge == "left_only").sum()),
+                only_archive=int((both._merge == "right_only").sum()),
+                max_abs=float(diff.max()),
+                min_rank_corr=float(corr.min()),
+            )
+        )
     p1_pass = all(r["tensors_bitwise"] for r in p1)
-    p2_pass = all(r["only_app"] == 0 and r["only_archive"] == 0 and r["max_abs"] <= TOL["P2_abs"]
-                  and r["min_rank_corr"] >= TOL["P2_rank_corr"] for r in p2)
+    p2_pass = all(
+        r["only_app"] == 0
+        and r["only_archive"] == 0
+        and r["max_abs"] <= TOL["P2_abs"]
+        and r["min_rank_corr"] >= TOL["P2_rank_corr"]
+        for r in p2
+    )
     return {
-        "P1": dict(status="PASS" if p1_pass else "FAIL", scope=f"{len(days)} sampled days x 24 h", tolerance=TOL["P1"], days=p1),
-        "P2": dict(status="PASS" if p2_pass else "FAIL", scope=f"{len(days)} sampled days x 24 h",
-                   tolerance={"max_abs": TOL["P2_abs"], "min_rank_corr": TOL["P2_rank_corr"]},
-                   max_abs=max(r["max_abs"] for r in p2), min_rank_corr=min(r["min_rank_corr"] for r in p2), days=p2,
-                   device="cpu, torch threads 1 (archive scored on CUDA)"),
+        "P1": dict(
+            status="PASS" if p1_pass else "FAIL",
+            scope=f"{len(days)} sampled days x 24 h",
+            tolerance=TOL["P1"],
+            days=p1,
+        ),
+        "P2": dict(
+            status="PASS" if p2_pass else "FAIL",
+            scope=f"{len(days)} sampled days x 24 h",
+            tolerance={"max_abs": TOL["P2_abs"], "min_rank_corr": TOL["P2_rank_corr"]},
+            max_abs=max(r["max_abs"] for r in p2),
+            min_rank_corr=min(r["min_rank_corr"] for r in p2),
+            days=p2,
+            device="cpu, torch threads 1 (archive scored on CUDA)",
+        ),
     }
 
 
@@ -107,7 +179,9 @@ WARMUP = 73 * HOUR
 
 @dataclass
 class EngineRun:
-    blended: pd.DataFrame  # timestamp, symbol, tcn_weight, momentum_weight, weight (non-zero blended weights)
+    blended: (
+        pd.DataFrame
+    )  # timestamp, symbol, tcn_weight, momentum_weight, weight (non-zero blended weights)
     desired: dict  # book row -> Series of desired weights
     ledger: pd.DataFrame  # index timestamp
 
@@ -127,14 +201,18 @@ def run_engines(scored, prices, observations, start, end):
     anchor = start - WARMUP
     signals, portfolio, book = SignalEngine(anchor, start), PortfolioEngine(anchor), PaperBook()
     events = ObservedFunding(observations)
-    groups = {stamp: part.reset_index(drop=True) for stamp, part in scored.groupby(level=0, sort=True)}
+    groups = {
+        stamp: part.reset_index(drop=True) for stamp, part in scored.groupby(level=0, sort=True)
+    }
     decisions, desired_rows, rows = [], {}, []
     for stamp in pd.date_range(anchor, end, freq="h", inclusive="left"):
         if stamp >= start:
             desired = portfolio.target_row(stamp)
             desired_rows[stamp] = desired
             symbols = sorted(set(book.symbols) | set(desired.index))
-            rows.append(book.step(stamp, desired, prices.reindex(columns=symbols).loc[stamp], events).row)
+            rows.append(
+                book.step(stamp, desired, prices.reindex(columns=symbols).loc[stamp], events).row
+            )
         if stamp in groups:
             signals.add_scores(stamp, groups[stamp])
         origin = stamp - HOUR
@@ -146,16 +224,20 @@ def run_engines(scored, prices, observations, start, end):
                 decision.rows.weight.fillna(0.0) != 0, ["tcn_weight", "momentum_weight", "weight"]
             ]
             decisions.append(
-                part.fillna({"tcn_weight": 0.0, "momentum_weight": 0.0}).reset_index().assign(timestamp=origin)
+                part.fillna({"tcn_weight": 0.0, "momentum_weight": 0.0})
+                .reset_index()
+                .assign(timestamp=origin)
             )
     blended = (
         pd.concat(decisions, ignore_index=True)
         if decisions
-        else pd.DataFrame(columns=["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"])
+        else pd.DataFrame(
+            columns=["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"]
+        )
     )
-    blended = blended[["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"]].sort_values(
-        ["timestamp", "symbol"], ignore_index=True
-    )
+    blended = blended[
+        ["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"]
+    ].sort_values(["timestamp", "symbol"], ignore_index=True)
     return EngineRun(blended, desired_rows, pd.DataFrame(rows).set_index("timestamp"))
 
 
@@ -169,17 +251,34 @@ def compare_blended(mine, theirs):
         f.astype({"symbol": object}).fillna({"tcn_weight": 0.0, "momentum_weight": 0.0})
         for f in (mine, theirs)
     )
-    both = mine.merge(theirs, on=["timestamp", "symbol"], how="outer", suffixes=("_app", "_ref"), indicator=True)
+    both = mine.merge(
+        theirs, on=["timestamp", "symbol"], how="outer", suffixes=("_app", "_ref"), indicator=True
+    )
     matched = both[both._merge == "both"]
     columns = {}
     for c in ("tcn_weight", "momentum_weight", "weight"):
         worst, nan_mismatch = _max(matched[f"{c}_app"], matched[f"{c}_ref"])
-        columns[c] = dict(max_abs=worst, nan_mismatch=nan_mismatch,
-                          bitwise=bool(np.array_equal(matched[f"{c}_app"].to_numpy(), matched[f"{c}_ref"].to_numpy())))
-    differing = matched.loc[np.abs(matched.weight_app - matched.weight_ref) > TOL["P3"], "timestamp"]
-    return dict(rows_app=int(len(mine)), rows_reference=int(len(theirs)), only_app=int((both._merge == "left_only").sum()),
-                only_reference=int((both._merge == "right_only").sum()), columns=columns,
-                hours_differing=sorted({str(t) for t in differing} | {str(t) for t in both.loc[both._merge != "both", "timestamp"]}))
+        columns[c] = dict(
+            max_abs=worst,
+            nan_mismatch=nan_mismatch,
+            bitwise=bool(
+                np.array_equal(matched[f"{c}_app"].to_numpy(), matched[f"{c}_ref"].to_numpy())
+            ),
+        )
+    differing = matched.loc[
+        np.abs(matched.weight_app - matched.weight_ref) > TOL["P3"], "timestamp"
+    ]
+    return dict(
+        rows_app=int(len(mine)),
+        rows_reference=int(len(theirs)),
+        only_app=int((both._merge == "left_only").sum()),
+        only_reference=int((both._merge == "right_only").sum()),
+        columns=columns,
+        hours_differing=sorted(
+            {str(t) for t in differing}
+            | {str(t) for t in both.loc[both._merge != "both", "timestamp"]}
+        ),
+    )
 
 
 def compare_ledgers(mine, theirs, columns=None):
@@ -189,8 +288,12 @@ def compare_ledgers(mine, theirs, columns=None):
         a, b = mine[column].to_numpy(dtype=float), theirs[column].to_numpy(dtype=float)
         worst, nan_mismatch = _max(a, b)
         differing = int((~np.isclose(a, b, rtol=0, atol=TOL["P4"], equal_nan=True)).sum())
-        out[column] = dict(max_abs=worst, nan_mismatch=nan_mismatch, hours_differing=differing,
-                           bitwise=bool(np.array_equal(a, b, equal_nan=True)))
+        out[column] = dict(
+            max_abs=worst,
+            nan_mismatch=nan_mismatch,
+            hours_differing=differing,
+            bitwise=bool(np.array_equal(a, b, equal_nan=True)),
+        )
     return out
 
 
@@ -203,22 +306,38 @@ def _session_bounds(start, end):
     """Calendar-month sessions covering [start, end); each is replayed as its own growing fold."""
     inner = [t for t in pd.date_range(start, end, freq="MS") if start < t < end]
     edges = [start, *inner, end]
-    return list(zip(edges[:-1], edges[1:]))
+    return list(zip(edges[:-1], edges[1:], strict=True))
 
 
 def _merge_signals(parts):
-    columns = {c: dict(max_abs=max(p["columns"][c]["max_abs"] for p in parts),
-                       nan_mismatch=sum(p["columns"][c]["nan_mismatch"] for p in parts),
-                       bitwise=all(p["columns"][c]["bitwise"] for p in parts)) for c in parts[0]["columns"]}
-    return dict(rows_app=sum(p["rows_app"] for p in parts), rows_reference=sum(p["rows_reference"] for p in parts),
-                only_app=sum(p["only_app"] for p in parts), only_reference=sum(p["only_reference"] for p in parts),
-                columns=columns, hours_differing=sorted({h for p in parts for h in p["hours_differing"]}))
+    columns = {
+        c: dict(
+            max_abs=max(p["columns"][c]["max_abs"] for p in parts),
+            nan_mismatch=sum(p["columns"][c]["nan_mismatch"] for p in parts),
+            bitwise=all(p["columns"][c]["bitwise"] for p in parts),
+        )
+        for c in parts[0]["columns"]
+    }
+    return dict(
+        rows_app=sum(p["rows_app"] for p in parts),
+        rows_reference=sum(p["rows_reference"] for p in parts),
+        only_app=sum(p["only_app"] for p in parts),
+        only_reference=sum(p["only_reference"] for p in parts),
+        columns=columns,
+        hours_differing=sorted({h for p in parts for h in p["hours_differing"]}),
+    )
 
 
 def _merge_ledgers(parts):
-    return {c: dict(max_abs=max(p[c]["max_abs"] for p in parts), nan_mismatch=sum(p[c]["nan_mismatch"] for p in parts),
-                    hours_differing=sum(p[c]["hours_differing"] for p in parts),
-                    bitwise=all(p[c]["bitwise"] for p in parts)) for c in parts[0]}
+    return {
+        c: dict(
+            max_abs=max(p[c]["max_abs"] for p in parts),
+            nan_mismatch=sum(p[c]["nan_mismatch"] for p in parts),
+            hours_differing=sum(p[c]["hours_differing"] for p in parts),
+            bitwise=all(p[c]["bitwise"] for p in parts),
+        )
+        for c in parts[0]
+    }
 
 
 def stage_p3_p4(ref, start=None, end=None):
@@ -246,16 +365,36 @@ def stage_p3_p4(ref, start=None, end=None):
         session_diff = 0.0
         for stamp, desired in engines.desired.items():
             expected = batch.desired.loc[stamp]
-            session_diff = max(session_diff, float(np.abs(desired.reindex(expected.index, fill_value=0.0) - expected).max()),
-                               float(np.abs(desired.drop(expected.index, errors="ignore")).sum()))
+            session_diff = max(
+                session_diff,
+                float(np.abs(desired.reindex(expected.index, fill_value=0.0) - expected).max()),
+                float(np.abs(desired.drop(expected.index, errors="ignore")).sum()),
+            )
         ledger = compare_ledgers(engines.ledger, batch.ledger)
         same_rows = len(engines.ledger) == len(batch.ledger)
-        p3 = signals["only_app"] == 0 and signals["only_reference"] == 0 and _passes(signals["columns"], TOL["P3"])
+        p3 = (
+            signals["only_app"] == 0
+            and signals["only_reference"] == 0
+            and _passes(signals["columns"], TOL["P3"])
+        )
         p4 = session_diff <= TOL["P4"] and same_rows and _passes(ledger, TOL["P4"])
-        sessions.append(dict(start=str(first), end=str(last), hours=int(len(engines.ledger)), P3=p3, P4=p4,
-                             forced_exits=int(engines.ledger.forced_exits.sum()), seconds=round(time.monotonic() - t1, 1)))
-        print(f"P3P4 {first:%Y-%m}: P3 {'PASS' if p3 else 'FAIL'}, P4 {'PASS' if p4 else 'FAIL'}, "
-              f"{sessions[-1]['seconds']} s", file=sys.stderr, flush=True)
+        sessions.append(
+            dict(
+                start=str(first),
+                end=str(last),
+                hours=int(len(engines.ledger)),
+                P3=p3,
+                P4=p4,
+                forced_exits=int(engines.ledger.forced_exits.sum()),
+                seconds=round(time.monotonic() - t1, 1),
+            )
+        )
+        print(
+            f"P3P4 {first:%Y-%m}: P3 {'PASS' if p3 else 'FAIL'}, P4 {'PASS' if p4 else 'FAIL'}, "
+            f"{sessions[-1]['seconds']} s",
+            file=sys.stderr,
+            flush=True,
+        )
         signal_parts.append(signals)
         ledger_parts.append(ledger)
         target_diff = max(target_diff, session_diff)
@@ -263,19 +402,35 @@ def stage_p3_p4(ref, start=None, end=None):
     signals, ledger = _merge_signals(signal_parts), _merge_ledgers(ledger_parts)
     p3_pass = all(s["P3"] for s in sessions)
     p4_pass = all(s["P4"] for s in sessions)
-    combined = EngineRun(pd.concat([r.blended for r in runs], ignore_index=True), {},
-                         pd.concat([r.ledger for r in runs]))
+    combined = EngineRun(
+        pd.concat([r.blended for r in runs], ignore_index=True),
+        {},
+        pd.concat([r.ledger for r in runs]),
+    )
     # V1 is one continuous run: compare it with the batch over one session (== the engines by P3/P4)
     continuous = batch_reference.run(scored, prices, rates, start, end)
     v1 = _versus_v1(ref, EngineRun(continuous.blended, {}, continuous.ledger), start, end)
     scope = f"{start} .. {end}, every hour, {len(sessions)} monthly sessions (each starts flat after a 73 h warm-up)"
     return {
-        "P3": dict(status="PASS" if p3_pass else "FAIL", reference="quant batch (prepare_futures over the session schedule)",
-                   scope=scope, tolerance=TOL["P3"], **signals),
-        "P4": dict(status="PASS" if p4_pass else "FAIL", reference="quant batch (replay_book + ObservedFunding)",
-                   scope=scope, tolerance=TOL["P4"], target_max_abs=target_diff,
-                   hours=int(len(combined.ledger)), forced_exits=int(combined.ledger.forced_exits.sum()), columns=ledger,
-                   sessions=sessions, seconds=round(time.monotonic() - t0, 1)),
+        "P3": dict(
+            status="PASS" if p3_pass else "FAIL",
+            reference="quant batch (prepare_futures over the session schedule)",
+            scope=scope,
+            tolerance=TOL["P3"],
+            **signals,
+        ),
+        "P4": dict(
+            status="PASS" if p4_pass else "FAIL",
+            reference="quant batch (replay_book + ObservedFunding)",
+            scope=scope,
+            tolerance=TOL["P4"],
+            target_max_abs=target_diff,
+            hours=int(len(combined.ledger)),
+            forced_exits=int(combined.ledger.forced_exits.sum()),
+            columns=ledger,
+            sessions=sessions,
+            seconds=round(time.monotonic() - t0, 1),
+        ),
         "P4_V1": v1,
     }
 
@@ -292,11 +447,17 @@ def _versus_v1(ref, engines, start, end):
     return dict(
         status="REPORTED",
         criterion="V1 broke score ties by unstable-sort row order and held unpriced names; quant breaks "
-                  "ties alphabetically and force-exits unpriced holdings at their last mark. Compared: the quant "
-                  "batch over one continuous session [start, end), which P3/P4 show equal to the application's engines.",
-        signals=compare_blended(engines.blended, blended[["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"]]),
-        ledger=compare_ledgers(engines.ledger.loc[common], ledger.loc[common],
-                               [c for c in LEDGER_COLUMNS if c in ledger.columns]),
+        "ties alphabetically and force-exits unpriced holdings at their last mark. Compared: the quant "
+        "batch over one continuous session [start, end), which P3/P4 show equal to the application's engines.",
+        signals=compare_blended(
+            engines.blended,
+            blended[["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"]],
+        ),
+        ledger=compare_ledgers(
+            engines.ledger.loc[common],
+            ledger.loc[common],
+            [c for c in LEDGER_COLUMNS if c in ledger.columns],
+        ),
         net_return_cumulative_quant=float(engines.ledger.net_return.sum()),
         net_return_cumulative_v1=float(ledger.net_return.sum()),
     )
@@ -326,32 +487,57 @@ def stage_p5(ref, archive_db=None, model_db=None):
         scored = ref.scored_tcn()
         batch = batch_reference.run(scored[scored.index < end], prices, rates, start, end)
         columns = compare_ledgers(ledger, batch.ledger, LEDGER_COLUMNS + COUNT_COLUMNS)
-        equity = db.frame("SELECT day, sleeve_a, sleeve_b, product, cumulative FROM equity_daily ORDER BY day")
-        result = dict(db=str(path), session=session["session_id"], start=str(start), end=str(end), hours=int(len(ledger)),
-                      ledger=columns, sleeve_a_cumulative_app=float(ledger.net_return.sum()),
-                      sleeve_a_cumulative_reference=float(batch.ledger.net_return.sum()),
-                      product_cumulative_app=float(equity.cumulative.iloc[-1]) if len(equity) else None)
+        equity = db.frame(
+            "SELECT day, sleeve_a, sleeve_b, product, cumulative FROM equity_daily ORDER BY day"
+        )
+        result = dict(
+            db=str(path),
+            session=session["session_id"],
+            start=str(start),
+            end=str(end),
+            hours=int(len(ledger)),
+            ledger=columns,
+            sleeve_a_cumulative_app=float(ledger.net_return.sum()),
+            sleeve_a_cumulative_reference=float(batch.ledger.net_return.sum()),
+            product_cumulative_app=float(equity.cumulative.iloc[-1]) if len(equity) else None,
+        )
         if "archived" in label:
             ok = len(ledger) == len(batch.ledger) and _passes(columns, TOL["P4"])
             result.update(status="PASS" if ok else "FAIL", tolerance=TOL["P4"])
         else:
-            predictions = db.frame("SELECT stamp, symbol, score FROM predictions ORDER BY stamp, symbol")
+            predictions = db.frame(
+                "SELECT stamp, symbol, score FROM predictions ORDER BY stamp, symbol"
+            )
             predictions["timestamp"] = pd.to_datetime(predictions.stamp, utc=True)
-            archived = pd.read_parquet(ref.PREDICTIONS, columns=["timestamp", "symbol", "score_TCN_L24"])
-            archived = archived[archived.timestamp.between(predictions.timestamp.min(), predictions.timestamp.max())]
-            both = predictions.merge(archived, on=["timestamp", "symbol"], how="outer", indicator=True)
+            archived = pd.read_parquet(
+                ref.PREDICTIONS, columns=["timestamp", "symbol", "score_TCN_L24"]
+            )
+            archived = archived[
+                archived.timestamp.between(predictions.timestamp.min(), predictions.timestamp.max())
+            ]
+            both = predictions.merge(
+                archived, on=["timestamp", "symbol"], how="outer", indicator=True
+            )
             matched = both[both._merge == "both"]
-            corr = matched.groupby("timestamp").apply(lambda g: g.score.rank().corr(g.score_TCN_L24.rank()))
-            weights = db.frame("SELECT stamp, symbol, tcn_weight, momentum_weight, weight FROM signals "
-                               "WHERE weight IS NOT NULL AND weight != 0 AND COALESCE(applied, 1) = 1 ORDER BY stamp, symbol")
+            corr = matched.groupby("timestamp").apply(
+                lambda g: g.score.rank().corr(g.score_TCN_L24.rank())
+            )
+            weights = db.frame(
+                "SELECT stamp, symbol, tcn_weight, momentum_weight, weight FROM signals "
+                "WHERE weight IS NOT NULL AND weight != 0 AND COALESCE(applied, 1) = 1 ORDER BY stamp, symbol"
+            )
             weights.insert(0, "timestamp", pd.to_datetime(weights.pop("stamp"), utc=True))
             result.update(
                 status="REPORTED",
                 criterion="differences reported; each must follow from the P2 score differences",
-                scores=dict(rows_app=int(len(predictions)), only_app=int((both._merge == "left_only").sum()),
-                            only_archive=int((both._merge == "right_only").sum()),
-                            max_abs=float(np.abs(matched.score - matched.score_TCN_L24).max()),
-                            min_rank_corr=float(corr.min()), hours=int(len(corr))),
+                scores=dict(
+                    rows_app=int(len(predictions)),
+                    only_app=int((both._merge == "left_only").sum()),
+                    only_archive=int((both._merge == "right_only").sum()),
+                    max_abs=float(np.abs(matched.score - matched.score_TCN_L24).max()),
+                    min_rank_corr=float(corr.min()),
+                    hours=int(len(corr)),
+                ),
                 weights=compare_blended(weights, batch.blended),
             )
         out[label] = result
@@ -377,12 +563,27 @@ def stage_p6_p7(ref):
     p7_max, p7_nan = _max(product, equity.causal_tcn_product_observed)
     m = qmetrics.summary_metrics(product, 10_000.0)
     return {
-        "P6": dict(status="PASS" if p6_max <= TOL["P6"] and not p6_nan else "FAIL", tolerance=TOL["P6"], days=int(len(trend.daily)),
-                   max_abs=p6_max, nan_mismatch=p6_nan),
-        "P7": dict(status="PASS" if p7_max <= TOL["P7"] and not p7_nan else "FAIL", tolerance=TOL["P7"], days=int(len(product)),
-                   max_abs=p7_max, nan_mismatch=p7_nan, sleeve_a_max_abs=_max(a, equity.causal_tcn_sleeve_observed)[0],
-                   product_cumulative=float(product.sum()), metrics={k: (None if v is None else float(v)) for k, v in m.items()
-                                                                     if isinstance(v, (int, float, type(None)))}),
+        "P6": dict(
+            status="PASS" if p6_max <= TOL["P6"] and not p6_nan else "FAIL",
+            tolerance=TOL["P6"],
+            days=int(len(trend.daily)),
+            max_abs=p6_max,
+            nan_mismatch=p6_nan,
+        ),
+        "P7": dict(
+            status="PASS" if p7_max <= TOL["P7"] and not p7_nan else "FAIL",
+            tolerance=TOL["P7"],
+            days=int(len(product)),
+            max_abs=p7_max,
+            nan_mismatch=p7_nan,
+            sleeve_a_max_abs=_max(a, equity.causal_tcn_sleeve_observed)[0],
+            product_cumulative=float(product.sum()),
+            metrics={
+                k: (None if v is None else float(v))
+                for k, v in m.items()
+                if isinstance(v, (int, float, type(None)))
+            },
+        ),
     }
 
 
@@ -391,14 +592,22 @@ def run(stages, out, archive_db=None, model_db=None):
 
     ref = _reference()
     out = Path(out)
-    report = {"generated_at": pd.Timestamp.now(tz="UTC").isoformat(), "python": platform.python_version(),
-              "numpy": np.__version__, "pandas": pd.__version__, "shared_code": shared_code.report(), "tolerances": TOL, "stages": {}}
+    report = {
+        "generated_at": pd.Timestamp.now(tz="UTC").isoformat(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "pandas": pd.__version__,
+        "shared_code": shared_code.report(),
+        "tolerances": TOL,
+        "stages": {},
+    }
     timings = {}
     if out.is_file():  # re-running some stages updates them in an existing report
         previous = json.loads(out.read_text(encoding="utf-8"))
         report["stages"], timings = previous.get("stages", {}), previous.get("seconds", {})
-        report["history"] = previous.get("history", []) + [{"generated_at": previous.get("generated_at"),
-                                                            "stages_rerun_now": list(stages)}]
+        report["history"] = previous.get("history", []) + [
+            {"generated_at": previous.get("generated_at"), "stages_rerun_now": list(stages)}
+        ]
     for stage in stages:
         t0 = time.monotonic()
         if stage == "P1P2":

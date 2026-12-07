@@ -4,16 +4,16 @@ These loaders rebuild the inputs the V1 evaluation used (scored rows, perp close
 grid, funding observations) from the same files under PT_DATA_ROOT. Nothing here writes anywhere.
 """
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
 from paper_trading.settings import DATA_ROOT
 
 MAIN = DATA_ROOT
-WT = Path("C:/Users/kamil/.codex/worktrees/50b8/thesis")
+WT = Path(os.environ.get("PT_REFERENCE_WORKTREE") or MAIN)
 F1 = WT / "artifacts/forward1"
 MONTHS = ["2026-09", "2026-10"]
 PERP = (
@@ -33,7 +33,13 @@ PREDICTIONS = EQUITY / "tcn_2026_predictions.parquet"
 
 
 def available():
-    needed = [PREDICTIONS, V1 / "causal_tcn/ledger.parquet", F1 / "panel_2026-10-01.parquet", *PERP[:2], *FUND[:2]]
+    needed = [
+        PREDICTIONS,
+        V1 / "causal_tcn/ledger.parquet",
+        F1 / "panel_2026-10-01.parquet",
+        *PERP[:2],
+        *FUND[:2],
+    ]
     return all(p.exists() for p in needed)
 
 
@@ -69,7 +75,11 @@ def scored_tcn():
 
 
 def observations(sources, symbol, columns, start=None):
-    parts = [pd.read_parquet(s / f"{symbol}.parquet", columns=columns) for s in sources if (s / f"{symbol}.parquet").is_file()]
+    parts = [
+        pd.read_parquet(s / f"{symbol}.parquet", columns=columns)
+        for s in sources
+        if (s / f"{symbol}.parquet").is_file()
+    ]
     if not parts:
         return None
     frame = pd.concat(parts)
@@ -102,7 +112,9 @@ def on_hourly_grid(bars, start, end):
         return None
     wide = bars.reindex(pd.date_range(bars.index.min(), bars.index.max(), freq="h", tz="UTC"))
     price = wide[["open", "high", "low", "close"]]
-    wide.loc[(~np.isfinite(price) | (price <= 0)).any(axis=1), ["open", "high", "low", "close"]] = np.nan
+    wide.loc[(~np.isfinite(price) | (price <= 0)).any(axis=1), ["open", "high", "low", "close"]] = (
+        np.nan
+    )
     return wide
 
 

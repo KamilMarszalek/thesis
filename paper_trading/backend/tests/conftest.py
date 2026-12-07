@@ -3,12 +3,12 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-
-import paper_trading  # noqa: F401  (puts the repository root on sys.path)
 from paper_trading.clock import ReplayClock
 from paper_trading.engine.orchestrator import Orchestrator
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.storage.db import Database
+
+import paper_trading  # noqa: F401  (puts the repository root on sys.path)
 from tests import reference
 from tests.synthetic import make_world
 
@@ -35,7 +35,9 @@ def make_orchestrator(world, db_path=None, clock=None, settings=None):
     clock = clock or ReplayClock(world.start)
     market = DirectoryMarketData(settings.archives)
     db = Database(db_path or (Path(settings.var_dir) / "test.sqlite3"))
-    orch = Orchestrator(settings, clock, market, acquisition=None, db=db, score_override=world.scores)
+    orch = Orchestrator(
+        settings, clock, market, acquisition=None, db=db, score_override=world.scores
+    )
     return orch, clock
 
 

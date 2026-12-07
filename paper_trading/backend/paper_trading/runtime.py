@@ -53,7 +53,9 @@ class WriterLock:
         except OSError as error:
             self.handle.close()
             self.handle = None
-            raise RuntimeError(f"Another process is already writing {self.path.with_suffix('')}") from error
+            raise RuntimeError(
+                f"Another process is already writing {self.path.with_suffix('')}"
+            ) from error
         return self
 
     def release(self):
@@ -75,7 +77,9 @@ class Runtime:
         self.clock = clock or SystemClock()
         self.live = settings.run_scheduler
         self.db = Database(settings.db_path)
-        self.read_db = Database(settings.db_path) if self.live else Database(settings.db_path, readonly=True)
+        self.read_db = (
+            Database(settings.db_path) if self.live else Database(settings.db_path, readonly=True)
+        )
         self.stop_event = threading.Event()
         self.thread = None
         self.orchestrator = None
@@ -92,7 +96,11 @@ class Runtime:
             return self.orchestrator.state
         if not self.live:
             sid = self.session_id()
-            row = self.read_db.one("SELECT state FROM app_state WHERE session_id = ?", (sid,)) if sid else None
+            row = (
+                self.read_db.one("SELECT state FROM app_state WHERE session_id = ?", (sid,))
+                if sid
+                else None
+            )
             return row["state"] if row else self._state
         return self._state
 
@@ -107,7 +115,9 @@ class Runtime:
         try:
             if self.settings.session_id:
                 return self.settings.session_id
-            row = self.read_db.one("SELECT session_id FROM sessions ORDER BY created_at DESC LIMIT 1")
+            row = self.read_db.one(
+                "SELECT session_id FROM sessions ORDER BY created_at DESC LIMIT 1"
+            )
         except Exception:  # database not created yet
             return None
         return row["session_id"] if row else None
@@ -134,18 +144,33 @@ class Runtime:
     def set_allocation(self, tcn_share):
         """Schedule a new TCN/TREND split from the next UTC day (writer process only)."""
         if not self.live:
-            raise PermissionError("this database is read-only (replay, demo or an archived session)")
+            raise PermissionError(
+                "this database is read-only (replay, demo or an archived session)"
+            )
         sid = self.session_id()
         if sid is None:
             raise PermissionError("no session yet")
         now = self.clock.now()
         with self.db.transaction() as conn:
-            day, w_a, w_b, changed = allocation.schedule(conn, sid, tcn_share, now, self.default_weights())
-            message = (f"Allocation from {day}: TCN {w_a:.2%}, TREND {w_b:.2%}" if changed
-                       else f"Pending allocation change for {day} cancelled")
-            conn.execute("INSERT INTO events (session_id, at, level, kind, message, data_json) VALUES (?,?,?,?,?,?)",
-                         (sid, iso(now), "INFO", "ALLOCATION", message,
-                          dumps({"effective_day": day, "w_a": w_a, "w_b": w_b, "changed": changed})))
+            day, w_a, w_b, changed = allocation.schedule(
+                conn, sid, tcn_share, now, self.default_weights()
+            )
+            message = (
+                f"Allocation from {day}: TCN {w_a:.2%}, TREND {w_b:.2%}"
+                if changed
+                else f"Pending allocation change for {day} cancelled"
+            )
+            conn.execute(
+                "INSERT INTO events (session_id, at, level, kind, message, data_json) VALUES (?,?,?,?,?,?)",
+                (
+                    sid,
+                    iso(now),
+                    "INFO",
+                    "ALLOCATION",
+                    message,
+                    dumps({"effective_day": day, "w_a": w_a, "w_b": w_b, "changed": changed}),
+                ),
+            )
         log.info("ALLOCATION %s", message)
         return day, w_a, w_b, changed
 
@@ -160,17 +185,38 @@ class Runtime:
         pkg = self._package()
         m = pkg.manifest
         regime = set(MACRO_CHANNELS)
-        features = [S.FeatureOut(index=i, name=f, group="regime (lag 48 h)" if f in regime else "cross-sectional rank")
-                    for i, f in enumerate(m.features)]
+        features = [
+            S.FeatureOut(
+                index=i,
+                name=f,
+                group="regime (lag 48 h)" if f in regime else "cross-sectional rank",
+            )
+            for i, f in enumerate(m.features)
+        ]
         return S.ModelInfo(
-            model_id=m.model_id, model_version=m.model_version, display_name=m.display_name,
-            architecture=m.architecture.type, architecture_config=m.architecture.config,
-            checkpoint_sha256=m.checkpoint.sha256, manifest_sha256=pkg.manifest_sha256, sequence_length=m.sequence_length,
-            num_features=len(m.features), features=features, feature_pipeline=f"{m.feature_pipeline.name}@{m.feature_pipeline.version}",
-            score=m.score.model_dump(), training=m.training.model_dump(),
-            synthetic=m.synthetic, provenance=m.provenance, strategy=pkg.strategy, shared_code=shared_code.report(),
-            inference={"device": self.settings.device, "torch_threads": self.settings.torch_threads,
-                       "batching": "one forward pass per decision hour", "input": f"[batch, {m.sequence_length}, {len(m.features)}] float32"},
+            model_id=m.model_id,
+            model_version=m.model_version,
+            display_name=m.display_name,
+            architecture=m.architecture.type,
+            architecture_config=m.architecture.config,
+            checkpoint_sha256=m.checkpoint.sha256,
+            manifest_sha256=pkg.manifest_sha256,
+            sequence_length=m.sequence_length,
+            num_features=len(m.features),
+            features=features,
+            feature_pipeline=f"{m.feature_pipeline.name}@{m.feature_pipeline.version}",
+            score=m.score.model_dump(),
+            training=m.training.model_dump(),
+            synthetic=m.synthetic,
+            provenance=m.provenance,
+            strategy=pkg.strategy,
+            shared_code=shared_code.report(),
+            inference={
+                "device": self.settings.device,
+                "torch_threads": self.settings.torch_threads,
+                "batching": "one forward pass per decision hour",
+                "input": f"[batch, {m.sequence_length}, {len(m.features)}] float32",
+            },
         )
 
     def reference_summary(self):
@@ -178,12 +224,25 @@ class Runtime:
             from paper_trading.settings import DATA_ROOT
 
             path = DATA_ROOT / "artifacts/TCN_L24_CAUSAL_EXECUTION_V1/daily_equity.csv"
-            ref = {"variant": "TCN_L24_CAUSAL_EXECUTION_V1", "period": "2026-01-01 .. 2026-10-31 (backtest/replay, not live)"}
+            ref = {
+                "variant": "TCN_L24_CAUSAL_EXECUTION_V1",
+                "period": "2026-01-01 .. 2026-10-31 (backtest/replay, not live)",
+            }
             if path.is_file():
-                eq = pd.read_csv(path, usecols=["causal_tcn_sleeve_observed", "causal_tcn_product_observed", "B_trend"])
-                ref.update(sleeve_a_cumulative=float(eq.causal_tcn_sleeve_observed.sum()),
-                           sleeve_b_cumulative=float(eq.B_trend.sum()),
-                           product_cumulative=float(eq.causal_tcn_product_observed.sum()), days=int(len(eq)))
+                eq = pd.read_csv(
+                    path,
+                    usecols=[
+                        "causal_tcn_sleeve_observed",
+                        "causal_tcn_product_observed",
+                        "B_trend",
+                    ],
+                )
+                ref.update(
+                    sleeve_a_cumulative=float(eq.causal_tcn_sleeve_observed.sum()),
+                    sleeve_b_cumulative=float(eq.B_trend.sum()),
+                    product_cumulative=float(eq.causal_tcn_product_observed.sum()),
+                    days=int(len(eq)),
+                )
             self._reference = ref
         return self._reference
 
@@ -192,7 +251,9 @@ class Runtime:
         if not self.live:
             return
         self.lock = WriterLock(self.settings.db_path).acquire()
-        self.thread = threading.Thread(target=self._run, name="paper-trading-scheduler", daemon=True)
+        self.thread = threading.Thread(
+            target=self._run, name="paper-trading-scheduler", daemon=True
+        )
         self.thread.start()
 
     def stop(self, timeout=30):
@@ -229,13 +290,19 @@ class Runtime:
                 break
             except (DataNotReady, BinanceError, OSError) as error:
                 orch.set_state("WARMING_UP", f"waiting for history: {error}")
-                self.clock.sleep_until(self.clock.now() + pd.Timedelta(seconds=self.settings.data_retry_seconds), self.stop_event)
+                self.clock.sleep_until(
+                    self.clock.now() + pd.Timedelta(seconds=self.settings.data_retry_seconds),
+                    self.stop_event,
+                )
             except Exception as error:
                 orch.set_state("ERROR", f"warm-up failed: {type(error).__name__}: {error}")
                 log.exception("Warm-up failed")
                 return
         if orch.state not in ("PAUSED",):
-            orch.set_state("READY" if orch.book.last_stamp is None else "RUNNING", "waiting for the next candle close")
+            orch.set_state(
+                "READY" if orch.book.last_stamp is None else "RUNNING",
+                "waiting for the next candle close",
+            )
         failures = 0
         while not self.stop_event.is_set():
             stamp = orch.next_stamp()
@@ -251,7 +318,10 @@ class Runtime:
                 reports = orch.ensure_data(stamp, require=not late)
             except (DataNotReady, BinanceError, OSError) as error:
                 orch.set_state("DEGRADED", f"data for {iso(stamp)} not ready: {error}")
-                self.clock.sleep_until(self.clock.now() + pd.Timedelta(seconds=self.settings.data_retry_seconds), self.stop_event)
+                self.clock.sleep_until(
+                    self.clock.now() + pd.Timedelta(seconds=self.settings.data_retry_seconds),
+                    self.stop_event,
+                )
                 continue
             try:
                 result = orch.run_cycle(stamp, kind=kind, data_reports=reports)
@@ -260,19 +330,35 @@ class Runtime:
                 failures += 1
                 self._record_failure(stamp, kind, error)
                 if failures >= MAX_CONSECUTIVE_FAILURES:
-                    orch.set_state("ERROR", f"{failures} consecutive failed cycles; last: {type(error).__name__}: {error}")
+                    orch.set_state(
+                        "ERROR",
+                        f"{failures} consecutive failed cycles; last: {type(error).__name__}: {error}",
+                    )
                 else:
-                    orch.set_state("DEGRADED", f"cycle {iso(stamp)} failed: {type(error).__name__}: {error}")
-                self.clock.sleep_until(self.clock.now() + pd.Timedelta(seconds=self.settings.data_retry_seconds * (2 ** min(failures, 4))),
-                                       self.stop_event)
+                    orch.set_state(
+                        "DEGRADED", f"cycle {iso(stamp)} failed: {type(error).__name__}: {error}"
+                    )
+                self.clock.sleep_until(
+                    self.clock.now()
+                    + pd.Timedelta(
+                        seconds=self.settings.data_retry_seconds * (2 ** min(failures, 4))
+                    ),
+                    self.stop_event,
+                )
                 continue
             if orch.state == "PAUSED":
                 continue
             degraded = [r.dataset for r in reports if r.status != "OK"]
             if kind == "CATCH_UP":
-                orch.set_state("DEGRADED", f"cycle {iso(stamp)} ran as CATCH_UP (data after the deadline): no fills")
+                orch.set_state(
+                    "DEGRADED",
+                    f"cycle {iso(stamp)} ran as CATCH_UP (data after the deadline): no fills",
+                )
             elif degraded:
-                orch.set_state("DEGRADED", f"cycle {iso(stamp)} completed with degraded data: {', '.join(degraded)}")
+                orch.set_state(
+                    "DEGRADED",
+                    f"cycle {iso(stamp)} completed with degraded data: {', '.join(degraded)}",
+                )
             else:
                 orch.set_state("RUNNING", f"cycle {iso(stamp)} completed ({result.get('reason')})")
 
@@ -284,9 +370,21 @@ class Runtime:
                 conn.execute(
                     "INSERT OR REPLACE INTO cycles (cycle_id, session_id, stamp, kind, status, started_at, finished_at, error)"
                     " VALUES (?,?,?,?,?,?,?,?)",
-                    (f"{orch.session.session_id}:{iso(stamp)}:FAILED:{iso(self.clock.now())}", orch.session.session_id, iso(stamp), kind, "FAILED",
-                     iso(self.clock.now()), iso(self.clock.now()), "".join(traceback.format_exception(error))[-4000:]),
+                    (
+                        f"{orch.session.session_id}:{iso(stamp)}:FAILED:{iso(self.clock.now())}",
+                        orch.session.session_id,
+                        iso(stamp),
+                        kind,
+                        "FAILED",
+                        iso(self.clock.now()),
+                        iso(self.clock.now()),
+                        "".join(traceback.format_exception(error))[-4000:],
+                    ),
                 )
-            orch._event("ERROR", "CYCLE_FAILED", f"Cycle {iso(stamp)} failed: {type(error).__name__}: {error}")
+            orch._event(
+                "ERROR",
+                "CYCLE_FAILED",
+                f"Cycle {iso(stamp)} failed: {type(error).__name__}: {error}",
+            )
         except Exception:
             log.exception("Could not record the failure")

@@ -24,7 +24,11 @@ def read_bars(sources, symbol, columns, end_exclusive, *, start=None):
     if start is not None:
         filters.append(("open_time", ">=", start.to_pydatetime()))
     return splice_bars(
-        [pd.read_parquet(path, columns=columns, filters=filters) for path in paths if path.is_file()],
+        [
+            pd.read_parquet(path, columns=columns, filters=filters)
+            for path in paths
+            if path.is_file()
+        ],
         end_exclusive,
     )
 

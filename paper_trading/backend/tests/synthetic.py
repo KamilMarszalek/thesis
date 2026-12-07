@@ -11,7 +11,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
 from paper_trading.settings import ArchiveSources, Settings
 
 
@@ -34,20 +33,40 @@ def make_world(tmp, start="2026-03-01", hours=96, n=26, seed=7, missing_prices=(
     dirs = {k: root / k for k in ("spot_1d", "spot_1h", "perp_1h", "funding", "metrics")}
     for d in dirs.values():
         d.mkdir(parents=True, exist_ok=True)
-    days = pd.date_range(pd.Timestamp("2025-01-01", tz="UTC"), end.ceil("D"), freq="D", inclusive="left")
+    days = pd.date_range(
+        pd.Timestamp("2025-01-01", tz="UTC"), end.ceil("D"), freq="D", inclusive="left"
+    )
     hours_grid = pd.date_range(start - pd.Timedelta(days=5), end + pd.Timedelta(hours=2), freq="h")
     for j, symbol in enumerate(symbols):
         daily = 100 * np.exp(np.cumsum(rng.normal(0.0005 * (j % 5), 0.03, len(days))))
         frame = pd.DataFrame(
-            {"open": daily, "high": daily * 1.01, "low": daily * 0.99, "close": daily, "volume": 1e6,
-             "quote_volume": 2e7 + 1e6 * j, "trades_count": 1e4, "taker_buy_base_vol": 5e5, "taker_buy_quote_vol": 1e7},
+            {
+                "open": daily,
+                "high": daily * 1.01,
+                "low": daily * 0.99,
+                "close": daily,
+                "volume": 1e6,
+                "quote_volume": 2e7 + 1e6 * j,
+                "trades_count": 1e4,
+                "taker_buy_base_vol": 5e5,
+                "taker_buy_quote_vol": 1e7,
+            },
             index=pd.DatetimeIndex(days.as_unit("ms"), name="open_time"),
         )
         frame.to_parquet(dirs["spot_1d"] / f"{symbol}.parquet")
         hourly = 50 * np.exp(np.cumsum(rng.normal(0, 0.004, len(hours_grid))))
         perp = pd.DataFrame(
-            {"open": hourly, "high": hourly * 1.002, "low": hourly * 0.998, "close": hourly, "volume": 1e3,
-             "quote_volume": 5e5, "trades_count": 100.0, "taker_buy_base_vol": 500.0, "taker_buy_quote_vol": 2.5e5},
+            {
+                "open": hourly,
+                "high": hourly * 1.002,
+                "low": hourly * 0.998,
+                "close": hourly,
+                "volume": 1e3,
+                "quote_volume": 5e5,
+                "trades_count": 100.0,
+                "taker_buy_base_vol": 500.0,
+                "taker_buy_quote_vol": 2.5e5,
+            },
             index=pd.DatetimeIndex(hours_grid.as_unit("ms"), name="open_time"),
         )
         for stamp in missing_prices:
@@ -56,7 +75,9 @@ def make_world(tmp, start="2026-03-01", hours=96, n=26, seed=7, missing_prices=(
             if (j % 3) == 0:
                 perp = perp.drop(index=stamp)
         perp.to_parquet(dirs["perp_1h"] / f"{symbol}.parquet")
-        calc = pd.date_range((start - pd.Timedelta(days=5)).floor("D"), end + pd.Timedelta(hours=8), freq="8h")
+        calc = pd.date_range(
+            (start - pd.Timedelta(days=5)).floor("D"), end + pd.Timedelta(hours=8), freq="8h"
+        )
         calc = calc + pd.Timedelta(milliseconds=3)
         funding = pd.DataFrame(
             {"funding_interval_hours": 8.0, "last_funding_rate": rng.normal(1e-4, 5e-5, len(calc))},
@@ -71,11 +92,22 @@ def make_world(tmp, start="2026-03-01", hours=96, n=26, seed=7, missing_prices=(
         r168 = pd.Series(rng.random(n)).rank(pct=True).to_numpy()
         for j, symbol in enumerate(symbols):
             rows.append((stamp, symbol, values[j], r168[j]))
-    scores = pd.DataFrame(rows, columns=["timestamp", "symbol", "score", "return_168h_rank"]).set_index("timestamp")
+    scores = pd.DataFrame(
+        rows, columns=["timestamp", "symbol", "score", "return_168h_rank"]
+    ).set_index("timestamp")
     archives = ArchiveSources(
-        spot_1d=[str(dirs["spot_1d"])], spot_1h=[str(dirs["spot_1h"])], perp_1h=[str(dirs["perp_1h"])],
-        funding=[str(dirs["funding"])], metrics=[str(dirs["metrics"])], complete_until=end.isoformat(),
+        spot_1d=[str(dirs["spot_1d"])],
+        spot_1h=[str(dirs["spot_1h"])],
+        perp_1h=[str(dirs["perp_1h"])],
+        funding=[str(dirs["funding"])],
+        metrics=[str(dirs["metrics"])],
+        complete_until=end.isoformat(),
     )
-    settings = Settings(var_dir=str(root / "var"), archives=archives, session_start=start.isoformat(), mode="replay",
-                        run_scheduler=False)
+    settings = Settings(
+        var_dir=str(root / "var"),
+        archives=archives,
+        session_start=start.isoformat(),
+        mode="replay",
+        run_scheduler=False,
+    )
     return World(root, settings, scores, symbols, start, end)

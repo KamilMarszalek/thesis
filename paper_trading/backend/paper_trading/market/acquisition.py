@@ -9,9 +9,9 @@ data: the strategy chain treats an absent bar exactly as the backtest does.
 
 import logging
 import time
-from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import pandas as pd
 
@@ -60,7 +60,8 @@ class DataAcquisition:
         self._intervals_at = None
 
     # ------------------------------------------------------------------ helpers
-    def exchange_symbols(self, market, max_age=pd.Timedelta(hours=6)):
+    def exchange_symbols(self, market, max_age=None):
+        max_age = pd.Timedelta(hours=6) if max_age is None else max_age
         cached = self._exchange.get(market)
         now = self.clock.now()
         if cached is None or now - cached[0] > max_age:
@@ -110,8 +111,11 @@ class DataAcquisition:
                 start = self._start(kind, symbol, step, floor)
                 if start >= end:
                     return 0, 0
-                bars = self.client.klines(market, symbol, interval, start, end, server_now=server_now)
+                bars = self.client.klines(
+                    market, symbol, interval, start, end, server_now=server_now
+                )
                 return self.store.append(kind, symbol, bars, server_now)
+
             return symbol, fetch
 
         for symbol, result, error in self._run([job(s) for s in symbols]):
@@ -154,12 +158,22 @@ class DataAcquisition:
         def job(symbol):
             def fetch():
                 last = self.store.last("funding", symbol)
-                start = pd.Timestamp(floor) if last is None else max(last + pd.Timedelta(milliseconds=1), pd.Timestamp(floor))
+                start = (
+                    pd.Timestamp(floor)
+                    if last is None
+                    else max(last + pd.Timedelta(milliseconds=1), pd.Timestamp(floor))
+                )
                 if start >= end:
                     return 0, 0
                 rows = self.client.funding_history(symbol, start, end)
                 rows["funding_interval_hours"] = self.funding_interval(symbol)
-                return self.store.append("funding", symbol, rows[["funding_interval_hours", "last_funding_rate"]], server_now)
+                return self.store.append(
+                    "funding",
+                    symbol,
+                    rows[["funding_interval_hours", "last_funding_rate"]],
+                    server_now,
+                )
+
             return symbol, fetch
 
         for symbol, result, error in self._run([job(s) for s in symbols]):
@@ -170,7 +184,7 @@ class DataAcquisition:
             report.conflicts += result[1]
         lasts = [self.store.last("funding", s) for s in symbols]
         report.complete = sum(1 for x in lasts if x is not None)
-        report.missing = [s for s, x in zip(symbols, lasts) if x is None]
+        report.missing = [s for s, x in zip(symbols, lasts, strict=True) if x is None]
         known = [x for x in lasts if x is not None]
         report.last_timestamp = _iso(max(known)) if known else None
         report.status = self._status(report)
@@ -187,8 +201,12 @@ class DataAcquisition:
     def sync_metrics(self, first_day, last_day):
         """Vision daily metrics archives for days [first_day, last_day] not held yet."""
         started = time.monotonic()
-        report = DatasetReport("metrics", "OK", symbols=len(REGIME_SYMBOLS), expected_last=_iso(last_day))
-        days = pd.date_range(pd.Timestamp(first_day).floor("D"), pd.Timestamp(last_day).floor("D"), freq="D")
+        report = DatasetReport(
+            "metrics", "OK", symbols=len(REGIME_SYMBOLS), expected_last=_iso(last_day)
+        )
+        days = pd.date_range(
+            pd.Timestamp(first_day).floor("D"), pd.Timestamp(last_day).floor("D"), freq="D"
+        )
         latest = {}
         for symbol in REGIME_SYMBOLS:
             for day in days:
@@ -206,7 +224,11 @@ class DataAcquisition:
                 self.store.save_metrics(symbol, day, result[0])
                 report.added_rows += len(result[1])
                 latest[symbol] = day
-        report.complete = sum(1 for s in REGIME_SYMBOLS if latest.get(s) is not None and latest[s] >= days[-1]) if len(days) else 2
+        report.complete = (
+            sum(1 for s in REGIME_SYMBOLS if latest.get(s) is not None and latest[s] >= days[-1])
+            if len(days)
+            else 2
+        )
         known = [d for d in latest.values() if d is not None]
         report.last_timestamp = _iso(min(known)) if known else None
         if len(days):

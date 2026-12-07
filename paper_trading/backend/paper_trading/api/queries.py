@@ -17,7 +17,7 @@ def finite(value):
         return None
     try:
         value = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return value if math.isfinite(value) else None
 
@@ -31,7 +31,9 @@ def cycle_info(row):
     if timings:  # measured compute time (a replay clock does not move during a cycle)
         duration = round(float(sum(timings.values())), 3)
     elif row.get("started_at") and row.get("finished_at"):
-        duration = (pd.Timestamp(row["finished_at"]) - pd.Timestamp(row["started_at"])).total_seconds()
+        duration = (
+            pd.Timestamp(row["finished_at"]) - pd.Timestamp(row["started_at"])
+        ).total_seconds()
     return S.CycleInfo(
         **{k: row.get(k) for k in S.CycleInfo.model_fields if k != "duration_seconds"},
         duration_seconds=duration,
@@ -92,8 +94,12 @@ class Reader:
             generated_at=iso(now),
             session_id=sid,
             snapshot_id=cycle["cycle_id"] if cycle else None,
-            decision_id=(decision or {}).get("cycle_id") if decision else (cycle["cycle_id"] if cycle else None),
-            decision_stamp=(decision or {}).get("stamp") if decision else (cycle["stamp"] if cycle else None),
+            decision_id=(decision or {}).get("cycle_id")
+            if decision
+            else (cycle["cycle_id"] if cycle else None),
+            decision_stamp=(decision or {}).get("stamp")
+            if decision
+            else (cycle["stamp"] if cycle else None),
             data_as_of=data_as_of,
             freshness_seconds=freshness,
             model_id=session["model_id"] if session else None,
@@ -103,13 +109,21 @@ class Reader:
 
     def capital(self, session):
         """Return `(initial_capital, sleeve_a_capital, sleeve_b_capital)` using today's allocation."""
-        k0 = float(session["initial_capital"]) if session else float(self.rt.settings.initial_capital)
+        k0 = (
+            float(session["initial_capital"])
+            if session
+            else float(self.rt.settings.initial_capital)
+        )
         w_a, w_b = self.rt.weights()
         return k0, k0 * w_a, k0 * w_b
 
     def daily_capital(self, session, days):
         """Return `(cap_a_array, cap_b_array)` for each UTC day using historical allocations."""
-        k0 = float(session["initial_capital"]) if session else float(self.rt.settings.initial_capital)
+        k0 = (
+            float(session["initial_capital"])
+            if session
+            else float(self.rt.settings.initial_capital)
+        )
         rows, default = self.rt.allocations(), self.rt.default_weights()
         weights = [allocation.in_force(rows, d, default) for d in days]
         return (
@@ -125,7 +139,8 @@ class Reader:
         out = []
         if stamp:
             prev = self.db.one(
-                "SELECT MAX(stamp) AS s FROM ledger WHERE session_id = ? AND stamp < ?", (sid, stamp)
+                "SELECT MAX(stamp) AS s FROM ledger WHERE session_id = ? AND stamp < ?",
+                (sid, stamp),
             )
             prev_marks = (
                 {

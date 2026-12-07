@@ -1,11 +1,11 @@
 """Command line: `python -m paper_trading <command>`.
 
-  serve            API + live scheduler (default live mode; PT_RUN_SCHEDULER=false serves a database read-only)
-  replay           replay the live engine on archived data into a separate database
-  verify-model     load a model package, check its contract and run a smoke inference
-  shared-code      SHA-256 of the production `quant` modules the strategy imports
-  openapi          write the OpenAPI schema (used to generate the frontend types)
-  parity           live/batch parity stages P1-P7: app vs quant batch, and vs archived backtest outputs
+serve            API + live scheduler (default live mode; PT_RUN_SCHEDULER=false serves a database read-only)
+replay           replay the live engine on archived data into a separate database
+verify-model     load a model package, check its contract and run a smoke inference
+shared-code      SHA-256 of the production `quant` modules the strategy imports
+openapi          write the OpenAPI schema (used to generate the frontend types)
+parity           live/batch parity stages P1-P7: app vs quant batch, and vs archived backtest outputs
 """
 
 import argparse
@@ -16,8 +16,10 @@ from pathlib import Path
 
 
 def _logging(level):
-    logging.basicConfig(level=getattr(logging, level.upper(), logging.INFO),
-                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=getattr(logging, level.upper(), logging.INFO),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
 
 
 def cmd_serve(args):
@@ -49,10 +51,18 @@ def cmd_replay(args):
         override = reference.scored_tcn()
     db = Path(args.db)
     if db.exists() and not args.resume:
-        raise SystemExit(f"{db} exists; replay writes a new database (use --resume to continue its session)")
-    run_replay(settings, pd.Timestamp(args.start, tz="UTC"), pd.Timestamp(args.end, tz="UTC"), db_path=db,
-               score_override=override, block_features=not args.strict,
-               progress=lambda i, n, s: print(f"{i}/{n} cycles, {s:.0f} s", flush=True))
+        raise SystemExit(
+            f"{db} exists; replay writes a new database (use --resume to continue its session)"
+        )
+    run_replay(
+        settings,
+        pd.Timestamp(args.start, tz="UTC"),
+        pd.Timestamp(args.end, tz="UTC"),
+        db_path=db,
+        score_override=override,
+        block_features=not args.strict,
+        progress=lambda i, n, s: print(f"{i}/{n} cycles, {s:.0f} s", flush=True),
+    )
     print(f"Replay written to {db}")
 
 
@@ -61,7 +71,11 @@ def cmd_verify_model(args):
 
     package = load_package(args.package)
     model = build_model(package)
-    print(json.dumps({"identity": package.identity, "status": "OK", "model": type(model).__name__}, indent=2))
+    print(
+        json.dumps(
+            {"identity": package.identity, "status": "OK", "model": type(model).__name__}, indent=2
+        )
+    )
 
 
 def cmd_shared_code(_args):
@@ -84,7 +98,12 @@ def cmd_openapi(args):
 def cmd_parity(args):
     from paper_trading.parity import run
 
-    run([s.strip() for s in args.stages.split(",") if s.strip()], args.out, args.archive_db, args.model_db)
+    run(
+        [s.strip() for s in args.stages.split(",") if s.strip()],
+        args.out,
+        args.archive_db,
+        args.model_db,
+    )
 
 
 def cmd_live_check(args):
@@ -97,7 +116,11 @@ def cmd_live_check(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="paper_trading", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        prog="paper_trading",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("serve")
     p.add_argument("--host")
@@ -125,7 +148,9 @@ def main(argv=None):
     p.add_argument("--archive-db")
     p.add_argument("--model-db")
     p.set_defaults(fn=cmd_parity)
-    p = sub.add_parser("live-check", help="recompute a live session's features and scores from its stored data")
+    p = sub.add_parser(
+        "live-check", help="recompute a live session's features and scores from its stored data"
+    )
     p.add_argument("--db", required=True)
     p.add_argument("--out", required=True)
     p.set_defaults(fn=cmd_live_check)

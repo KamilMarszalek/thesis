@@ -30,11 +30,30 @@ log = logging.getLogger(__name__)
 SPOT = "spot"
 PERP = "perp"
 KLINE_FIELDS = [
-    "open_time", "open", "high", "low", "close", "volume", "close_time", "quote_volume",
-    "trades_count", "taker_buy_base_vol", "taker_buy_quote_vol", "ignore",
+    "open_time",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "close_time",
+    "quote_volume",
+    "trades_count",
+    "taker_buy_base_vol",
+    "taker_buy_quote_vol",
+    "ignore",
 ]
-FLOAT_FIELDS = ["open", "high", "low", "close", "volume", "quote_volume", "trades_count",
-                "taker_buy_base_vol", "taker_buy_quote_vol"]
+FLOAT_FIELDS = [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "quote_volume",
+    "trades_count",
+    "taker_buy_base_vol",
+    "taker_buy_quote_vol",
+]
 INTERVAL_MS = {"1h": 3_600_000, "1d": 86_400_000}
 WEIGHT_LIMIT = {SPOT: 6000, PERP: 2400}
 
@@ -80,8 +99,13 @@ class BinanceClient:
             self.stats.last_weight[market] = 0
         if self.stats.last_weight[market] + weight > budget:
             wait = 60 - (now % 60) + 0.5
-            log.info("Binance %s weight %s near budget %s, waiting %.1fs", market,
-                     self.stats.last_weight[market], budget, wait)
+            log.info(
+                "Binance %s weight %s near budget %s, waiting %.1fs",
+                market,
+                self.stats.last_weight[market],
+                budget,
+                wait,
+            )
             self.stats.throttled_seconds += wait
             self.sleep(wait)
             self._minute[market] = int(time.time() // 60)
@@ -100,7 +124,9 @@ class BinanceClient:
                 reason = f"{type(error).__name__}: {error}"
                 retry_after = None
             else:
-                used = response.headers.get("X-MBX-USED-WEIGHT-1M") or response.headers.get("x-mbx-used-weight-1m")
+                used = response.headers.get("X-MBX-USED-WEIGHT-1M") or response.headers.get(
+                    "x-mbx-used-weight-1m"
+                )
                 if used is not None:
                     with self.lock:
                         self.stats.last_weight[market] = int(used)
@@ -123,7 +149,9 @@ class BinanceClient:
                 except ValueError:
                     pass
             self.stats.retries += 1
-            log.warning("Binance retry %s/%s in %.1fs: %s", attempt, self.s.max_retries, delay, reason)
+            log.warning(
+                "Binance retry %s/%s in %.1fs: %s", attempt, self.s.max_retries, delay, reason
+            )
             self.sleep(delay)
 
     # ------------------------------------------------------------------ endpoints
@@ -135,11 +163,18 @@ class BinanceClient:
         """Symbols currently TRADING with quote USDT (spot) or USDT-margined perpetuals."""
         if market == SPOT:
             data = self.get(SPOT, "/api/v3/exchangeInfo", {"permissions": "SPOT"}, weight=20).json()
-            return sorted(s["symbol"] for s in data["symbols"] if s.get("quoteAsset") == "USDT" and s.get("status") == "TRADING")
+            return sorted(
+                s["symbol"]
+                for s in data["symbols"]
+                if s.get("quoteAsset") == "USDT" and s.get("status") == "TRADING"
+            )
         data = self.get(PERP, "/fapi/v1/exchangeInfo", weight=1).json()
         return sorted(
-            s["symbol"] for s in data["symbols"]
-            if s.get("quoteAsset") == "USDT" and s.get("contractType") == "PERPETUAL" and s.get("status") == "TRADING"
+            s["symbol"]
+            for s in data["symbols"]
+            if s.get("quoteAsset") == "USDT"
+            and s.get("contractType") == "PERPETUAL"
+            and s.get("status") == "TRADING"
         )
 
     def klines(self, market, symbol, interval, start, end, server_now=None):
@@ -151,7 +186,13 @@ class BinanceClient:
         stop = int(pd.Timestamp(end).value // 1_000_000)
         rows = []
         while cursor < stop:
-            params = {"symbol": symbol, "interval": interval, "startTime": cursor, "endTime": stop - 1, "limit": limit}
+            params = {
+                "symbol": symbol,
+                "interval": interval,
+                "startTime": cursor,
+                "endTime": stop - 1,
+                "limit": limit,
+            }
             weight = 2 if market == SPOT else 5
             batch = self.get(market, path, params, weight=weight).json()
             if not isinstance(batch, list):
@@ -191,7 +232,11 @@ class BinanceClient:
     def funding_intervals(self):
         """Symbols whose funding interval differs from the default (Binance `fundingInfo`)."""
         data = self.get(PERP, "/fapi/v1/fundingInfo", weight=1).json()
-        return {row["symbol"]: float(row["fundingIntervalHours"]) for row in data if "fundingIntervalHours" in row}
+        return {
+            row["symbol"]: float(row["fundingIntervalHours"])
+            for row in data
+            if "fundingIntervalHours" in row
+        }
 
     def vision_metrics(self, symbol, day):
         """Binance Vision daily 5-minute metrics archive for `day`, or None if not published yet."""
@@ -251,7 +296,12 @@ def validate_klines(rows, symbol, step_ms, server_now=None):
 
 def validate_funding(rows, symbol):
     if not rows:
-        out = pd.DataFrame({"funding_interval_hours": pd.Series(dtype=float), "last_funding_rate": pd.Series(dtype=float)})
+        out = pd.DataFrame(
+            {
+                "funding_interval_hours": pd.Series(dtype=float),
+                "last_funding_rate": pd.Series(dtype=float),
+            }
+        )
         out.index = pd.DatetimeIndex([], tz="UTC", name="calc_time").as_unit("ms")
         return out
     frame = pd.DataFrame(rows)
@@ -259,9 +309,15 @@ def validate_funding(rows, symbol):
         raise SchemaError(f"fundingRate {symbol}: missing fields")
     if (frame.get("symbol", symbol) != symbol).any():
         raise SchemaError(f"fundingRate {symbol}: rows of another symbol")
-    stamps = pd.DatetimeIndex(pd.to_datetime(frame.fundingTime.astype("int64").to_numpy(), unit="ms", utc=True))
+    stamps = pd.DatetimeIndex(
+        pd.to_datetime(frame.fundingTime.astype("int64").to_numpy(), unit="ms", utc=True)
+    )
     out = pd.DataFrame(
-        {"last_funding_rate": pd.to_numeric(frame.fundingRate, errors="coerce").astype(float).to_numpy()},
+        {
+            "last_funding_rate": pd.to_numeric(frame.fundingRate, errors="coerce")
+            .astype(float)
+            .to_numpy()
+        },
         index=pd.DatetimeIndex(stamps.as_unit("ms"), name="calc_time"),
     )
     out = out[~out.index.duplicated(keep="first")].sort_index()

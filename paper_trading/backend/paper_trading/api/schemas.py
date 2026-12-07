@@ -4,11 +4,7 @@ Conventions: timestamps are ISO-8601 UTC strings ending in "Z"; money is USDT; w
 returns are fractions (0.01 = 1 %); a metric that is not defined yet is null, never 0.
 """
 
-from typing import Generic, TypeVar
-
 from pydantic import BaseModel, Field
-
-T = TypeVar("T")
 
 
 class Units(BaseModel):
@@ -21,10 +17,16 @@ class Units(BaseModel):
 class Meta(BaseModel):
     generated_at: str
     session_id: str | None = None
-    snapshot_id: str | None = Field(None, description="Id of the last completed cycle the data reflects")
-    decision_id: str | None = Field(None, description="Decision (cycle) id the payload belongs to, if any")
+    snapshot_id: str | None = Field(
+        None, description="Id of the last completed cycle the data reflects"
+    )
+    decision_id: str | None = Field(
+        None, description="Decision (cycle) id the payload belongs to, if any"
+    )
     decision_stamp: str | None = None
-    data_as_of: str | None = Field(None, description="Close time of the latest candle the data reflects")
+    data_as_of: str | None = Field(
+        None, description="Close time of the latest candle the data reflects"
+    )
     freshness_seconds: float | None = None
     model_id: str | None = None
     model_version: str | None = None
@@ -32,12 +34,12 @@ class Meta(BaseModel):
     units: Units = Field(default_factory=Units)
 
 
-class Envelope(BaseModel, Generic[T]):
+class Envelope[T](BaseModel):
     meta: Meta
     data: T
 
 
-class Page(BaseModel, Generic[T]):
+class Page[T](BaseModel):
     items: list[T]
     total: int
     limit: int
@@ -58,7 +60,9 @@ class CycleInfo(BaseModel):
     n_signals: int | None = None
     n_orders: int | None = None
     reason: str | None = None
-    duration_seconds: float | None = Field(None, description="Measured compute time of the cycle (wall clock)")
+    duration_seconds: float | None = Field(
+        None, description="Measured compute time of the cycle (wall clock)"
+    )
 
 
 class DatasetStatus(BaseModel):
@@ -103,8 +107,10 @@ class SystemStatus(BaseModel):
     session: SessionInfoOut | None = None
     schema_version: int
     clock: str
-    scheduler_running: bool = Field(description="True when this API process runs the hourly scheduler (writer); "
-                                                "false when it only serves a database read-only (e.g. a replay)")
+    scheduler_running: bool = Field(
+        description="True when this API process runs the hourly scheduler (writer); "
+        "false when it only serves a database read-only (e.g. a replay)"
+    )
     paper_trading_only: bool = True
     datasets: list[DatasetStatus] = []
 
@@ -142,7 +148,9 @@ class ModelInfo(BaseModel):
     synthetic: bool
     provenance: dict
     strategy: dict
-    shared_code: dict = Field(description="SHA-256 (LF-normalised) of each production module the strategy imports")
+    shared_code: dict = Field(
+        description="SHA-256 (LF-normalised) of each production module the strategy imports"
+    )
     inference: dict
 
 
@@ -153,11 +161,17 @@ class RankingRow(BaseModel):
     score: float
     rank_pct: float | None = None
     return_168h_rank: float | None = None
-    persistent_rank: float | None = Field(None, description="72 h mean of the hourly cross-sectional rank (persistence)")
+    persistent_rank: float | None = Field(
+        None, description="72 h mean of the hourly cross-sectional rank (persistence)"
+    )
     strength: float | None = None
     eligible: bool | None = None
-    selection: float | None = Field(None, description="Quintile book weight (+ long / - short) of the TCN leg")
-    weight: float | None = Field(None, description="Blended decision weight (0.5 TCN + 0.5 weekly momentum)")
+    selection: float | None = Field(
+        None, description="Quintile book weight (+ long / - short) of the TCN leg"
+    )
+    weight: float | None = Field(
+        None, description="Blended decision weight (0.5 TCN + 0.5 weekly momentum)"
+    )
     side: str | None = None
 
 
@@ -403,10 +417,14 @@ class AllocationConfig(BaseModel):
     initial_capital: float
     default: AllocationSplit = Field(description="split of the approved product (model package)")
     current: AllocationSplit = Field(description="split in force today")
-    pending: AllocationSplit | None = Field(None, description="split from the next UTC day, if it differs or was set")
+    pending: AllocationSplit | None = Field(
+        None, description="split from the next UTC day, if it differs or was set"
+    )
     next_effective_day: str = Field(description="UTC day a change made now applies to")
     history: list[AllocationChange]
 
 
 class AllocationUpdate(BaseModel):
-    tcn_share: float = Field(ge=0.0, le=1.0, description="share of the capital for the TCN sleeve; TREND gets the rest")
+    tcn_share: float = Field(
+        ge=0.0, le=1.0, description="share of the capital for the TCN sleeve; TREND gets the rest"
+    )

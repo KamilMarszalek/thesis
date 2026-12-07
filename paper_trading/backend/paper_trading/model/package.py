@@ -80,7 +80,9 @@ def load_package(path):
         raise ModelContractError(f"Checkpoint {checkpoint} missing")
     digest = file_sha256(checkpoint)
     if digest != manifest.checkpoint.sha256:
-        raise ModelContractError(f"Checkpoint digest {digest} != manifest {manifest.checkpoint.sha256}")
+        raise ModelContractError(
+            f"Checkpoint digest {digest} != manifest {manifest.checkpoint.sha256}"
+        )
     strategy_file = root / manifest.strategy_file
     if not strategy_file.is_file():
         raise ModelContractError(f"Strategy file {strategy_file} missing")
@@ -100,7 +102,9 @@ def build_model(package, device="cpu", threads=1):
         module.load_state_dict(state, strict=True)
     except RuntimeError as exc:
         raise ModelContractError(f"Checkpoint does not fit the architecture: {exc}") from exc
-    model = architectures.TorchRankingModel(module, layout, m.sequence_length, len(m.features), device)
+    model = architectures.TorchRankingModel(
+        module, layout, m.sequence_length, len(m.features), device
+    )
     # Smoke test of the contract on a neutral input before any real decision.
     model.score(np.zeros((2, m.sequence_length, len(m.features)), dtype=np.float32))
     return model

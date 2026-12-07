@@ -26,22 +26,51 @@ from paper_trading.storage.db import Database
 log = logging.getLogger(__name__)
 
 
-def run_replay(settings, start, end, *, db_path, score_override=None, block_features=True, progress=None, mode="replay"):
+def run_replay(
+    settings,
+    start,
+    end,
+    *,
+    db_path,
+    score_override=None,
+    block_features=True,
+    progress=None,
+    mode="replay",
+):
     """Replay [start, end) into `db_path`. mode="demo" marks a session built on synthetic data."""
     if mode not in ("replay", "demo"):
         raise ValueError(mode)
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     clock = ReplayClock(start)
     if Path(db_path).is_file():  # resuming: the replay clock continues where the session stopped
-        row = Database(db_path).one("SELECT MAX(stamp) AS last FROM book_state") if Database(db_path).version() else None
+        row = (
+            Database(db_path).one("SELECT MAX(stamp) AS last FROM book_state")
+            if Database(db_path).version()
+            else None
+        )
         if row and row["last"]:
-            clock.set(pd.Timestamp(row["last"]) + HOUR + pd.Timedelta(seconds=settings.cycle_grace_seconds))
+            clock.set(
+                pd.Timestamp(row["last"])
+                + HOUR
+                + pd.Timedelta(seconds=settings.cycle_grace_seconds)
+            )
     as_of = None if block_features else clock.now
     market = DirectoryMarketData(settings.archives, live_dir=None, as_of=as_of)
-    settings = settings.model_copy(update={"mode": mode, "session_start": start.isoformat(), "db_path": str(db_path)})
-    orchestrator = Orchestrator(settings, clock, market, acquisition=None, db=Database(db_path),
-                                score_override=score_override, block_features=block_features)
-    session = orchestrator.initialise()  # an existing database resumes its session (engines rebuilt from SQLite)
+    settings = settings.model_copy(
+        update={"mode": mode, "session_start": start.isoformat(), "db_path": str(db_path)}
+    )
+    orchestrator = Orchestrator(
+        settings,
+        clock,
+        market,
+        acquisition=None,
+        db=Database(db_path),
+        score_override=score_override,
+        block_features=block_features,
+    )
+    session = (
+        orchestrator.initialise()
+    )  # an existing database resumes its session (engines rebuilt from SQLite)
     if session.start != start:
         raise ValueError(f"{db_path} holds a session that starts at {session.start}, not {start}")
     orchestrator.warm_up()

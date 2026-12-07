@@ -20,7 +20,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-KINDS = {"spot_1d": "open_time", "spot_1h": "open_time", "perp_1h": "open_time", "funding": "calc_time"}
+KINDS = {
+    "spot_1d": "open_time",
+    "spot_1h": "open_time",
+    "perp_1h": "open_time",
+    "funding": "calc_time",
+}
 
 
 class LiveStore:
@@ -68,7 +73,9 @@ class LiveStore:
             if existing is not None and not existing.empty:
                 overlap = frame.index.intersection(existing.index)
                 if len(overlap):
-                    columns = [c for c in frame.columns if c != "received_at" and c in existing.columns]
+                    columns = [
+                        c for c in frame.columns if c != "received_at" and c in existing.columns
+                    ]
                     a = existing.loc[overlap, columns].to_numpy(dtype=float)
                     b = frame.loc[overlap, columns].to_numpy(dtype=float)
                     conflicts = int((~((a == b) | (np.isnan(a) & np.isnan(b)))).any(axis=1).sum())

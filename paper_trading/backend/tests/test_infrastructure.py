@@ -5,11 +5,11 @@ import threading
 
 import pandas as pd
 import pytest
-
 from paper_trading.clock import ManualClock, ReplayClock, SystemClock
 from paper_trading.engine.orchestrator import DataNotReady
 from paper_trading.runtime import Runtime, WriterLock
 from paper_trading.storage.db import MIGRATIONS, Database
+
 from tests.conftest import make_orchestrator, run_hours
 
 
@@ -38,8 +38,20 @@ def test_migrations_are_idempotent_and_versioned(tmp_path):
     assert db.migrate() == []
     assert db.version() == MIGRATIONS[-1][0]
     tables = {r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert {"sessions", "cycles", "predictions", "signals", "targets", "ledger", "orders", "trades",
-            "funding_payments", "equity_daily", "events", "data_quality"} <= tables
+    assert {
+        "sessions",
+        "cycles",
+        "predictions",
+        "signals",
+        "targets",
+        "ledger",
+        "orders",
+        "trades",
+        "funding_payments",
+        "equity_daily",
+        "events",
+        "data_quality",
+    } <= tables
     assert db.one("PRAGMA journal_mode")["journal_mode"] == "wal"
 
 
@@ -57,13 +69,17 @@ def test_transaction_rolls_back_and_readonly_cannot_write(tmp_path):
     db.migrate()
     with pytest.raises(ZeroDivisionError):
         with db.transaction() as conn:
-            conn.execute("INSERT INTO events (session_id, at, level, kind, message) VALUES (NULL, 'x', 'INFO', 'T', 'm')")
-            1 / 0
+            conn.execute(
+                "INSERT INTO events (session_id, at, level, kind, message) VALUES (NULL, 'x', 'INFO', 'T', 'm')"
+            )
+            _ = 1 / 0
     assert db.one("SELECT COUNT(*) AS n FROM events")["n"] == 0
     ro = Database(tmp_path / "a.sqlite3", readonly=True)
     assert ro.version() == db.version()
     with pytest.raises(sqlite3.OperationalError):
-        ro.connect().execute("INSERT INTO events (session_id, at, level, kind, message) VALUES (NULL, 'x', 'INFO', 'T', 'm')")
+        ro.connect().execute(
+            "INSERT INTO events (session_id, at, level, kind, message) VALUES (NULL, 'x', 'INFO', 'T', 'm')"
+        )
 
 
 def test_writer_lock_is_exclusive(tmp_path):
@@ -80,7 +96,10 @@ def test_failed_cycle_leaves_no_trace_and_can_be_retried(world, tmp_path, monkey
     orch.initialise()
     orch.warm_up()
     run_hours(orch, clock, 5)
-    before = {t: orch.db.one(f"SELECT COUNT(*) AS n FROM {t}")["n"] for t in ("ledger", "signals", "orders", "predictions")}
+    before = {
+        t: orch.db.one(f"SELECT COUNT(*) AS n FROM {t}")["n"]
+        for t in ("ledger", "signals", "orders", "predictions")
+    }
     stamp = orch.next_stamp()
     original = orch.store.save_pending
 
@@ -102,8 +121,11 @@ def test_failed_cycle_leaves_no_trace_and_can_be_retried(world, tmp_path, monkey
     clean.warm_up()
     run_hours(clean, clock2, 6)
     sql = "SELECT * FROM ledger ORDER BY stamp"
-    pd.testing.assert_frame_equal(orch.db.frame(sql).drop(columns="session_id"),
-                                  clean.db.frame(sql).drop(columns="session_id"), check_exact=True)
+    pd.testing.assert_frame_equal(
+        orch.db.frame(sql).drop(columns="session_id"),
+        clean.db.frame(sql).drop(columns="session_id"),
+        check_exact=True,
+    )
 
 
 # ---------------------------------------------------------------------- scheduler state machine
@@ -136,7 +158,11 @@ class FakeOrchestrator:
         pass
 
     def next_stamp(self):
-        return self.start if self.book.last_stamp is None else self.book.last_stamp + pd.Timedelta(hours=1)
+        return (
+            self.start
+            if self.book.last_stamp is None
+            else self.book.last_stamp + pd.Timedelta(hours=1)
+        )
 
     def due_at(self, stamp):
         return stamp + pd.Timedelta(hours=1, seconds=90)
@@ -149,7 +175,11 @@ class FakeOrchestrator:
         mode = self.plan.get(stamp, "ok")
         if mode == "late" and require:
             raise DataNotReady("perp 1h complete for 3/40 symbols")
-        if mode == "slow" and require and self.clock.now() < stamp + pd.Timedelta(hours=1, minutes=5):
+        if (
+            mode == "slow"
+            and require
+            and self.clock.now() < stamp + pd.Timedelta(hours=1, minutes=5)
+        ):
             raise DataNotReady("not yet")
         return [_Report("DEGRADED" if mode == "degraded" else "OK")]
 
@@ -169,8 +199,13 @@ class FakeOrchestrator:
 def _runtime(world, tmp_path, plan):
     start = world.start
     clock = ManualClock(start - pd.Timedelta(minutes=10))
-    settings = world.settings.model_copy(update={"db_path": str(tmp_path / "rt.sqlite3"), "run_scheduler": True,
-                                                 "data_retry_seconds": 60})
+    settings = world.settings.model_copy(
+        update={
+            "db_path": str(tmp_path / "rt.sqlite3"),
+            "run_scheduler": True,
+            "data_retry_seconds": 60,
+        }
+    )
     runtime = Runtime(settings, clock=clock)
     fake = FakeOrchestrator(clock, start, runtime.stop_event, plan)
     runtime.build_orchestrator = lambda: fake
@@ -180,15 +215,29 @@ def _runtime(world, tmp_path, plan):
 
 def test_scheduler_waits_retries_and_catches_up(world, tmp_path):
     h = pd.Timedelta(hours=1)
-    runtime, fake, s = _runtime(world, tmp_path, {
-        pd.Timestamp(world.start): "slow", pd.Timestamp(world.start) + h: "late", pd.Timestamp(world.start) + 2 * h: "degraded"})
+    runtime, fake, s = _runtime(
+        world,
+        tmp_path,
+        {
+            pd.Timestamp(world.start): "slow",
+            pd.Timestamp(world.start) + h: "late",
+            pd.Timestamp(world.start) + 2 * h: "degraded",
+        },
+    )
     runtime._run()
-    assert fake.cycles == [(s, "LIVE"), (s + h, "CATCH_UP"), (s + 2 * h, "LIVE"), (s + 3 * h, "LIVE")]
+    assert fake.cycles == [
+        (s, "LIVE"),
+        (s + h, "CATCH_UP"),
+        (s + 2 * h, "LIVE"),
+        (s + 3 * h, "LIVE"),
+    ]
     first = [c for c in fake.ensure_calls if c[0] == s]
     assert first[0][2] >= s + h + pd.Timedelta(seconds=90)  # never before close + grace
     assert len(first) >= 2  # retried while the data was late
     late = [c for c in fake.ensure_calls if c[0] == s + h]
-    assert late[-1][1] is False and late[-1][2] > s + h + h + pd.Timedelta(minutes=50)  # after the deadline
+    assert late[-1][1] is False and late[-1][2] > s + h + h + pd.Timedelta(
+        minutes=50
+    )  # after the deadline
     states = [st for st, _ in fake.states]
     assert "DEGRADED" in states and states[-1] == "RUNNING"
     assert any("CATCH_UP" in (r or "") for st, r in fake.states if st == "DEGRADED")
@@ -204,9 +253,15 @@ def test_scheduler_goes_to_error_after_repeated_failures(world, tmp_path):
 
 
 def test_runtime_reports_error_for_an_incompatible_package(world, tmp_path):
-    settings = world.settings.model_copy(update={"db_path": str(tmp_path / "x.sqlite3"),
-                                                 "model_package": str(tmp_path / "missing_package")})
+    settings = world.settings.model_copy(
+        update={
+            "db_path": str(tmp_path / "x.sqlite3"),
+            "model_package": str(tmp_path / "missing_package"),
+        }
+    )
     runtime = Runtime(settings, clock=ManualClock(world.start))
-    runtime.build_orchestrator = lambda: make_orchestrator(world, db_path=tmp_path / "x.sqlite3", settings=settings)[0]
+    runtime.build_orchestrator = lambda: make_orchestrator(
+        world, db_path=tmp_path / "x.sqlite3", settings=settings
+    )[0]
     runtime._run()
     assert runtime.state() == "ERROR" and runtime.reason()

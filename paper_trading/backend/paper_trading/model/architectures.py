@@ -47,7 +47,10 @@ class MLPRanker(nn.Module):
     def __init__(self, sequence_length, num_features, hidden=32):
         super().__init__()
         self.net = nn.Sequential(
-            nn.Flatten(), nn.Linear(sequence_length * num_features, hidden), nn.GELU(), nn.Linear(hidden, 1)
+            nn.Flatten(),
+            nn.Linear(sequence_length * num_features, hidden),
+            nn.GELU(),
+            nn.Linear(hidden, 1),
         )
 
     def forward(self, x):  # [B, L, F]

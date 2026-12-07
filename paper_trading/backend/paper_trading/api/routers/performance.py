@@ -50,13 +50,19 @@ def build_router(runtime, reader):
             if sid
             else []
         )
-        ca_cost = reader.daily_capital(session, [r["day"] for r in by_day])[0] if by_day else np.array([])
+        ca_cost = (
+            reader.daily_capital(session, [r["day"] for r in by_day])[0] if by_day else np.array([])
+        )
         data = S.Performance(
             product=S.Metrics(**qmetrics.summary_metrics(product, k0)),
             sleeve_a=S.Metrics(**sleeve_a),
             sleeve_b=S.Metrics(**sleeve_b),
-            costs_usdt=float(sum((r["cost"] or 0.0) * c for r, c in zip(by_day, ca_cost))),
-            funding_usdt=float(sum((r["funding"] or 0.0) * c for r, c in zip(by_day, ca_cost))),
+            costs_usdt=float(
+                sum((r["cost"] or 0.0) * c for r, c in zip(by_day, ca_cost, strict=True))
+            ),
+            funding_usdt=float(
+                sum((r["funding"] or 0.0) * c for r, c in zip(by_day, ca_cost, strict=True))
+            ),
             turnover=float((totals or {}).get("traded") or 0.0),
             hours=int((totals or {}).get("n") or 0),
             funding_complete_hours=int((totals or {}).get("fc") or 0),
@@ -64,7 +70,9 @@ def build_router(runtime, reader):
         )
         return S.Envelope(meta=reader.meta(), data=data)
 
-    @router.get("/performance/equity", response_model=S.Envelope[S.EquityCurve], tags=["performance"])
+    @router.get(
+        "/performance/equity", response_model=S.Envelope[S.EquityCurve], tags=["performance"]
+    )
     def performance_equity():
         session = reader.session()
         sid = session["session_id"] if session else None
@@ -90,7 +98,7 @@ def build_router(runtime, reader):
         )
         caps = reader.daily_capital(session, [r["stamp"] for r in led])[0] if led else []
         cum, pnl, hourly = 0.0, 0.0, []
-        for r, c in zip(led, caps):
+        for r, c in zip(led, caps, strict=True):
             cum += r["net_return"] or 0.0
             pnl += (r["net_return"] or 0.0) * c
             hourly.append(
@@ -101,9 +109,15 @@ def build_router(runtime, reader):
                     equity_sleeve_a=float(c + pnl),
                 )
             )
-        return S.Envelope(meta=reader.meta(), data=S.EquityCurve(daily=daily, hourly_sleeve_a=hourly))
+        return S.Envelope(
+            meta=reader.meta(), data=S.EquityCurve(daily=daily, hourly_sleeve_a=hourly)
+        )
 
-    @router.get("/performance/drawdown", response_model=S.Envelope[list[S.DrawdownPoint]], tags=["performance"])
+    @router.get(
+        "/performance/drawdown",
+        response_model=S.Envelope[list[S.DrawdownPoint]],
+        tags=["performance"],
+    )
     def performance_drawdown():
         session = reader.session()
         sid = session["session_id"] if session else None
@@ -138,7 +152,7 @@ def build_router(runtime, reader):
                 price_usdt=r["price"] * c,
                 traded=r["traded"],
             )
-            for r, c in zip(rows, caps)
+            for r, c in zip(rows, caps, strict=True)
         ]
         return S.Envelope(
             meta=reader.meta(),

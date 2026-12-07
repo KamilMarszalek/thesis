@@ -34,10 +34,12 @@ def build_app(runtime, manage_runtime=True):
         title="Paper Trading TCN_L24 API",
         version="1.0.0",
         description="Live paper trading of the TCN_L24 cross-sectional strategy. Simulation only: no endpoint "
-                    "places, routes or signs an order. All endpoints are read-only (GET) except PUT /api/v1/config/allocation, "
-                    "the capital split between the TCN and TREND sleeves (effective from the next UTC day).",
+        "places, routes or signs an order. All endpoints are read-only (GET) except PUT /api/v1/config/allocation, "
+        "the capital split between the TCN and TREND sleeves (effective from the next UTC day).",
     )
-    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+    app.add_middleware(
+        CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"]
+    )
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=runtime.settings.allowed_hosts)
     reader = Reader(runtime)
 
@@ -50,7 +52,8 @@ def build_app(runtime, manage_runtime=True):
         state = runtime.state()
         ok = state in ("READY", "RUNNING", "DEGRADED", "PAUSED")
         return JSONResponse(
-            {"ready": ok, "state": state, "reason": runtime.reason()}, status_code=200 if ok else 503
+            {"ready": ok, "state": state, "reason": runtime.reason()},
+            status_code=200 if ok else 503,
         )
 
     api = APIRouter(prefix=API)

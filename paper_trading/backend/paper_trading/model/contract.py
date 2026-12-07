@@ -103,5 +103,7 @@ def check_scores(scores, batch):
     if scores.shape != (batch,):
         raise ModelContractError(f"Model returned {scores.shape}, expected ({batch},)")
     if not np.isfinite(scores).all():
-        raise ModelContractError(f"Model returned {int((~np.isfinite(scores)).sum())} non-finite scores")
+        raise ModelContractError(
+            f"Model returned {int((~np.isfinite(scores)).sum())} non-finite scores"
+        )
     return scores
