@@ -1,0 +1,224 @@
+"""Pure builders turning a `PaperBook` step into ledger, position, order, trade, and funding rows.
+
+No SQLite, clock, or I/O dependencies: every order status transition (`FORCED_EXIT`, `BLOCKED`,
+`MISSED`, `FILLED`, `PARTIAL`, `PENDING`) is derived deterministically from the step arrays.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from paper_trading.storage.db import iso
+from paper_trading.strategy.book import EPSILON
+
+HOUR = pd.Timedelta(hours=1)
+
+
+def num_or_none(value):
+    """Return finite float, or None for None / NaN / inf."""
+    if value is None:
+        return None
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return value if np.isfinite(value) else None
+
+
+@dataclass(frozen=True)
+class BookRecords:
+    """All persistence rows derived from one hourly `PaperBook.step`."""
+
+    ledger: dict
+    positions: list[dict]
+    orders: list[dict]
+    trades: list[dict]
+    funding: list[dict]
+
+
+def classify_order_status(tradable, gap, fill, blocked):
+    """Derive discretionary order execution status for one symbol."""
+    if not tradable:
+        return "BLOCKED"
+    if abs(blocked) > EPSILON:
+        return "MISSED"
+    if abs(fill - gap) <= 1e-12 * max(1.0, abs(gap)):
+        return "FILLED"
+    return "PARTIAL"
+
+
+def build_book_records(session_id, stamp, step, capital, cost_rate, started_at, now):
+    """Build ledger, position, order, trade, and funding rows for a completed book step."""
+    stamp_iso = iso(stamp)
+    started_iso = iso(started_at)
+    now_iso = iso(now)
+    executed_iso = iso(stamp + HOUR - pd.Timedelta(milliseconds=1))
+
+    ledger = dict(
+        session_id=session_id,
+        stamp=stamp_iso,
+        **{
+            k: (
+                None
+                if isinstance(v, float) and not np.isfinite(v)
+                else (int(v) if isinstance(v, (bool, np.bool_)) else v)
+            )
+            for k, v in step.row.items()
+            if k != "timestamp"
+        },
+    )
+    ledger["prices_missing"] = int((~step.tradable).sum())
+
+    positions = []
+    orders = []
+    trades = []
+    funding = []
+
+    for j, symbol in enumerate(step.symbols):
+        if abs(step.post[j]) > EPSILON or abs(step.desired[j]) > EPSILON:
+            positions.append(
+                dict(
+                    session_id=session_id,
+                    stamp=stamp_iso,
+                    symbol=symbol,
+                    quantity=float(step.quantity[j]),
+                    mark=num_or_none(step.mark[j]),
+                    notional=float(step.post[j]),
+                    desired=float(step.desired[j]),
+                    tradable=int(step.tradable[j]),
+                )
+            )
+
+        forced = step.forced[j]
+        if abs(forced) > EPSILON:
+            # Held symbol without a valid price is force-exited at its last mark.
+            order_id = f"{session_id}:{stamp_iso}:{symbol}:FORCED_EXIT"
+            side = "BUY" if forced > 0 else "SELL"
+            notional_usdt = float(forced * capital)
+            cost_usdt = float(-cost_rate * abs(forced) * capital)
+            orders.append(
+                dict(
+                    order_id=order_id,
+                    session_id=session_id,
+                    created_at=started_iso,
+                    row_stamp=stamp_iso,
+                    symbol=symbol,
+                    side=side,
+                    target_weight=0.0,
+                    requested_notional=notional_usdt,
+                    filled_notional=notional_usdt,
+                    fill_price=num_or_none(step.mark[j]),
+                    alpha=None,
+                    cost=cost_usdt,
+                    status="FORCED_EXIT",
+                    updated_at=now_iso,
+                )
+            )
+            trades.append(
+                dict(
+                    trade_id=f"T:{order_id}",
+                    session_id=session_id,
+                    stamp=stamp_iso,
+                    executed_at=executed_iso,
+                    symbol=symbol,
+                    side=side,
+                    notional=notional_usdt,
+                    quantity=float(notional_usdt / step.mark[j]),
+                    price=float(step.mark[j]),
+                    cost=cost_usdt,
+                    order_id=order_id,
+                )
+            )
+
+        gap = step.desired[j] - (step.pre[j] if step.tradable[j] else 0.0)
+        fill = step.fills[j]
+        if abs(gap) > EPSILON or abs(step.blocked[j]) > EPSILON:
+            status = classify_order_status(step.tradable[j], gap, fill, step.blocked[j])
+            order_id = f"{session_id}:{stamp_iso}:{symbol}"
+            orders.append(
+                dict(
+                    order_id=order_id,
+                    session_id=session_id,
+                    created_at=started_iso,
+                    row_stamp=stamp_iso,
+                    symbol=symbol,
+                    side="BUY" if gap > 0 else "SELL",
+                    target_weight=float(step.desired[j]),
+                    requested_notional=float(gap * capital),
+                    filled_notional=float(fill * capital),
+                    fill_price=num_or_none(step.mark[j]) if step.tradable[j] else None,
+                    alpha=float(step.row["alpha"]),
+                    cost=float(-cost_rate * abs(fill) * capital),
+                    status=status,
+                    updated_at=now_iso,
+                )
+            )
+            if abs(fill) > EPSILON and step.tradable[j]:
+                trades.append(
+                    dict(
+                        trade_id=f"T:{order_id}",
+                        session_id=session_id,
+                        stamp=stamp_iso,
+                        executed_at=executed_iso,
+                        symbol=symbol,
+                        side="BUY" if fill > 0 else "SELL",
+                        notional=float(fill * capital),
+                        quantity=float(fill * capital / step.mark[j]),
+                        price=float(step.mark[j]),
+                        cost=float(-cost_rate * abs(fill) * capital),
+                        order_id=order_id,
+                    )
+                )
+
+        if abs(step.carried[j]) > EPSILON:
+            funding.append(
+                dict(
+                    session_id=session_id,
+                    stamp=stamp_iso,
+                    symbol=symbol,
+                    carried=float(step.carried[j]),
+                    amount=float(step.funding_by_symbol[j]),
+                    known=int(step.funding_known[j]),
+                )
+            )
+
+    return BookRecords(ledger=ledger, positions=positions, orders=orders, trades=trades, funding=funding)
+
+
+def build_pending_records(session_id, row_stamp, desired, step, capital, now):
+    """Build next-hour `PENDING` order rows and target weight rows at current marks."""
+    row_iso = iso(row_stamp)
+    now_iso = iso(now)
+    symbols = list(dict.fromkeys(list(step.symbols) + list(desired.index)))
+    post = dict(zip(step.symbols, step.post))
+    orders = []
+    for symbol in symbols:
+        target = float(desired.get(symbol, 0.0))
+        gap = target - float(post.get(symbol, 0.0))
+        if abs(gap) <= EPSILON:
+            continue
+        orders.append(
+            dict(
+                order_id=f"{session_id}:{row_iso}:{symbol}",
+                session_id=session_id,
+                created_at=now_iso,
+                row_stamp=row_iso,
+                symbol=symbol,
+                side="BUY" if gap > 0 else "SELL",
+                target_weight=target,
+                requested_notional=gap * capital,
+                filled_notional=None,
+                fill_price=None,
+                alpha=None,
+                cost=None,
+                status="PENDING",
+                updated_at=now_iso,
+            )
+        )
+    targets = [
+        dict(session_id=session_id, stamp=row_iso, symbol=s, weight=float(w))
+        for s, w in desired.items()
+        if abs(w) > EPSILON
+    ]
+    return orders, targets

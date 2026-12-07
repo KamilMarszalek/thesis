@@ -82,19 +82,19 @@ def test_failed_cycle_leaves_no_trace_and_can_be_retried(world, tmp_path, monkey
     run_hours(orch, clock, 5)
     before = {t: orch.db.one(f"SELECT COUNT(*) AS n FROM {t}")["n"] for t in ("ledger", "signals", "orders", "predictions")}
     stamp = orch.next_stamp()
-    original = orch._record_pending
+    original = orch.store.save_pending
 
     def boom(*args, **kwargs):
         raise OSError("disk full")
 
-    monkeypatch.setattr(orch, "_record_pending", boom)
+    monkeypatch.setattr(orch.store, "save_pending", boom)
     clock.set(orch.due_at(stamp))
     with pytest.raises(OSError):
         orch.run_cycle(stamp, kind="REPLAY")
     after = {t: orch.db.one(f"SELECT COUNT(*) AS n FROM {t}")["n"] for t in before}
     assert after == before
     assert orch.next_stamp() == stamp  # engines rebuilt from SQLite, not left one hour ahead
-    monkeypatch.setattr(orch, "_record_pending", original)
+    monkeypatch.setattr(orch.store, "save_pending", original)
     assert orch.run_cycle(stamp, kind="REPLAY")["status"] == "COMPLETED"
     # the retried run equals a run that never failed
     clean, clock2 = make_orchestrator(world, db_path=tmp_path / "b.sqlite3")

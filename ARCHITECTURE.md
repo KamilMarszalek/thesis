@@ -53,12 +53,12 @@ Jeden plik testów na każdą domenę (`test_universe.py`, `test_features.py`, `
 
 | Katalog / plik | Rola |
 |---|---|
-| `backend/paper_trading/engine/` | Pętla godzinowa (`orchestrator.py`) i replay historyczny (`replay.py`) |
+| `backend/paper_trading/engine/` | Pętla godzinowa (`orchestrator.py`), czysta logika zleceń/transakcji (`orders.py`), zapis SQLite sesji (`persistence.py`) i replay (`replay.py`) |
 | `backend/paper_trading/strategy/` | Stanowe adaptery wywołujące `quant`: `features.py`, `prediction.py`, `signals.py`, `trend.py`, `book.py`, `allocation.py`, `config.py` |
 | `backend/paper_trading/market/` | Publiczny klient Binance REST (`binance.py`), synchronizacja danych (`acquisition.py`), lokalny store Parquet (`store.py`, `sources.py`, `reader.py`, `bars.py`) |
 | `backend/paper_trading/model/` | Kontrakt i ładowanie wersjonowanych pakietów modelu (`contract.py`, `package.py`, `architectures.py`) |
-| `backend/paper_trading/storage/db.py` | Persystencja SQLite (jedna transakcja = jeden cykl godzinowy) |
-| `backend/paper_trading/api/` | FastAPI (`app.py`) + schematy Pydantic (`schemas.py`) |
+| `backend/paper_trading/storage/db.py` | Baza SQLite (schemat, transakcje, blokada zapisu) |
+| `backend/paper_trading/api/` | Fabryka FastAPI (`app.py`), warstwa odczytu (`queries.py`), schematy Pydantic (`schemas.py`) i 5 routerów domenowych w `api/routers/` (`system`, `ranking`, `portfolio`, `performance`, `config`) |
 | `backend/paper_trading/runtime.py` | Wątek schedulera, blokada zapisu i obsługa restartów/awarii |
 | `backend/paper_trading/parity.py` | Weryfikacja parzystości: silniki live vs batch `quant` oraz archiwalny backtest |
 | `model_packages/` | Zamrożony pakiet produkcyjny (`checkpoint.pt`, `manifest.json`, `strategy.json`) |
