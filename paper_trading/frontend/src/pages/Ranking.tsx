@@ -13,6 +13,8 @@ const col = createColumnHelper<Features, Row>()
 
 const REASONS: Record<string, string> = {
   VALID: 'ready',
+  INCOMPLETE_WINDOW: 'incomplete 24 h feature window',
+  NO_SPOT_HISTORY: 'no spot bar history',
   MISSING_HOURLY_RECORD: 'missing candle in the 24 h window',
   MISSING_ASSET_HISTORY: 'history too short',
   INVALID_SOURCE_MASK: 'incomplete features',
@@ -31,7 +33,7 @@ export function Ranking() {
       col.accessor('symbol', { header: 'Asset' }),
       col.accessor('score', { header: 'Model score', cell: (i) => num(i.getValue(), 4), meta: { align: 'right' } }),
       col.accessor('rank_pct', { header: 'Rank this hour', cell: (i) => pct(i.getValue(), 1, false), meta: { align: 'right' } }),
-      col.accessor('p_mag', { header: 'Rank, 72 h', cell: (i) => pct(i.getValue(), 1, false), meta: { align: 'right' } }),
+      col.accessor('persistent_rank', { header: 'Rank, 72 h', cell: (i) => pct(i.getValue(), 1, false), meta: { align: 'right' } }),
       col.accessor('return_168h_rank', { header: '7-day return rank', cell: (i) => pct(i.getValue(), 1, false), meta: { align: 'right' } }),
       col.accessor('eligible', {
         header: 'Tradable',
@@ -131,7 +133,7 @@ function History({ symbol }: { symbol: string | null }) {
                     { name: 'Rank this hour', type: 'line', showSymbol: false, lineStyle: { width: 1, color: c.muted }, itemStyle: { color: c.muted },
                       data: [...data.items].reverse().map((p) => [p.stamp, p.rank_pct]) },
                     { name: 'Rank, 72 h', type: 'line', showSymbol: false, lineStyle: { width: 2, color: c.long }, itemStyle: { color: c.long },
-                      data: [...data.items].reverse().map((p) => [p.stamp, p.p_mag]) },
+                      data: [...data.items].reverse().map((p) => [p.stamp, p.persistent_rank]) },
                   ],
                 }}
               />

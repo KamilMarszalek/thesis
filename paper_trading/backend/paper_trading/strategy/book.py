@@ -1,16 +1,11 @@
-"""Paper Execution Engine: one hourly step of the SP550 tracked book, with persistent state.
+"""Stateful hourly paper-trading book backed by `quant.execution.track_hour` and `quant.funding`.
 
-The arithmetic is `quant.execution.book_tracking.track_hour`, the C13 step: P&L of the
-carried quantity from the previous mark, a forced exit (at the last mark, fee-bearing, outside
-the cap) of every held name without a valid close, then trades towards the desired weights
-limited to 24 one-way turnovers a year. Funding is `ObservedFunding` on a one-row grid: the
-settlements in (C_{u-1}, C_u], owned by the notional carried into the step.
+Maintains an append-only symbol roster and serializable position state across restarts.
+Every step delegates mark-to-market P&L, forced exits of unpriced holdings, and turnover-capped
+rebalancing to `quant.execution.track_hour`, and books funding settlements in `(C_{u-1}, C_u]`
+via `ObservedFunding`.
 
-Live, the roster grows append-only and the state survives restarts. A CATCH_UP row (data that
-arrived after the execution deadline) marks the book and exits names without a price, but trades
-nothing else.
-
-Units: every quantity is a fraction of the sleeve's fixed reference capital (capital = 1.0).
+Units: all quantities and notionals are fractions of the sleeve's unit reference capital (1.0).
 """
 
 from dataclasses import dataclass
@@ -18,8 +13,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from quant.accounting.funding.observed import COMPLETE
-from quant.execution.book_tracking import HOURLY_TURNOVER_CAP, ONE_WAY_FEE, track_hour
+from quant.execution import HOURLY_TURNOVER_CAP, ONE_WAY_FEE, track_hour
+from quant.funding import COMPLETE
 
 EPSILON = 1e-12
 BUDGET = HOURLY_TURNOVER_CAP
@@ -34,22 +29,22 @@ class StepResult:
     pre: np.ndarray  # carried quantity at this step's mark, before forced exits and trades
     forced: np.ndarray  # forced-exit notional (signed)
     fills: np.ndarray  # discretionary traded notional (signed)
-    blocked: np.ndarray  # desired gap that could not trade (no valid price)
+    blocked: np.ndarray  # desired gap that could not trade (no valid price or catch-up)
     post: np.ndarray  # notional after trading
     quantity: np.ndarray
     mark: np.ndarray
     tradable: np.ndarray
-    carried: np.ndarray  # notional carried into this step at the previous mark (owner of funding events)
+    carried: np.ndarray  # notional carried into this step at the previous mark (funding base)
     funding_by_symbol: np.ndarray
     funding_known: np.ndarray
 
 
 class PaperBook:
-    """Quantities and last marks per symbol; symbols registered append-only."""
+    """Persistent quantities and last valid marks per symbol (append-only roster)."""
 
     def __init__(self, symbols=(), budget=BUDGET, cost_one_way=ONE_WAY_FEE):
         if budget != HOURLY_TURNOVER_CAP or cost_one_way != ONE_WAY_FEE:
-            raise ValueError("The tracked book runs the C13 turnover cap and fee only")
+            raise ValueError("PaperBook must match quant.execution turnover cap and fee constants")
         self.symbols = list(symbols)
         self.index = {s: i for i, s in enumerate(self.symbols)}
         self.quantity = np.zeros(len(self.symbols))
@@ -91,11 +86,10 @@ class PaperBook:
 
     # ---------------------------------------------------------------- one hour
     def step(self, stamp, desired, prices, events, *, trade=True):
-        """Advance the book through row `stamp` (open time; executes at the candle's close).
+        """Advance the book across candle `stamp` (executes at candle close).
 
-        desired: Series symbol -> target weight; prices: Series symbol -> close of candle `stamp`
-        (NaN when not observable); events: ObservedFunding with settlements known by now.
-        trade=False holds every name that still has a price (the desired gap is reported, not traded).
+        When `trade=False` (catch-up cycle after deadline), priced positions are marked and held
+        while unpriced holdings are still force-exited.
         """
         stamp = pd.Timestamp(stamp)
         if self.last_stamp is not None and stamp != self.last_stamp + pd.Timedelta(hours=1):
@@ -106,7 +100,9 @@ class PaperBook:
         current = prices.reindex(symbols).to_numpy(dtype=float)
         tradable = np.isfinite(current) & (current > 0)
         carried = np.where(np.isfinite(self.last), self.quantity * self.last, 0.0)
-        pre = self.quantity * np.where(tradable, current, np.where(np.isfinite(self.last), self.last, 0.0))
+        pre = self.quantity * np.where(
+            tradable, current, np.where(np.isfinite(self.last), self.last, 0.0)
+        )
         held = np.where(tradable, self.quantity * current, 0.0)
         hour = track_hour(self.quantity, self.last, desired if trade else held, current)
         post = hour.post
@@ -134,7 +130,6 @@ class PaperBook:
             filled_orders=int((np.abs(hour.trade) > EPSILON).sum()),
             blocked_orders=int((np.abs(blocked) > EPSILON).sum()),
         )
-        # ---- funding of the position carried into this step (notional at the previous mark)
         grid = pd.DatetimeIndex([stamp]).as_unit("ns")
         known = events.coverage(symbols, grid)[0] == COMPLETE
         by_symbol = events.funding(carried[None, :], grid, symbols)[0]
@@ -147,8 +142,21 @@ class PaperBook:
 
         mark = np.where(np.isfinite(hour.last), hour.last, 0.0)
         result = StepResult(
-            stamp, row, list(symbols), desired, pre, hour.forced, hour.trade, blocked, post,
-            hour.quantity.copy(), mark, tradable, carried, by_symbol, known,
+            stamp,
+            row,
+            list(symbols),
+            desired,
+            pre,
+            hour.forced,
+            hour.trade,
+            blocked,
+            post,
+            hour.quantity.copy(),
+            mark,
+            tradable,
+            carried,
+            by_symbol,
+            known,
         )
         self.quantity = hour.quantity
         self.last = hour.last

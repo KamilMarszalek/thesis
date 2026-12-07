@@ -11,7 +11,6 @@ services:
       dockerfile: backend/Dockerfile
       additional_contexts:
         quant: ../quant
-        research: ../research
     environment:
       PT_INITIAL_CAPITAL: ${PT_INITIAL_CAPITAL:-10000}
       PT_SESSION_START: ${PT_SESSION_START:-next_hour}

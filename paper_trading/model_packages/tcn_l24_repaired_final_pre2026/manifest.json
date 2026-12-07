@@ -46,13 +46,13 @@
     "eth_retail_ratio_z_168h",
     "metrics_available"
   ],
-  "feature_pipeline": {"name": "sp550_tcn_inputs", "version": "1.0"},
+  "feature_pipeline": {"name": "tcn_cross_sectional", "version": "1.0"},
   "preprocessing": {
     "dtype": "float32",
     "regime_lag_hours": 48,
     "min_cross_section": 20,
-    "window_rule": "24 consecutive same-asset hourly rows ending at the origin hour, all 22 features finite (research.serving.tcn_features.compute_tcn_features)",
-    "base_normalisation": "cross-sectional average-tie percentile rank per hour over the as-of members (research.serving.tcn_features.rank_features)"
+    "window_rule": "24 consecutive same-asset hourly rows ending at the origin hour, all 22 features finite (quant.features.compute_tcn_features)",
+    "base_normalisation": "cross-sectional average-tie percentile rank per hour over the as-of members (quant.features.rank_features)"
   },
   "normalisation": {"type": "cross_sectional_rank", "parameters": {}},
   "score": {

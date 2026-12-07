@@ -24,7 +24,7 @@ from paper_trading.market.store import LiveStore
 from paper_trading.model.package import load_package
 from paper_trading.storage.db import Database, dumps, iso
 from paper_trading.strategy import allocation
-from research.serving.tcn_features import MACRO_CHANNELS
+from quant.features import MACRO_CHANNELS
 
 log = logging.getLogger(__name__)
 MAX_CONSECUTIVE_FAILURES = 3

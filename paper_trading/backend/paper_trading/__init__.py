@@ -10,7 +10,7 @@ __version__ = "0.2.0"
 
 PACKAGE_ROOT = Path(__file__).resolve().parent
 APP_ROOT = PACKAGE_ROOT.parents[1]  # .../paper_trading
-REPO_ROOT = APP_ROOT.parent  # the repository: `quant` and `research.serving`
+REPO_ROOT = APP_ROOT.parent  # repository root containing `quant`
 
 
 def ensure_shared_code_importable(repo_root=None):

@@ -153,11 +153,11 @@ class RankingRow(BaseModel):
     score: float
     rank_pct: float | None = None
     return_168h_rank: float | None = None
-    p_mag: float | None = Field(None, description="72 h mean of the hourly cross-sectional rank (persistence)")
+    persistent_rank: float | None = Field(None, description="72 h mean of the hourly cross-sectional rank (persistence)")
     strength: float | None = None
     eligible: bool | None = None
     selection: float | None = Field(None, description="Quintile book weight (+ long / - short) of the TCN leg")
-    weight: float | None = Field(None, description="Blended decision weight (0.5 TCN sized + 0.5 B3)")
+    weight: float | None = Field(None, description="Blended decision weight (0.5 TCN + 0.5 weekly momentum)")
     side: str | None = None
 
 
@@ -175,7 +175,7 @@ class RankingPoint(BaseModel):
     symbol: str
     score: float
     rank_pct: float | None = None
-    p_mag: float | None = None
+    persistent_rank: float | None = None
     weight: float | None = None
 
 
@@ -196,12 +196,12 @@ class Universe(BaseModel):
 
 class SignalRow(BaseModel):
     symbol: str
-    p_mag: float | None = None
+    persistent_rank: float | None = None
     strength: float | None = None
     eligible: bool | None = None
     selection: float | None = None
-    w_x7: float | None = None
-    w_b3: float | None = None
+    tcn_weight: float | None = None
+    momentum_weight: float | None = None
     weight: float | None = None
 
 

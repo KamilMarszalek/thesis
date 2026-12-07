@@ -12,7 +12,7 @@ import torch
 from torch import nn
 
 from paper_trading.model.contract import ModelContractError, check_scores
-from research.serving.tcn_model import TCNRankNet
+from quant.models.tcn import TCNRankNet
 
 REGISTRY = {}
 

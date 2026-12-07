@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1
 # Backend: FastAPI + scheduler + CPU inference. Build context: paper_trading/ ; the production
-# strategy code comes from the repository through named contexts (see compose): `quant` holds
-# the quant package, `research` holds research.serving (TCN features and network).
+# strategy code comes from the repository through the named `quant` context.
 FROM python:3.14-slim AS base
 COPY --from=ghcr.io/astral-sh/uv:0.12.3 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
@@ -9,10 +8,8 @@ WORKDIR /repo/paper_trading/backend
 # 1. dependencies (CPU-only torch from the pytorch CPU index, pinned by uv.lock)
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
-# 2. code: quant and research.serving (imported in place, never modified), the app, the model package
+# 2. code: quant (imported in place, never modified), the app, the model package
 COPY --from=quant . /repo/quant
-COPY --from=research __init__.py /repo/research/__init__.py
-COPY --from=research serving /repo/research/serving
 COPY backend/paper_trading ./paper_trading
 COPY model_packages /repo/paper_trading/model_packages
 RUN useradd --create-home --uid 10001 paper && mkdir -p /data/var && chown paper /data/var

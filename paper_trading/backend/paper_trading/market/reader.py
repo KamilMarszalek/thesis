@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from quant.accounting.funding.observed import ObservedFunding
+from quant.funding import ObservedFunding
 
 
 class _Cached:

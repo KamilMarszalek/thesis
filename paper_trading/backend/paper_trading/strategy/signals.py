@@ -1,15 +1,9 @@
-"""Signal Engine and Portfolio Engine: the quant SP550 target chain, one origin at a time.
+"""Stateful hourly adapters over `quant.signals` for live/replay sessions.
 
-A live session is one growing fold that starts at the first warm-up hour (the anchor). Scores of
-every hour enter a session table. Origin t is finalized at t + 2 h, once the perpetual closes of
-t and t + 1 are known (`prepare_futures`): 72-hour persistence of average ranks and of
-median-centred scores (`persistent_signals`) is recomputed over the whole session table, exactly
-as a batch run over the same fold computes it, and the finalized origin's slice is then sized:
-XSEC magnitude weights (`weights_from_support`), B3 equal weights on the return_168h_rank anchors
-(`weights_from_anchors`) and the 50/50 blend (`blend_targets`).
-
-The desired book of row r is `desired_futures` over the applied targets: twelve tranches of
-origins r-13 .. r-2, used at the close of r.
+Accumulates hourly model scores and 7-day momentum ranks (`return_168h_rank`) as they arrive.
+Each origin `t` is finalized at `t + 2h` once perpetual closes of `t` and `t + 1h` confirm
+tradability: `quant.signals.cross_sectional` computes 72h persistent ranks/strengths, TCN
+magnitude weights, weekly momentum weights, their 50/50 blend, and the 12-tranche desired book.
 """
 
 from dataclasses import dataclass
@@ -17,26 +11,34 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from quant.portfolio.sleeves.b3_signals import weights_from_anchors
-from quant.portfolio.sleeves.persistence import FoldSchedule
-from quant.portfolio.sleeves.sizing import size_target
-from quant.portfolio.sleeves.xsec_weights import (
-    _TARGET_INDEX,
+from paper_trading.strategy.prediction import SCORE
+from quant.signals.cross_sectional import (
+    TARGET_INDEX,
     FuturesSupport,
     TargetWeights,
-    blend_targets,
-    desired_futures,
+    blend_weights,
+    desired_book,
+    momentum_weights,
     prepare_futures,
-    weights_from_support,
+    tcn_weights,
 )
-from paper_trading.strategy.prediction import SCORE
+from quant.signals.persistence import HourlySchedule
+from quant.signals.sizing import size_target
 
 HOUR = pd.Timedelta(hours=1)
-SIGNAL_COLUMNS = ["p_mag", "strength", "eligible", "selection", "w_x7", "w_b3", "weight"]
+SIGNAL_COLUMNS = [
+    "persistent_rank",
+    "strength",
+    "eligible",
+    "selection",
+    "tcn_weight",
+    "momentum_weight",
+    "weight",
+]
 
 
 class HourTable:
-    """Hourly timestamp x symbol table grown one row at a time."""
+    """Hourly `[timestamp x symbol]` table grown append-only one hour at a time."""
 
     def __init__(self):
         self.first = None
@@ -70,34 +72,37 @@ class HourTable:
     def frame(self):
         if self._frame is None:
             names = list(self.columns)
-            grid = pd.date_range(self.first, periods=self.rows, freq="h", tz="UTC") if self.rows else \
-                pd.DatetimeIndex([], tz="UTC")
+            grid = (
+                pd.date_range(self.first, periods=self.rows, freq="h", tz="UTC")
+                if self.rows
+                else pd.DatetimeIndex([], tz="UTC")
+            )
             self._frame = pd.DataFrame(
-                self.data[: self.rows, : len(names)].copy(), index=grid, columns=pd.Index(names, dtype=object)
+                self.data[: self.rows, : len(names)].copy(),
+                index=grid,
+                columns=pd.Index(names, dtype=object),
             )
         return self._frame
 
 
 @dataclass
 class StampDecision:
-    stamp: pd.Timestamp  # the finalized origin
+    stamp: pd.Timestamp  # finalized origin
     rows: pd.DataFrame  # index symbol; SIGNAL_COLUMNS, for symbols with a persistent rank
-    weights: pd.Series  # symbol -> blended weight (non-zero)
+    weights: pd.Series  # symbol -> non-zero blended weight
     reason: str
 
 
 def _empty_rows():
-    return pd.DataFrame(columns=SIGNAL_COLUMNS, index=pd.Index([], dtype=object, name="symbol"), dtype=float)
+    return pd.DataFrame(
+        columns=SIGNAL_COLUMNS, index=pd.Index([], dtype=object, name="symbol"), dtype=float
+    )
 
 
-def session_schedule(anchor, end_exclusive):
-    return FoldSchedule(0, anchor, end_exclusive)
-
-
-def _at(weights, stamp):
-    if not len(weights.weights):
+def _at(targets, stamp):
+    if not len(targets.weights):
         return pd.Series(dtype=float)
-    return weights.weights.xs(stamp, level="timestamp")
+    return targets.weights.xs(stamp, level="timestamp")
 
 
 class SignalEngine:
@@ -108,7 +113,7 @@ class SignalEngine:
         self.anchors = HourTable()
 
     def add_scores(self, stamp, frame):
-        """All ready, scored origins of one hour: columns symbol, score, return_168h_rank."""
+        """Record ready model scores and weekly momentum ranks for one hour."""
         stamp = pd.Timestamp(stamp)
         if stamp < self.anchor:
             raise ValueError(f"Scores at {stamp} precede the session anchor {self.anchor}")
@@ -116,41 +121,44 @@ class SignalEngine:
             return
         symbols = frame.symbol.to_numpy()
         self.scores.put(stamp, pd.Series(frame[SCORE].to_numpy(dtype=float), index=symbols))
-        self.anchors.put(stamp, pd.Series(frame.return_168h_rank.to_numpy(dtype=float), index=symbols))
+        self.anchors.put(
+            stamp, pd.Series(frame.return_168h_rank.to_numpy(dtype=float), index=symbols)
+        )
 
     def scored(self, stamp):
         table = self.scores.frame()
         return stamp in table.index and bool(table.loc[stamp].notna().any())
 
     def decide(self, origin, closes):
-        """Finalize origin `origin` at origin + 2 h. `closes`: perp closes at origin and origin + 1 h."""
+        """Finalize origin `origin` at `origin + 2h` given perp closes at `origin` and `origin + 1h`."""
         origin = pd.Timestamp(origin)
         if not self.scored(origin):
             return StampDecision(origin, _empty_rows(), pd.Series(dtype=float), "NO_SCORES")
         scores = self.scores.frame()
-        schedule = session_schedule(self.anchor, origin + 3 * HOUR)
+        schedule = HourlySchedule(self.anchor, origin + 3 * HOUR)
         closes = closes.reindex(columns=scores.columns)
-        archive = dict.fromkeys(scores.columns, self.anchor)  # live data needs no archive admission
-        support = prepare_futures(scores, schedule, closes, archive, origin + 2 * HOUR)
+        support = prepare_futures(scores, schedule, closes, origin + 2 * HOUR)
         ranks = support.ranks.loc[[origin]]
         finite = ranks.columns[np.isfinite(ranks.loc[origin].to_numpy(dtype=float))]
         if not len(finite):
             return StampDecision(origin, _empty_rows(), pd.Series(dtype=float), "PERSISTENCE_WARMUP")
-        part = FuturesSupport(schedule, ranks, support.strength.loc[[origin]], support.members.loc[[origin]])
-        anchors = self.anchors.frame().reindex(index=ranks.index, columns=ranks.columns)
-        xsec = weights_from_support(part)
-        b3 = weights_from_anchors(part, anchors)
-        blended = blend_targets(xsec, b3)
+        part = FuturesSupport(
+            schedule, ranks, support.strength.loc[[origin]], support.members.loc[[origin]]
+        )
+        weekly = self.anchors.frame().reindex(index=ranks.index, columns=ranks.columns)
+        tcn = tcn_weights(part)
+        momentum = momentum_weights(part, weekly)
+        blended = blend_weights(tcn, momentum)
         members = part.members.loc[origin]
         selection = size_target(ranks.loc[origin, members])
         rows = pd.DataFrame(
             {
-                "p_mag": ranks.loc[origin, finite],
+                "persistent_rank": ranks.loc[origin, finite],
                 "strength": part.strength.loc[origin, finite],
                 "eligible": members.loc[finite].astype(float),
                 "selection": selection.reindex(finite),
-                "w_x7": _at(xsec, origin).reindex(finite),
-                "w_b3": _at(b3, origin).reindex(finite),
+                "tcn_weight": _at(tcn, origin).reindex(finite),
+                "momentum_weight": _at(momentum, origin).reindex(finite),
                 "weight": _at(blended, origin).reindex(finite),
             }
         ).rename_axis("symbol")
@@ -159,7 +167,7 @@ class SignalEngine:
 
 
 class PortfolioEngine:
-    """Applied blended targets of the session, and the desired book of each row."""
+    """Stores finalized blended signal targets and computes the 12-tranche desired book per bar."""
 
     def __init__(self, anchor):
         self.anchor = pd.Timestamp(anchor)
@@ -180,21 +188,31 @@ class PortfolioEngine:
     def targets(self):
         if self._targets is None:
             parts = [
-                pd.Series(w.to_numpy(), index=pd.MultiIndex.from_product([[t], w.index], names=_TARGET_INDEX))
+                pd.Series(
+                    w.to_numpy(), index=pd.MultiIndex.from_product([[t], w.index], names=TARGET_INDEX)
+                )
                 for t, w in sorted(self.signals.items())
             ]
-            self._targets = pd.concat(parts) if parts else pd.Series(
-                dtype=float, index=pd.MultiIndex.from_arrays([pd.DatetimeIndex([], tz="UTC"), pd.Index([], dtype=object)],
-                                                             names=_TARGET_INDEX))
+            self._targets = (
+                pd.concat(parts)
+                if parts
+                else pd.Series(
+                    dtype=float,
+                    index=pd.MultiIndex.from_arrays(
+                        [pd.DatetimeIndex([], tz="UTC"), pd.Index([], dtype=object)],
+                        names=TARGET_INDEX,
+                    ),
+                )
+            )
         return self._targets
 
     def target_row(self, row):
-        """Desired weights of book row `row` (targets of origins row-13 .. row-2), Series by symbol."""
+        """Desired weights for book row `row` (mean of finalized origins `row - 13h .. row - 2h`)."""
         row = pd.Timestamp(row)
         if row < self.anchor:
             return pd.Series(dtype=float)
         weights = self.targets()
         known = weights[weights.index.get_level_values("timestamp") <= row - 2 * HOUR]
-        targets = TargetWeights(session_schedule(self.anchor, row + 2 * HOUR), "XSEC+B3", known, None)
-        desired = desired_futures(targets, row + HOUR)
+        targets = TargetWeights(HourlySchedule(self.anchor, row + 2 * HOUR), "tcn+momentum", known)
+        desired = desired_book(targets, row + HOUR)
         return desired.loc[row] if len(desired.columns) else pd.Series(dtype=float)

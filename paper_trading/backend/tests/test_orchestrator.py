@@ -14,7 +14,7 @@ from paper_trading.strategy.config import StrategyConfig
 from tests.conftest import make_orchestrator, run_hours
 
 LEDGER = "SELECT * FROM ledger ORDER BY stamp"
-SIGNALS = "SELECT stamp, symbol, p_mag, strength, eligible, selection, w_x7, w_b3, weight FROM signals ORDER BY stamp, symbol"
+SIGNALS = "SELECT stamp, symbol, persistent_rank, strength, eligible, selection, tcn_weight, momentum_weight, weight FROM signals ORDER BY stamp, symbol"
 TARGETS = "SELECT stamp, symbol, weight FROM targets ORDER BY stamp, symbol"
 EQUITY = "SELECT day, sleeve_a, sleeve_b, product, cumulative, peak, drawdown, equity FROM equity_daily ORDER BY day"
 
@@ -114,7 +114,7 @@ def test_missing_prices_block_orders(tmp_path):
     row = orch.db.one("SELECT * FROM ledger WHERE stamp = '2026-03-01T20:00:00Z'")
     assert row["prices_missing"] > 0
     assert orch.db.one("SELECT COUNT(*) AS n FROM orders WHERE status = 'BLOCKED'")["n"] > 0
-    # held names without a price are exited at their last mark (C13), fee-bearing, outside the cap
+    # held names without a price are force-exited at their last mark, fee-bearing, outside the turnover cap
     exits = orch.db.frame("SELECT * FROM orders WHERE status = 'FORCED_EXIT'")
     assert len(exits) == row["forced_exits"] > 0 and (exits.row_stamp == "2026-03-01T20:00:00Z").all()
     assert row["forced_traded"] > 0 and np.isclose(row["traded"] * orch.book.cost_one_way, -row["cost"], rtol=0, atol=1e-15)

@@ -107,7 +107,7 @@ WARMUP = 73 * HOUR
 
 @dataclass
 class EngineRun:
-    blended: pd.DataFrame  # timestamp, symbol, w_x7, w_b3, weight (non-zero blended weights)
+    blended: pd.DataFrame  # timestamp, symbol, tcn_weight, momentum_weight, weight (non-zero blended weights)
     desired: dict  # book row -> Series of desired weights
     ledger: pd.DataFrame  # index timestamp
 
@@ -119,10 +119,9 @@ def run_engines(scored, prices, observations, start, end):
     u - 1 and u. `scored`: index timestamp; symbol, score, return_168h_rank. `prices`: closes by
     symbol on the hourly grid [start - 73 h, end).
     """
-    from quant.accounting.funding.observed import ObservedFunding
-
     from paper_trading.strategy.book import PaperBook
     from paper_trading.strategy.signals import PortfolioEngine, SignalEngine
+    from quant.funding import ObservedFunding
 
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     anchor = start - WARMUP
@@ -143,11 +142,20 @@ def run_engines(scored, prices, observations, start, end):
             names = list(signals.scores.frame().columns)
             decision = signals.decide(origin, prices.reindex(index=[origin, stamp], columns=names))
             portfolio.add(origin, decision.weights)
-            part = decision.rows.loc[decision.rows.weight.fillna(0.0) != 0, ["w_x7", "w_b3", "weight"]]
-            decisions.append(part.fillna({"w_x7": 0.0, "w_b3": 0.0}).reset_index().assign(timestamp=origin))
-    blended = pd.concat(decisions, ignore_index=True) if decisions else pd.DataFrame(
-        columns=["timestamp", "symbol", "w_x7", "w_b3", "weight"])
-    blended = blended[["timestamp", "symbol", "w_x7", "w_b3", "weight"]].sort_values(["timestamp", "symbol"], ignore_index=True)
+            part = decision.rows.loc[
+                decision.rows.weight.fillna(0.0) != 0, ["tcn_weight", "momentum_weight", "weight"]
+            ]
+            decisions.append(
+                part.fillna({"tcn_weight": 0.0, "momentum_weight": 0.0}).reset_index().assign(timestamp=origin)
+            )
+    blended = (
+        pd.concat(decisions, ignore_index=True)
+        if decisions
+        else pd.DataFrame(columns=["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"])
+    )
+    blended = blended[["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"]].sort_values(
+        ["timestamp", "symbol"], ignore_index=True
+    )
     return EngineRun(blended, desired_rows, pd.DataFrame(rows).set_index("timestamp"))
 
 
@@ -157,11 +165,14 @@ def compare_blended(mine, theirs):
     if last is not None:
         mine, theirs = mine[mine.timestamp <= last], theirs[theirs.timestamp <= last]
     # a component that did not size a symbol contributes zero to its blended weight
-    mine, theirs = (f.astype({"symbol": object}).fillna({"w_x7": 0.0, "w_b3": 0.0}) for f in (mine, theirs))
+    mine, theirs = (
+        f.astype({"symbol": object}).fillna({"tcn_weight": 0.0, "momentum_weight": 0.0})
+        for f in (mine, theirs)
+    )
     both = mine.merge(theirs, on=["timestamp", "symbol"], how="outer", suffixes=("_app", "_ref"), indicator=True)
     matched = both[both._merge == "both"]
     columns = {}
-    for c in ("w_x7", "w_b3", "weight"):
+    for c in ("tcn_weight", "momentum_weight", "weight"):
         worst, nan_mismatch = _max(matched[f"{c}_app"], matched[f"{c}_ref"])
         columns[c] = dict(max_abs=worst, nan_mismatch=nan_mismatch,
                           bitwise=bool(np.array_equal(matched[f"{c}_app"].to_numpy(), matched[f"{c}_ref"].to_numpy())))
@@ -259,9 +270,9 @@ def stage_p3_p4(ref, start=None, end=None):
     v1 = _versus_v1(ref, EngineRun(continuous.blended, {}, continuous.ledger), start, end)
     scope = f"{start} .. {end}, every hour, {len(sessions)} monthly sessions (each starts flat after a 73 h warm-up)"
     return {
-        "P3": dict(status="PASS" if p3_pass else "FAIL", reference="quant batch (prepare_futures over the session fold)",
+        "P3": dict(status="PASS" if p3_pass else "FAIL", reference="quant batch (prepare_futures over the session schedule)",
                    scope=scope, tolerance=TOL["P3"], **signals),
-        "P4": dict(status="PASS" if p4_pass else "FAIL", reference="quant batch (book_replay.replay + ObservedFunding)",
+        "P4": dict(status="PASS" if p4_pass else "FAIL", reference="quant batch (replay_book + ObservedFunding)",
                    scope=scope, tolerance=TOL["P4"], target_max_abs=target_diff,
                    hours=int(len(combined.ledger)), forced_exits=int(combined.ledger.forced_exits.sum()), columns=ledger,
                    sessions=sessions, seconds=round(time.monotonic() - t0, 1)),
@@ -270,19 +281,20 @@ def stage_p3_p4(ref, start=None, end=None):
 
 
 def _versus_v1(ref, engines, start, end):
-    """The superseded TCN_L24_CAUSAL_EXECUTION_V1 artefacts, for the record: differences are reported."""
+    """Historical V1 execution-study archive comparison (reported for reference)."""
     blended = ref.v1("blended")
-    blended = blended[(blended.timestamp >= start) & (blended.timestamp < end)]
+    blended = blended[(blended.timestamp >= start) & (blended.timestamp < end)].rename(
+        columns={"w_x7": "tcn_weight", "w_b3": "momentum_weight"}
+    )
     ledger = ref.v1("ledger")
     ledger = ledger[(ledger.index >= start) & (ledger.index < end)]
     common = engines.ledger.index.intersection(ledger.index)
     return dict(
         status="REPORTED",
-        criterion="V1 broke score ties by unstable-sort row order and held unpriced names; quant takes the "
-                  "alphabetically first symbol (SP550_B1_CAUSAL_ASOF_TIES_V1) and exits unpriced names (C13). Compared: the quant batch over one continuous session "
-                  "[start, end), which P3/P4 show equal to the application's engines. Differences follow from "
-                  "those rules.",
-        signals=compare_blended(engines.blended, blended[["timestamp", "symbol", "w_x7", "w_b3", "weight"]]),
+        criterion="V1 broke score ties by unstable-sort row order and held unpriced names; quant breaks "
+                  "ties alphabetically and force-exits unpriced holdings at their last mark. Compared: the quant "
+                  "batch over one continuous session [start, end), which P3/P4 show equal to the application's engines.",
+        signals=compare_blended(engines.blended, blended[["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"]]),
         ledger=compare_ledgers(engines.ledger.loc[common], ledger.loc[common],
                                [c for c in LEDGER_COLUMNS if c in ledger.columns]),
         net_return_cumulative_quant=float(engines.ledger.net_return.sum()),
@@ -330,7 +342,7 @@ def stage_p5(ref, archive_db=None, model_db=None):
             both = predictions.merge(archived, on=["timestamp", "symbol"], how="outer", indicator=True)
             matched = both[both._merge == "both"]
             corr = matched.groupby("timestamp").apply(lambda g: g.score.rank().corr(g.score_TCN_L24.rank()))
-            weights = db.frame("SELECT stamp, symbol, w_x7, w_b3, weight FROM signals "
+            weights = db.frame("SELECT stamp, symbol, tcn_weight, momentum_weight, weight FROM signals "
                                "WHERE weight IS NOT NULL AND weight != 0 AND COALESCE(applied, 1) = 1 ORDER BY stamp, symbol")
             weights.insert(0, "timestamp", pd.to_datetime(weights.pop("stamp"), utc=True))
             result.update(
@@ -349,8 +361,8 @@ def stage_p5(ref, archive_db=None, model_db=None):
 # ---------------------------------------------------------------------- P6 + P7
 def stage_p6_p7(ref):
     from paper_trading.settings import Settings
-    from paper_trading.strategy import accounting
     from paper_trading.strategy.trend import TrendEngine
+    from quant import metrics as qmetrics
 
     settings = Settings()
     daily = TrendEngine.load([Path(d) for d in settings.archives.spot_1d], ref.END)
@@ -360,10 +372,10 @@ def stage_p6_p7(ref):
     p6_max, p6_nan = _max(trend.daily.net, recorded.B_trend)
     equity = pd.read_csv(ref.V1 / "daily_equity.csv", index_col=0, parse_dates=True)
     days = pd.DatetimeIndex(equity.index, tz="UTC") if equity.index.tz is None else equity.index
-    a = accounting.sleeve_a_daily(ref.v1("ledger").net_return, days)
-    product = accounting.product_daily(a, trend.daily.net.reindex(days), 0.669608, 0.330392)
+    a = qmetrics.hourly_to_daily(ref.v1("ledger").net_return, days)
+    product = qmetrics.product_daily(a, trend.daily.net.reindex(days), 0.669608, 0.330392)
     p7_max, p7_nan = _max(product, equity.causal_tcn_product_observed)
-    m = accounting.metrics(product, 10_000.0)
+    m = qmetrics.summary_metrics(product, 10_000.0)
     return {
         "P6": dict(status="PASS" if p6_max <= TOL["P6"] and not p6_nan else "FAIL", tolerance=TOL["P6"], days=int(len(trend.daily)),
                    max_abs=p6_max, nan_mismatch=p6_nan),
