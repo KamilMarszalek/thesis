@@ -270,13 +270,50 @@ class TCNInput:
         )
 
 
-def prepare_tcn_inputs(
-    snapshot: LedgerSnapshot,
-    sources: TCNFeatureSources,
-    origins: tuple[pd.Timestamp, ...],
-    instruments: Mapping[str, str],
-) -> tuple[TCNInput, ...]:
-    """Compute one causal feature prefix, and pack valid same-symbol hour sequences."""
+@dataclass(frozen=True, slots=True)
+class TCNFrames:
+    """Observations already admitted for a block of origins, keyed by symbol.
+
+    rosters: as-of UTC membership for every day from the first warm-up day to the last origin.
+    spot: hourly bars (FIELDS) by candle open. daily_volume: daily quote volume by UTC day.
+    btc, eth: hourly last-valid Binance metrics projections (MACRO_FIELDS) by hour label.
+    The caller admits only observations closed by each origin's cutoff; absent rows are missing.
+    """
+
+    rosters: Mapping[pd.Timestamp, tuple[str, ...]]
+    spot: Mapping[str, pd.DataFrame]
+    daily_volume: Mapping[str, pd.Series]
+    btc: pd.DataFrame
+    eth: pd.DataFrame
+
+
+@dataclass(frozen=True, slots=True)
+class TCNWindows:
+    origin: pd.Timestamp
+    members: tuple[str, ...]
+    symbols: tuple[str, ...]
+    values: np.ndarray
+
+
+@dataclass(frozen=True, slots=True)
+class TCNFeatures:
+    """Packed windows per origin and the complete 13-channel spot ranks they were cut from."""
+
+    windows: tuple[TCNWindows, ...]
+    ranks: pd.DataFrame
+
+
+@dataclass(frozen=True, slots=True)
+class FeatureSpan:
+    start: pd.Timestamp
+    end: pd.Timestamp
+    hourly: pd.DatetimeIndex
+    days: pd.DatetimeIndex
+    roster_days: pd.DatetimeIndex
+    macro_hours: pd.DatetimeIndex
+
+
+def _origins(origins: tuple[pd.Timestamp, ...]) -> tuple[pd.Timestamp, ...]:
     origins = tuple(map(utc_timestamp, origins))
     if (
         not origins
@@ -284,15 +321,123 @@ def prepare_tcn_inputs(
         or any(stamp != stamp.floor("h") for stamp in origins)
     ):
         raise ValueError("Expected strictly increasing UTC hour origins")
+    return origins
+
+
+def feature_span(origins: tuple[pd.Timestamp, ...]) -> FeatureSpan:
+    """Every slot the features of `origins` read: hourly spot, daily volume, rosters, metrics."""
+    origins = _origins(origins)
+    start = origins[0] - WARMUP_HOURS * HOUR
+    end = origins[-1]
+    return FeatureSpan(
+        start,
+        end,
+        pd.date_range(start, end, freq="h"),
+        pd.date_range(start.floor("D") - 30 * DAY, end.floor("D"), freq="D")[:-1],
+        pd.date_range(start.floor("D"), end.floor("D"), freq="D"),
+        pd.date_range(start - 216 * HOUR, end - 48 * HOUR, freq="h"),
+    )
+
+
+def compute_tcn_features(frames: TCNFrames, origins: tuple[pd.Timestamp, ...]) -> TCNFeatures:
+    """Compute one causal feature prefix, and pack valid same-symbol hour sequences."""
+    origins = _origins(origins)
+    span = feature_span(origins)
+    hourly = span.hourly
+    day_rosters = {}
+    for stamp in span.roster_days:
+        roster = frames.rosters.get(stamp)
+        if not isinstance(roster, tuple):
+            raise ValueError("Missing or invalid as-of UTC membership roster")
+        day_rosters[stamp] = roster
+    names = tuple(sorted(set(frames.spot).union(*day_rosters.values())))
+
+    members = {
+        name: np.array([name in day_rosters[stamp.floor("D")] for stamp in hourly])
+        for name in names
+    }
+    empty = pd.DataFrame(index=hourly, columns=FIELDS, dtype="float64")
+    wide = {
+        name: hourly_grid(
+            frames.spot[name].reindex(index=hourly, columns=FIELDS).astype("float64")
+            if name in frames.spot
+            else empty
+        )
+        for name in names
+    }
+    returns = {name: endpoint_returns(wide[name]) for name in names}
+    totals = np.full((len(hourly), len(SPANS)), np.nan)
+    counts = np.zeros(totals.shape, dtype=np.int32)
+    for name in names:
+        add_peers(totals, counts, returns[name].to_numpy(), members[name])
+    decision_days = pd.DatetimeIndex([stamp.floor("D") for stamp in hourly])
+    precursors = []
+    for name in names:
+        factors = pd.DataFrame(
+            other_peers(totals, counts, returns[name].to_numpy(), members[name]),
+            index=hourly,
+            columns=list(SPANS),
+        )
+        daily = frames.daily_volume.get(name, pd.Series(dtype="float64"))
+        daily = daily.astype("float64").reindex(span.days)
+        # W9.2C passes only existing daily bars, so turnover is NaN from last bar + 3 days.
+        turnover = turnover_on_days(daily.dropna(), decision_days)
+        values = spot_values(wide[name], returns[name], factors, turnover)
+        values = values.loc[members[name] & wide[name]["close"].notna()]
+        precursors.append(values.assign(timestamp=values.index, symbol=name))
+    ranks = rank_features(
+        pd.concat(precursors, ignore_index=True).sort_values(["timestamp", "symbol"])
+    )
+    if not len(ranks):
+        raise ValueError("No complete 13-channel spot ranks")
+
+    # As in W9.2C, a missing macro slot is reindexed onto the hourly grid and takes the structural
+    # values of the feature definitions (OI change 0, sentiment 0, taker mean, available 1).
+    btc = frames.btc.reindex(index=span.macro_hours, columns=list(MACRO_FIELDS[0]))
+    eth = frames.eth.reindex(index=span.macro_hours, columns=list(MACRO_FIELDS[1]))
+    macro = macro_features(btc.astype("float64"), eth.astype("float64"))
+    lagged_keys = pd.DatetimeIndex(ranks["timestamp"]) - 48 * HOUR
+    data = np.concatenate(
+        [ranks[CHANNELS].to_numpy(), macro.reindex(lagged_keys).to_numpy()], axis=1
+    )
+    rows = {
+        (stamp, name): i
+        for i, (stamp, name) in enumerate(zip(ranks["timestamp"], ranks["symbol"], strict=True))
+    }
+    result = []
+    for origin in origins:
+        slots = pd.date_range(origin - (SEQUENCE_LENGTH - 1) * HOUR, origin, freq="h")
+        selected = []
+        tensors = []
+        current_members = day_rosters[origin.floor("D")]
+        for symbol in current_members:
+            indices = [rows.get((stamp, symbol), -1) for stamp in slots]
+            if -1 in indices or not np.isfinite(data[indices]).all():
+                continue
+            selected.append(symbol)
+            tensors.append(data[indices].T)
+        batch = np.ascontiguousarray(
+            np.asarray(tensors).reshape(-1, len(FEATURES), SEQUENCE_LENGTH), dtype="<f4"
+        )
+        batch.setflags(write=False)
+        result.append(TCNWindows(origin, current_members, tuple(selected), batch))
+    return TCNFeatures(tuple(result), ranks)
+
+
+def prepare_tcn_inputs(
+    snapshot: LedgerSnapshot,
+    sources: TCNFeatureSources,
+    origins: tuple[pd.Timestamp, ...],
+    instruments: Mapping[str, str],
+) -> tuple[TCNInput, ...]:
+    """Admit ledger observations by slot vintage, then compute and bind the feature windows."""
+    origins = _origins(origins)
     names = tuple(sorted(instruments))
     if not names or len(set(instruments.values())) != len(names):
         raise ValueError("Expected unambiguous TCN signal roster")
     grace = pd.Timedelta(sources.slot_grace_ns, unit="ns")
-    start = origins[0] - WARMUP_HOURS * HOUR
-    end = origins[-1]
-    hourly = pd.date_range(start, end, freq="h")
-    days = pd.date_range(start.floor("D") - 30 * DAY, end.floor("D"), freq="D")
-    snapshot.require_coverage(end + HOUR + grace)
+    span = feature_span(origins)
+    snapshot.require_coverage(span.end + HOUR + grace)
     evidence: list[tuple[int, str]] = []
 
     def select(source, instrument, stamp, deadline, period=None):
@@ -330,7 +475,7 @@ def prepare_tcn_inputs(
         return pd.DataFrame(selected, index=index, columns=fields, dtype="float64")
 
     day_rosters = {}
-    for stamp in pd.date_range(start.floor("D"), end.floor("D"), freq="D"):
+    for stamp in span.roster_days:
         row = select(sources.membership, sources.membership_scope, stamp, stamp)
         value = None if row is None else row.value
         if (
@@ -342,86 +487,46 @@ def prepare_tcn_inputs(
             raise ValueError("Missing or invalid as-of UTC membership roster")
         day_rosters[stamp] = value
 
-    members = {
-        name: np.array([name in day_rosters[stamp.floor("D")] for stamp in hourly])
-        for name in names
-    }
-    wide = {
-        name: hourly_grid(numbers(sources.spot, instruments[name], hourly, FIELDS, HOUR))
-        for name in names
-    }
-    returns = {name: endpoint_returns(wide[name]) for name in names}
-    totals = np.full((len(hourly), len(SPANS)), np.nan)
-    counts = np.zeros(totals.shape, dtype=np.int32)
-    for name in names:
-        add_peers(totals, counts, returns[name].to_numpy(), members[name])
-    precursors = []
-    for name in names:
-        factors = pd.DataFrame(
-            other_peers(totals, counts, returns[name].to_numpy(), members[name]),
-            index=hourly,
-            columns=list(SPANS),
-        )
-        daily = numbers(
-            sources.daily_spot,
-            instruments[name],
-            days[:-1],
-            ("quote_volume",),
-            DAY,
-            use_grace=False,
-        )["quote_volume"]
-        # W9.2C passes only existing daily bars, so turnover is NaN from last bar + 3 days.
-        turnover = turnover_on_days(
-            daily.dropna(), pd.DatetimeIndex([stamp.floor("D") for stamp in hourly])
-        )
-        values = spot_values(wide[name], returns[name], factors, turnover)
-        values = values.loc[members[name] & wide[name]["close"].notna()]
-        precursors.append(values.assign(timestamp=values.index, symbol=name))
-    ranks = rank_features(
-        pd.concat(precursors, ignore_index=True).sort_values(["timestamp", "symbol"])
+    # The synthetic source supplies one authenticated hourly last-valid projection per macro feed.
+    frames = TCNFrames(
+        rosters=day_rosters,
+        spot={
+            name: numbers(sources.spot, instruments[name], span.hourly, FIELDS, HOUR)
+            for name in names
+        },
+        daily_volume={
+            name: numbers(
+                sources.daily_spot,
+                instruments[name],
+                span.days,
+                ("quote_volume",),
+                DAY,
+                use_grace=False,
+            )["quote_volume"]
+            for name in names
+        },
+        btc=numbers(sources.macro, sources.macro_btc, span.macro_hours, MACRO_FIELDS[0], HOUR),
+        eth=numbers(sources.macro, sources.macro_eth, span.macro_hours, MACRO_FIELDS[1], HOUR),
     )
-    if not len(ranks):
-        raise ValueError("No complete 13-channel spot ranks")
+    features = compute_tcn_features(frames, origins)
 
-    # Synthetic source supplies one authenticated hourly last-valid projection for each macro feed.
-    # As in W9.2C, a missing slot is reindexed onto the hourly grid and takes the structural
-    # values of the feature definitions (OI change 0, sentiment 0, taker mean, available 1).
-    macro_hours = pd.date_range(start - 216 * HOUR, end - 48 * HOUR, freq="h")
-    btc = numbers(sources.macro, sources.macro_btc, macro_hours, MACRO_FIELDS[0], HOUR)
-    eth = numbers(sources.macro, sources.macro_eth, macro_hours, MACRO_FIELDS[1], HOUR)
-    macro = macro_features(btc, eth)
-    lagged_keys = pd.DatetimeIndex(ranks["timestamp"]) - 48 * HOUR
-    data = np.concatenate(
-        [ranks[CHANNELS].to_numpy(), macro.reindex(lagged_keys).to_numpy()], axis=1
-    )
-    rows = {
-        (stamp, name): i
-        for i, (stamp, name) in enumerate(zip(ranks["timestamp"], ranks["symbol"], strict=True))
-    }
     ordered_evidence = iter(sorted(evidence))
     next_receipt = next(ordered_evidence, None)
     running = sha256(sources.source_id.encode())
     result = []
-    for origin in origins:
-        cutoff = origin + HOUR + grace
+    for windows in features.windows:
+        cutoff = windows.origin + HOUR + grace
         while next_receipt is not None and next_receipt[0] <= cutoff.value:
             running.update(f"{next_receipt[0]}:{next_receipt[1]}\n".encode())
             next_receipt = next(ordered_evidence, None)
-        slots = pd.date_range(origin - (SEQUENCE_LENGTH - 1) * HOUR, origin, freq="h")
-        selected = []
-        tensors = []
-        current_members = day_rosters[origin.floor("D")]
-        for symbol in current_members:
-            indices = [rows.get((stamp, symbol), -1) for stamp in slots]
-            if -1 in indices or not np.isfinite(data[indices]).all():
-                continue
-            selected.append(symbol)
-            tensors.append(data[indices].T)
-        batch = np.ascontiguousarray(
-            np.asarray(tensors).reshape(-1, len(FEATURES), SEQUENCE_LENGTH), dtype="<f4"
-        )
-        batch.setflags(write=False)
         result.append(
-            TCNInput(origin, cutoff, current_members, tuple(selected), batch, running.hexdigest())
+            TCNInput(
+                windows.origin,
+                cutoff,
+                windows.members,
+                windows.symbols,
+                windows.values,
+                running.hexdigest(),
+            )
         )
     return tuple(result)
