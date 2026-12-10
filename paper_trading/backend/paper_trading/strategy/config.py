@@ -1,8 +1,8 @@
 """Startup verification of `strategy.json` against the imported `quant` strategy code.
 
 Named constants are compared directly; rules encoded as arithmetic (quintile legs, tranche
-offsets, blend ratio) are verified by probing `quant` on minimal inputs. Any mismatch raises
-`ModelContractError`.
+offsets, blend ratio, no-trade band) are verified by probing `quant` on minimal inputs. Any
+mismatch raises `ModelContractError`.
 """
 
 from dataclasses import dataclass
@@ -11,12 +11,20 @@ import numpy as np
 import pandas as pd
 
 from paper_trading.model.contract import ModelContractError
-from quant.execution import HOURLY_TURNOVER_CAP, ONE_WAY_FEE
+from quant.execution import (
+    HOURLY_TURNOVER_CAP,
+    NO_TRADE_BAND_K,
+    ONE_WAY_FEE,
+    VOL_BAND_LAG_HOURS,
+    VOL_BAND_MIN_PERIODS,
+    VOL_BAND_WINDOW_HOURS,
+    band_gap,
+)
 from quant.signals import persistence, trend
 from quant.signals.cross_sectional import TargetWeights, blend_weights, desired_book
 from quant.signals.sizing import size_target
 
-EXECUTION_VARIANT = "hourly_turnover_capped_observed_funding"
+EXECUTION_VARIANT = "hourly_vol_band_turnover_capped_observed_funding"
 
 
 @dataclass(frozen=True)
@@ -81,6 +89,19 @@ def _blend_ratio():
     return (3.0 - float(blended.weights.iloc[0])) / 2.0
 
 
+def _no_trade_band_k():
+    """Probe half-band multiplier `k` of `band_gap` on a unit target and exit invariance."""
+    band, _ = band_gap(
+        np.array([0.0, 0.5]),
+        np.array([1.0, 0.0]),
+        np.array([True, True]),
+        np.array([1.0, 10.0]),
+    )
+    if float(band[1]) != 0.0:
+        raise ModelContractError("Execution band must be zero on full exits (target == 0)")
+    return float(band[0])
+
+
 def shared_constants():
     quantile, leg_gross = _quintile_legs()
     entry, exit_, sleeves = _tranches()
@@ -96,6 +117,10 @@ def shared_constants():
         ("sleeve_a", "entry_offset_hours"): entry,
         ("sleeve_a", "exit_offset_hours"): exit_,
         ("sleeve_a", "annual_turnover"): HOURLY_TURNOVER_CAP * 8760,
+        ("sleeve_a", "no_trade_band_k"): _no_trade_band_k(),
+        ("sleeve_a", "vol_band_window_hours"): VOL_BAND_WINDOW_HOURS,
+        ("sleeve_a", "vol_band_min_periods"): VOL_BAND_MIN_PERIODS,
+        ("sleeve_a", "vol_band_lag_hours"): VOL_BAND_LAG_HOURS,
         ("sleeve_a", "cost_one_way"): ONE_WAY_FEE,
         ("sleeve_b", "params"): dict(trend.TREND_PARAMETERS),
         ("product", "w_A"): trend.TCN_SLEEVE_WEIGHT,
@@ -107,6 +132,8 @@ def shared_constants():
 def verify_strategy(raw):
     """Return `StrategyConfig`, or raise `ModelContractError` listing every mismatch."""
     problems = []
+    if abs(_no_trade_band_k() - NO_TRADE_BAND_K) > 1e-12:
+        problems.append("band_gap default multiplier disagrees with NO_TRADE_BAND_K")
     for key, expected in shared_constants().items():
         recorded = raw.get(key[0]) if len(key) == 1 else raw.get(key[0], {}).get(key[1])
         same = recorded == expected

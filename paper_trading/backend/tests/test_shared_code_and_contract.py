@@ -40,6 +40,11 @@ def test_strategy_json_records_what_the_shared_code_implements(package_path):
     assert (
         constants[("sleeve_a", "quantile")] == 0.2 and constants[("sleeve_a", "blend_ratio")] == 0.5
     )
+    assert constants[("sleeve_a", "annual_turnover")] == 12.0
+    assert constants[("sleeve_a", "no_trade_band_k")] == 0.5
+    assert constants[("sleeve_a", "vol_band_window_hours")] == 168
+    assert constants[("sleeve_a", "vol_band_min_periods")] == 120
+    assert constants[("sleeve_a", "vol_band_lag_hours")] == 2
 
 
 def test_final_package_loads_and_scores(package_path):
@@ -102,6 +107,14 @@ def test_strategy_mismatch_is_refused(package_path):
     raw = json.loads((package_path / "strategy.json").read_text())
     raw["sleeve_a"]["quantile"] = 0.1
     with pytest.raises(ModelContractError, match="quantile"):
+        verify_strategy(raw)
+    raw = json.loads((package_path / "strategy.json").read_text())
+    raw["sleeve_a"]["no_trade_band_k"] = 0.0
+    with pytest.raises(ModelContractError, match="no_trade_band_k"):
+        verify_strategy(raw)
+    raw = json.loads((package_path / "strategy.json").read_text())
+    raw["sleeve_a"]["annual_turnover"] = 24.0
+    with pytest.raises(ModelContractError, match="annual_turnover"):
         verify_strategy(raw)
 
 

@@ -1,9 +1,9 @@
 """Stateful hourly paper-trading book backed by `quant.execution.track_hour` and `quant.funding`.
 
 Maintains an append-only symbol roster and serializable position state across restarts.
-Every step delegates mark-to-market P&L, forced exits of unpriced holdings, and turnover-capped
-rebalancing to `quant.execution.track_hour`, and books funding settlements in `(C_{u-1}, C_u]`
-via `ObservedFunding`.
+Every step delegates mark-to-market P&L, forced exits of unpriced holdings, causal `R3_VOL_CM`
+no-trade banding, and turnover-capped rebalancing to `quant.execution.track_hour`, and books
+funding settlements in `(C_{u-1}, C_u]` via `ObservedFunding`.
 
 Units: all quantities and notionals are fractions of the sleeve's unit reference capital (1.0).
 """
@@ -13,7 +13,13 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from quant.execution import HOURLY_TURNOVER_CAP, ONE_WAY_FEE, track_hour
+from quant.execution import (
+    HOURLY_TURNOVER_CAP,
+    NO_TRADE_BAND_K,
+    ONE_WAY_FEE,
+    band_gap,
+    track_hour,
+)
 from quant.funding import COMPLETE
 
 EPSILON = 1e-12
@@ -28,8 +34,9 @@ class StepResult:
     desired: np.ndarray
     pre: np.ndarray  # carried quantity at this step's mark, before forced exits and trades
     forced: np.ndarray  # forced-exit notional (signed)
+    gap: np.ndarray  # band-adjusted discretionary trade gap (signed; 0 inside band or untradable)
     fills: np.ndarray  # discretionary traded notional (signed)
-    blocked: np.ndarray  # desired gap that could not trade (no valid price or catch-up)
+    blocked: np.ndarray  # desired/banded gap that could not trade (no valid price or catch-up)
     post: np.ndarray  # notional after trading
     quantity: np.ndarray
     mark: np.ndarray
@@ -42,15 +49,28 @@ class StepResult:
 class PaperBook:
     """Persistent quantities and last valid marks per symbol (append-only roster)."""
 
-    def __init__(self, symbols=(), budget=BUDGET, cost_one_way=ONE_WAY_FEE):
-        if budget != HOURLY_TURNOVER_CAP or cost_one_way != ONE_WAY_FEE:
-            raise ValueError("PaperBook must match quant.execution turnover cap and fee constants")
+    def __init__(
+        self,
+        symbols=(),
+        budget=BUDGET,
+        cost_one_way=ONE_WAY_FEE,
+        band_k=NO_TRADE_BAND_K,
+    ):
+        if (
+            budget != HOURLY_TURNOVER_CAP
+            or cost_one_way != ONE_WAY_FEE
+            or band_k != NO_TRADE_BAND_K
+        ):
+            raise ValueError(
+                "PaperBook must match quant.execution turnover cap, band_k, and fee constants"
+            )
         self.symbols = list(symbols)
         self.index = {s: i for i, s in enumerate(self.symbols)}
         self.quantity = np.zeros(len(self.symbols))
         self.last = np.full(len(self.symbols), np.nan)
         self.budget = float(budget)
         self.cost_one_way = float(cost_one_way)
+        self.band_k = float(band_k)
         self.steps = 0
         self.last_stamp = None
 
@@ -73,11 +93,17 @@ class PaperBook:
             "last_stamp": None if self.last_stamp is None else self.last_stamp.isoformat(),
             "budget": self.budget,
             "cost_one_way": self.cost_one_way,
+            "band_k": self.band_k,
         }
 
     @classmethod
     def from_state(cls, state):
-        book = cls(state["symbols"], state["budget"], state["cost_one_way"])
+        book = cls(
+            state["symbols"],
+            state["budget"],
+            state["cost_one_way"],
+            state.get("band_k", NO_TRADE_BAND_K),
+        )
         book.quantity = np.asarray(state["quantity"], dtype=float)
         book.last = np.asarray([np.nan if v is None else v for v in state["last"]], dtype=float)
         book.steps = int(state["steps"])
@@ -85,7 +111,7 @@ class PaperBook:
         return book
 
     # ---------------------------------------------------------------- one hour
-    def step(self, stamp, desired, prices, events, *, trade=True):
+    def step(self, stamp, desired, prices, events, *, vol_multipliers=None, trade=True):
         """Advance the book across candle `stamp` (executes at candle close).
 
         When `trade=False` (catch-up cycle after deadline), priced positions are marked and held
@@ -98,16 +124,27 @@ class PaperBook:
         symbols = self.symbols
         desired = desired.reindex(symbols, fill_value=0.0).to_numpy(dtype=float)
         current = prices.reindex(symbols).to_numpy(dtype=float)
+        rel_vol = (
+            None
+            if vol_multipliers is None
+            else vol_multipliers.reindex(symbols, fill_value=1.0).to_numpy(dtype=float)
+        )
         tradable = np.isfinite(current) & (current > 0)
         carried = np.where(np.isfinite(self.last), self.quantity * self.last, 0.0)
         pre = self.quantity * np.where(
             tradable, current, np.where(np.isfinite(self.last), self.last, 0.0)
         )
         held = np.where(tradable, self.quantity * current, 0.0)
-        hour = track_hour(self.quantity, self.last, desired if trade else held, current)
+        hour = track_hour(self.quantity, self.last, desired if trade else held, current, rel_vol)
         post = hour.post
-        gap = np.where(tradable, desired - pre, 0.0)
-        blocked = np.where(tradable, 0.0 if trade else gap, desired)
+        if trade:
+            gap = hour.gap
+            blocked = np.where(tradable, 0.0, desired)
+            desired_turnover = hour.desired_turnover
+        else:
+            _, gap = band_gap(held, desired, tradable, rel_vol)
+            blocked = np.where(tradable, gap, desired)
+            desired_turnover = float(np.abs(gap).sum())
         traded = hour.turnover
         row = dict(
             timestamp=stamp,
@@ -119,7 +156,7 @@ class PaperBook:
             forced_exits=int(hour.stranded.sum()),
             alpha=hour.alpha if trade else 0.0,
             pre_gross=hour.pre_gross,
-            desired_turnover=float(np.abs(gap).sum()) if not trade else hour.desired_turnover,
+            desired_turnover=desired_turnover,
             gross=hour.gross,
             net=hour.net,
             longs=int((post > 0).sum()),
@@ -148,6 +185,7 @@ class PaperBook:
             desired,
             pre,
             hour.forced,
+            gap,
             hour.trade,
             blocked,
             post,

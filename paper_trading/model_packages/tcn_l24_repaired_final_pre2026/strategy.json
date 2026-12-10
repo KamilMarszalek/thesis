@@ -1,6 +1,6 @@
 {
   "strategy_id": "TCN_L24_MOMENTUM_TREND",
-  "execution_variant": "hourly_turnover_capped_observed_funding",
+  "execution_variant": "hourly_vol_band_turnover_capped_observed_funding",
   "decision_frequency_hours": 1,
   "note": "Approved strategy configuration verified at startup against quant (constants and probe inputs); any mismatch refuses the session.",
   "sleeve_a": {
@@ -14,7 +14,11 @@
     "sleeves": 12,
     "entry_offset_hours": 1,
     "exit_offset_hours": 13,
-    "annual_turnover": 24.0,
+    "annual_turnover": 12.0,
+    "no_trade_band_k": 0.5,
+    "vol_band_window_hours": 168,
+    "vol_band_min_periods": 120,
+    "vol_band_lag_hours": 2,
     "cost_one_way": 0.0015
   },
   "sleeve_b": {

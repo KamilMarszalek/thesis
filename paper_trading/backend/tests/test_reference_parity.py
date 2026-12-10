@@ -99,7 +99,10 @@ def test_app_replay_equals_the_quant_batch(tmp_path):
     )
     ledger = orch.db.frame("SELECT * FROM ledger ORDER BY stamp")
     prices, rates = ref.market(start - pd.Timedelta(hours=73))
-    batch = batch_reference.run(scored[scored.index < end], prices, rates, start, end)
+    spot_closes = ref.spot_market(start)
+    batch = batch_reference.run(
+        scored[scored.index < end], prices, rates, start, end, spot_closes=spot_closes
+    )
     book = batch.ledger
     assert len(ledger) == len(book) == 48
     for column in (
@@ -170,3 +173,27 @@ def test_as_of_guard_on_the_real_feature_pipeline(pipeline):
     )
     with pytest.raises(FutureReadError):
         early.build(pd.DatetimeIndex([hour]))
+
+
+def test_as_of_guard_on_real_spot_vol_multipliers(pipeline):
+    """Vol multipliers for book bar h only read spot closes up to h - 2h (closing at h - 1h)."""
+    from paper_trading.market.reader import MarketReader
+    from paper_trading.market.sources import FutureReadError
+
+    settings, _, _ = pipeline
+    hour = pd.Timestamp("2026-10-15 10:00", tz="UTC")
+    symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+    guarded = MarketReader(
+        DirectoryMarketData(settings.archives, as_of=lambda: hour - pd.Timedelta(hours=1))
+    )
+    plain = MarketReader(DirectoryMarketData(settings.archives))
+    a = guarded.spot_vol_multipliers(hour, symbols)
+    b = plain.spot_vol_multipliers(hour, symbols)
+    assert np.array_equal(a.to_numpy(), b.to_numpy())
+    early = MarketReader(
+        DirectoryMarketData(
+            settings.archives, as_of=lambda: hour - pd.Timedelta(hours=1, minutes=1)
+        )
+    )
+    with pytest.raises(FutureReadError):
+        early.spot_vol_multipliers(hour, symbols)

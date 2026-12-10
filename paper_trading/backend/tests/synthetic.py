@@ -36,7 +36,7 @@ def make_world(tmp, start="2026-03-01", hours=96, n=26, seed=7, missing_prices=(
     days = pd.date_range(
         pd.Timestamp("2025-01-01", tz="UTC"), end.ceil("D"), freq="D", inclusive="left"
     )
-    hours_grid = pd.date_range(start - pd.Timedelta(days=5), end + pd.Timedelta(hours=2), freq="h")
+    hours_grid = pd.date_range(start - pd.Timedelta(days=10), end + pd.Timedelta(hours=2), freq="h")
     for j, symbol in enumerate(symbols):
         daily = 100 * np.exp(np.cumsum(rng.normal(0.0005 * (j % 5), 0.03, len(days))))
         frame = pd.DataFrame(
@@ -54,8 +54,9 @@ def make_world(tmp, start="2026-03-01", hours=96, n=26, seed=7, missing_prices=(
             index=pd.DatetimeIndex(days.as_unit("ms"), name="open_time"),
         )
         frame.to_parquet(dirs["spot_1d"] / f"{symbol}.parquet")
-        hourly = 50 * np.exp(np.cumsum(rng.normal(0, 0.004, len(hours_grid))))
-        perp = pd.DataFrame(
+        sigma = 0.002 + 0.0025 * (j % 5)
+        hourly = 50 * np.exp(np.cumsum(rng.normal(0, sigma, len(hours_grid))))
+        spot_1h = pd.DataFrame(
             {
                 "open": hourly,
                 "high": hourly * 1.002,
@@ -69,6 +70,8 @@ def make_world(tmp, start="2026-03-01", hours=96, n=26, seed=7, missing_prices=(
             },
             index=pd.DatetimeIndex(hours_grid.as_unit("ms"), name="open_time"),
         )
+        spot_1h.to_parquet(dirs["spot_1h"] / f"{symbol}.parquet")
+        perp = spot_1h.copy()
         for stamp in missing_prices:
             stamp = pd.Timestamp(stamp)
             stamp = stamp.tz_localize("UTC") if stamp.tzinfo is None else stamp

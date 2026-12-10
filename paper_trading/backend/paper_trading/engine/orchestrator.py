@@ -271,7 +271,11 @@ class Orchestrator:
         reports = [acq.sync_klines("spot_1d", sorted(self._daily_symbols()), end.floor("D"))]
         members = self.pipeline.membership(stamp.floor("D"))
         span = feature_span((stamp,))
-        spot_symbols = sorted(members.loc[members.date >= span.start.floor("D"), "symbol"].unique())
+        spot_listed = acq.exchange_symbols("spot")
+        spot_symbols = sorted(
+            set(members.loc[members.date >= span.start.floor("D"), "symbol"].unique())
+            | (set(self._held_symbols()) & spot_listed)
+        )
         reports.append(acq.sync_klines("spot_1h", spot_symbols, end, floor=span.start))
         perp_listed = acq.exchange_symbols("perp")
         today = set(members.loc[members.date == stamp.floor("D"), "symbol"])
@@ -436,8 +440,18 @@ class Orchestrator:
         prices = (
             self.reader.perp_closes(symbols, [stamp]).iloc[0] if symbols else pd.Series(dtype=float)
         )
+        vol_multipliers = (
+            self.reader.spot_vol_multipliers(stamp, symbols) if symbols else pd.Series(dtype=float)
+        )
         events = self.reader.funding_events(symbols, self.clock.now())
-        step = self.book.step(stamp, desired, prices, events, trade=kind != "CATCH_UP")
+        step = self.book.step(
+            stamp,
+            desired,
+            prices,
+            events,
+            vol_multipliers=vol_multipliers,
+            trade=kind != "CATCH_UP",
+        )
         timings["book"] = round(time.monotonic() - t0, 3)
 
         # 2. Compute features and model scores for origin `stamp`
@@ -473,13 +487,21 @@ class Orchestrator:
 
             next_row = stamp + HOUR
             next_capital = self.session.initial_capital * self.weights_on(conn, next_row)[0]
+            next_desired = self.portfolio.target_row(next_row)
+            next_symbols = list(dict.fromkeys(list(step.symbols) + list(next_desired.index)))
+            next_vol = (
+                self.reader.spot_vol_multipliers(next_row, next_symbols)
+                if next_symbols
+                else pd.Series(dtype=float)
+            )
             pending_orders, target_rows = build_pending_records(
                 sid,
                 next_row,
-                self.portfolio.target_row(next_row),
+                next_desired,
                 step,
                 next_capital,
                 self.clock.now(),
+                vol_multipliers=next_vol,
             )
             self.store.save_pending(conn, pending_orders, target_rows)
 

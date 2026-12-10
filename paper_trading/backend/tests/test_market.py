@@ -326,6 +326,12 @@ def test_as_of_guard_refuses_reads_past_the_clock(world):
     assert seen.notna().all().all()
     with pytest.raises(FutureReadError):
         reader.perp_closes(symbols, [now])  # closes at now + 1h: not yet observable
+    # spot vol multipliers for bar `stamp` read spot bars up to `stamp - 2h` (closes at `stamp - 1h`).
+    stamp_ok = now + pd.Timedelta(hours=1)
+    mult = reader.spot_vol_multipliers(stamp_ok, symbols)
+    assert len(mult) == len(symbols) and (mult > 0).all() and (mult != 1.0).any()
+    with pytest.raises(FutureReadError):
+        reader.spot_vol_multipliers(now + pd.Timedelta(hours=2), symbols)
     with pytest.raises(FutureReadError):
         market.metrics_snapshots(
             symbols[0], now - pd.Timedelta(hours=2), now + pd.Timedelta(minutes=5)

@@ -16,6 +16,9 @@ MAIN = DATA_ROOT
 WT = Path(os.environ.get("PT_REFERENCE_WORKTREE") or MAIN)
 F1 = WT / "artifacts/forward1"
 MONTHS = ["2026-09", "2026-10"]
+SPOT = [MAIN / "data/raw/xsec1/spot_1h", MAIN / "data/raw/holdout1/spot_1h"] + [
+    MAIN / f"data/raw/forward1/{m}/spot_1h" for m in MONTHS
+]
 PERP = (
     [MAIN / "data/raw/xsec2/klines", MAIN / "data/raw/holdout1/um_klines"]
     + [MAIN / f"data/raw/forward1/{m}/um_klines" for m in MONTHS]
@@ -103,6 +106,22 @@ def market(start=START):
         if rates is not None:
             funding[symbol] = rates
     return pd.DataFrame(prices, index=grid), funding
+
+
+@lru_cache(maxsize=2)
+def spot_market(start=START):
+    """Hourly spot closes on `[start - 170h, END)` across all archived spot pairs (for R3_VOL_CM)."""
+    lo = pd.Timestamp(start) - pd.Timedelta(hours=170)
+    grid = pd.date_range(lo, END, freq="h", inclusive="left", name="timestamp").as_unit("ns")
+    symbols = sorted({p.stem for d in SPOT if d.is_dir() for p in d.glob("*.parquet")})
+    closes = {}
+    for symbol in symbols:
+        bars = observations(SPOT, symbol, ["open", "high", "low", "close"], lo)
+        if bars is not None and len(bars):
+            bars = on_hourly_grid(bars, lo, END)
+            if bars is not None:
+                closes[symbol] = bars.close.reindex(grid)
+    return pd.DataFrame(closes, index=grid)
 
 
 def on_hourly_grid(bars, start, end):

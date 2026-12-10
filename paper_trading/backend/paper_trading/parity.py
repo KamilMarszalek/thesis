@@ -186,15 +186,17 @@ class EngineRun:
     ledger: pd.DataFrame  # index timestamp
 
 
-def run_engines(scored, prices, observations, start, end):
+def run_engines(scored, prices, observations, start, end, *, spot_closes=None):
     """The application's engines driven as the orchestrator drives them, one hour at a time.
 
     Cycle u books row u, adds the scores of u and finalizes origin u - 1 with the closes of
     u - 1 and u. `scored`: index timestamp; symbol, score, return_168h_rank. `prices`: closes by
-    symbol on the hourly grid [start - 73 h, end).
+    symbol on the hourly grid [start - 73 h, end). `spot_closes`: optional hourly spot closes for
+    causal `r - 2h` relative volatility multipliers.
     """
     from paper_trading.strategy.book import PaperBook
     from paper_trading.strategy.signals import PortfolioEngine, SignalEngine
+    from quant.execution import spot_vol_multipliers
     from quant.funding import ObservedFunding
 
     start, end = pd.Timestamp(start), pd.Timestamp(end)
@@ -210,8 +212,19 @@ def run_engines(scored, prices, observations, start, end):
             desired = portfolio.target_row(stamp)
             desired_rows[stamp] = desired
             symbols = sorted(set(book.symbols) | set(desired.index))
+            vol_mult = (
+                spot_vol_multipliers(spot_closes, pd.DatetimeIndex([stamp]), symbols).iloc[0]
+                if spot_closes is not None and symbols
+                else None
+            )
             rows.append(
-                book.step(stamp, desired, prices.reindex(columns=symbols).loc[stamp], events).row
+                book.step(
+                    stamp,
+                    desired,
+                    prices.reindex(columns=symbols).loc[stamp],
+                    events,
+                    vol_multipliers=vol_mult,
+                ).row
             )
         if stamp in groups:
             signals.add_scores(stamp, groups[stamp])
@@ -354,13 +367,14 @@ def stage_p3_p4(ref, start=None, end=None):
     scored = ref.scored_tcn()
     scored = scored[(scored.index >= start - WARMUP) & (scored.index < end)]
     prices, rates = ref.market(start - WARMUP)
+    spot_closes = ref.spot_market(start)
     signal_parts, ledger_parts, sessions, runs = [], [], [], []
     target_diff = 0.0
     for first, last in _session_bounds(start, end):
         t1 = time.monotonic()
         part = scored[(scored.index >= first - WARMUP) & (scored.index < last)]
-        batch = batch_reference.run(part, prices, rates, first, last)
-        engines = run_engines(part, prices, rates, first, last)
+        batch = batch_reference.run(part, prices, rates, first, last, spot_closes=spot_closes)
+        engines = run_engines(part, prices, rates, first, last, spot_closes=spot_closes)
         signals = compare_blended(engines.blended, batch.blended)
         session_diff = 0.0
         for stamp, desired in engines.desired.items():
@@ -408,7 +422,7 @@ def stage_p3_p4(ref, start=None, end=None):
         pd.concat([r.ledger for r in runs]),
     )
     # V1 is one continuous run: compare it with the batch over one session (== the engines by P3/P4)
-    continuous = batch_reference.run(scored, prices, rates, start, end)
+    continuous = batch_reference.run(scored, prices, rates, start, end, spot_closes=spot_closes)
     v1 = _versus_v1(ref, EngineRun(continuous.blended, {}, continuous.ledger), start, end)
     scope = f"{start} .. {end}, every hour, {len(sessions)} monthly sessions (each starts flat after a 73 h warm-up)"
     return {
@@ -446,9 +460,11 @@ def _versus_v1(ref, engines, start, end):
     common = engines.ledger.index.intersection(ledger.index)
     return dict(
         status="REPORTED",
-        criterion="V1 broke score ties by unstable-sort row order and held unpriced names; quant breaks "
-        "ties alphabetically and force-exits unpriced holdings at their last mark. Compared: the quant "
-        "batch over one continuous session [start, end), which P3/P4 show equal to the application's engines.",
+        criterion="V1 broke score ties by unstable-sort row order, held unpriced names, and used "
+        "unbanded 24x/yr rebalancing; quant breaks ties alphabetically, force-exits unpriced "
+        "holdings at their last mark, and executes C2_BAND_B05 (R3_VOL_CM causal vol-scaled "
+        "no-trade band k=0.5, 12x/yr turnover cap). Compared: the quant batch over one continuous "
+        "session [start, end), which P3/P4 show equal to the application's engines.",
         signals=compare_blended(
             engines.blended,
             blended[["timestamp", "symbol", "tcn_weight", "momentum_weight", "weight"]],
@@ -484,8 +500,11 @@ def stage_p5(ref, archive_db=None, model_db=None):
         ledger.index = pd.to_datetime(ledger.stamp, utc=True)
         end = ledger.index[-1] + HOUR
         prices, rates = ref.market(start - WARMUP)
+        spot_closes = ref.spot_market(start)
         scored = ref.scored_tcn()
-        batch = batch_reference.run(scored[scored.index < end], prices, rates, start, end)
+        batch = batch_reference.run(
+            scored[scored.index < end], prices, rates, start, end, spot_closes=spot_closes
+        )
         columns = compare_ledgers(ledger, batch.ledger, LEDGER_COLUMNS + COUNT_COLUMNS)
         equity = db.frame(
             "SELECT day, sleeve_a, sleeve_b, product, cumulative FROM equity_daily ORDER BY day"

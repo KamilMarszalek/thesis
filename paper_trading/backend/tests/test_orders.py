@@ -21,9 +21,11 @@ def test_classify_order_status_covers_all_discretionary_outcomes():
     assert classify_order_status(True, 0.1, 0.04, 0.0) == "PARTIAL"
 
 
-def test_build_book_records_handles_filled_partial_blocked_missed_and_forced_exit():
+def test_build_book_records_handles_filled_partial_blocked_missed_forced_and_in_band_hold():
     # Symbols represent:
-    # A: FILLED buy, B: PARTIAL sell, C: BLOCKED + FORCED_EXIT (unpriced held long), D: MISSED (catch-up)
+    # A: FILLED buy (band-adjusted gap == fill), B: PARTIAL sell,
+    # C: BLOCKED + FORCED_EXIT (unpriced held long), D: MISSED (catch-up),
+    # E: held inside no-trade band (desired != pre, but gap == 0 -> NO order emitted!)
     step = StepResult(
         stamp=STAMP,
         row={
@@ -35,24 +37,25 @@ def test_build_book_records_handles_filled_partial_blocked_missed_and_forced_exi
             "forced_traded": 0.05,
             "forced_exits": 1,
             "alpha": 0.5,
-            "gross": 0.3,
-            "net": 0.0,
+            "gross": 0.35,
+            "net": 0.05,
             "funding_complete": True,
             "net_return_complete": np.nan,
         },
-        symbols=["AAAUSDT", "BBBUSDT", "CCCUSDT", "DDDUSDT"],
-        desired=np.array([0.10, -0.10, 0.05, 0.08]),
-        pre=np.array([0.00, 0.00, 0.05, 0.00]),
-        forced=np.array([0.00, 0.00, -0.05, 0.00]),
-        fills=np.array([0.10, -0.04, 0.00, 0.00]),
-        blocked=np.array([0.00, 0.00, 0.05, 0.08]),
-        post=np.array([0.10, -0.04, 0.00, 0.00]),
-        quantity=np.array([0.01, -0.002, 0.0, 0.0]),
-        mark=np.array([10.0, 20.0, 50.0, 5.0]),
-        tradable=np.array([True, True, False, True]),
-        carried=np.array([0.0, 0.0, 0.05, 0.0]),
-        funding_by_symbol=np.array([0.0, 0.0, -0.0002, 0.0]),
-        funding_known=np.array([True, True, True, True]),
+        symbols=["AAAUSDT", "BBBUSDT", "CCCUSDT", "DDDUSDT", "EEEUSDT"],
+        desired=np.array([0.10, -0.10, 0.05, 0.08, 0.052]),
+        pre=np.array([0.00, 0.00, 0.05, 0.00, 0.050]),
+        forced=np.array([0.00, 0.00, -0.05, 0.00, 0.00]),
+        gap=np.array([0.06, -0.06, 0.00, 0.04, 0.00]),
+        fills=np.array([0.06, -0.04, 0.00, 0.00, 0.00]),
+        blocked=np.array([0.00, 0.00, 0.05, 0.04, 0.00]),
+        post=np.array([0.06, -0.04, 0.00, 0.00, 0.050]),
+        quantity=np.array([0.006, -0.002, 0.0, 0.0, 0.01]),
+        mark=np.array([10.0, 20.0, 50.0, 5.0, 5.0]),
+        tradable=np.array([True, True, False, True, True]),
+        carried=np.array([0.0, 0.0, 0.05, 0.0, 0.05]),
+        funding_by_symbol=np.array([0.0, 0.0, -0.0002, 0.0, 0.0001]),
+        funding_known=np.array([True, True, True, True, True]),
     )
     records = build_book_records(
         "S1", STAMP, step, capital=10_000.0, cost_rate=0.0015, started_at=NOW, now=NOW
@@ -64,10 +67,13 @@ def test_build_book_records_handles_filled_partial_blocked_missed_and_forced_exi
 
     by_id = {o["order_id"]: o for o in records.orders}
     assert by_id["S1:2026-03-01T10:00:00Z:AAAUSDT"]["status"] == "FILLED"
+    assert by_id["S1:2026-03-01T10:00:00Z:AAAUSDT"]["requested_notional"] == pytest.approx(600.0)
     assert by_id["S1:2026-03-01T10:00:00Z:BBBUSDT"]["status"] == "PARTIAL"
     assert by_id["S1:2026-03-01T10:00:00Z:CCCUSDT:FORCED_EXIT"]["status"] == "FORCED_EXIT"
     assert by_id["S1:2026-03-01T10:00:00Z:CCCUSDT"]["status"] == "BLOCKED"
     assert by_id["S1:2026-03-01T10:00:00Z:DDDUSDT"]["status"] == "MISSED"
+    # In-band hold on EEEUSDT must NOT emit any spurious order or trade!
+    assert "S1:2026-03-01T10:00:00Z:EEEUSDT" not in by_id
 
     trade_orders = {t["order_id"]: t for t in records.trades}
     assert set(trade_orders) == {
@@ -81,32 +87,43 @@ def test_build_book_records_handles_filled_partial_blocked_missed_and_forced_exi
     assert forced_trade["quantity"] == pytest.approx(-10.0)
     assert forced_trade["cost"] == pytest.approx(-0.75)
 
-    assert len(records.funding) == 1 and records.funding[0]["symbol"] == "CCCUSDT"
+    assert {f["symbol"] for f in records.funding} == {"CCCUSDT", "EEEUSDT"}
 
 
-def test_build_pending_records_emits_nonzero_gaps_and_targets():
+def test_build_pending_records_respects_no_trade_band_and_unbanded_exits():
     step = StepResult(
         stamp=STAMP,
         row={},
-        symbols=["AAAUSDT", "BBBUSDT"],
-        desired=np.zeros(2),
-        pre=np.zeros(2),
-        forced=np.zeros(2),
-        fills=np.zeros(2),
-        blocked=np.zeros(2),
-        post=np.array([0.10, -0.05]),
-        quantity=np.zeros(2),
-        mark=np.ones(2),
-        tradable=np.ones(2, dtype=bool),
-        carried=np.zeros(2),
-        funding_by_symbol=np.zeros(2),
-        funding_known=np.ones(2, dtype=bool),
+        symbols=["AAAUSDT", "BBBUSDT", "DDDUSDT"],
+        desired=np.zeros(3),
+        pre=np.zeros(3),
+        forced=np.zeros(3),
+        gap=np.zeros(3),
+        fills=np.zeros(3),
+        blocked=np.zeros(3),
+        post=np.array([0.10, -0.05, 0.08]),
+        quantity=np.zeros(3),
+        mark=np.ones(3),
+        tradable=np.ones(3, dtype=bool),
+        carried=np.zeros(3),
+        funding_by_symbol=np.zeros(3),
+        funding_known=np.ones(3, dtype=bool),
     )
-    desired = pd.Series(
-        {"AAAUSDT": 0.10, "CCCUSDT": 0.08}
-    )  # AAA unchanged, BBB exits to 0, CCC new
+    # Non-zero targets: AAA=0.10, DDD=0.10, CCC=0.10 -> mean_abs = 0.10, base band = 0.05.
+    # AAA: post=0.10 -> gap=0.
+    # DDD: post=0.08, |0.08 - 0.10| = 0.02 <= 0.05 -> held inside band -> NO pending order!
+    # BBB: post=-0.05, target=0.0 -> full exit (band=0.0!) -> BUY +500 USDT.
+    # CCC: post=0.00, target=0.10, rel_vol=1.0 -> edge=0.05 -> BUY +500 USDT.
+    desired = pd.Series({"AAAUSDT": 0.10, "DDDUSDT": 0.10, "CCCUSDT": 0.10})
+    vol_mult = pd.Series({"AAAUSDT": 1.0, "BBBUSDT": 5.0, "DDDUSDT": 1.0, "CCCUSDT": 1.0})
     orders, targets = build_pending_records(
-        "S1", STAMP + pd.Timedelta(hours=1), desired, step, 10_000.0, NOW
+        "S1",
+        STAMP + pd.Timedelta(hours=1),
+        desired,
+        step,
+        10_000.0,
+        NOW,
+        vol_multipliers=vol_mult,
     )
     by_symbol = {o["symbol"]: o for o in orders}
     assert set(by_symbol) == {"BBBUSDT", "CCCUSDT"}
@@ -115,6 +132,10 @@ def test_build_pending_records_emits_nonzero_gaps_and_targets():
     ] == pytest.approx(500.0)
     assert by_symbol["CCCUSDT"]["side"] == "BUY" and by_symbol["CCCUSDT"][
         "requested_notional"
-    ] == pytest.approx(800.0)
+    ] == pytest.approx(500.0)
     assert all(o["status"] == "PENDING" for o in orders)
-    assert {t["symbol"]: t["weight"] for t in targets} == {"AAAUSDT": 0.10, "CCCUSDT": 0.08}
+    assert {t["symbol"]: t["weight"] for t in targets} == {
+        "AAAUSDT": 0.10,
+        "DDDUSDT": 0.10,
+        "CCCUSDT": 0.10,
+    }

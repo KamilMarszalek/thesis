@@ -11,6 +11,7 @@ import pandas as pd
 
 from paper_trading.storage.db import iso
 from paper_trading.strategy.book import EPSILON
+from quant.execution import NO_TRADE_BAND_K, band_gap
 
 HOUR = pd.Timedelta(hours=1)
 
@@ -131,7 +132,7 @@ def build_book_records(session_id, stamp, step, capital, cost_rate, started_at, 
                 )
             )
 
-        gap = step.desired[j] - (step.pre[j] if step.tradable[j] else 0.0)
+        gap = step.gap[j] if step.tradable[j] else step.desired[j]
         fill = step.fills[j]
         if abs(gap) > EPSILON or abs(step.blocked[j]) > EPSILON:
             status = classify_order_status(step.tradable[j], gap, fill, step.blocked[j])
@@ -188,16 +189,34 @@ def build_book_records(session_id, stamp, step, capital, cost_rate, started_at, 
     )
 
 
-def build_pending_records(session_id, row_stamp, desired, step, capital, now):
-    """Build next-hour `PENDING` order rows and target weight rows at current marks."""
+def build_pending_records(
+    session_id,
+    row_stamp,
+    desired,
+    step,
+    capital,
+    now,
+    *,
+    vol_multipliers=None,
+    band_k=NO_TRADE_BAND_K,
+):
+    """Build next-hour `PENDING` order rows (band-adjusted) and target weight rows at current marks."""
     row_iso = iso(row_stamp)
     now_iso = iso(now)
     symbols = list(dict.fromkeys(list(step.symbols) + list(desired.index)))
     post = dict(zip(step.symbols, step.post, strict=True))
+    pre_arr = np.array([float(post.get(s, 0.0)) for s in symbols], dtype=float)
+    target_arr = np.array([float(desired.get(s, 0.0)) for s in symbols], dtype=float)
+    rel_vol = (
+        None
+        if vol_multipliers is None
+        else np.array([float(vol_multipliers.get(s, 1.0)) for s in symbols], dtype=float)
+    )
+    _, gaps = band_gap(
+        pre_arr, target_arr, np.ones(len(symbols), dtype=bool), rel_vol, band_k=band_k
+    )
     orders = []
-    for symbol in symbols:
-        target = float(desired.get(symbol, 0.0))
-        gap = target - float(post.get(symbol, 0.0))
+    for symbol, target, gap in zip(symbols, target_arr, gaps, strict=True):
         if abs(gap) <= EPSILON:
             continue
         orders.append(
@@ -208,8 +227,8 @@ def build_pending_records(session_id, row_stamp, desired, step, capital, now):
                 row_stamp=row_iso,
                 symbol=symbol,
                 side="BUY" if gap > 0 else "SELL",
-                target_weight=target,
-                requested_notional=gap * capital,
+                target_weight=float(target),
+                requested_notional=float(gap * capital),
                 filled_notional=None,
                 fill_price=None,
                 alpha=None,

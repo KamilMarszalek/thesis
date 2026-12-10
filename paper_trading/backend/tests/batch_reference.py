@@ -44,7 +44,7 @@ def _weights(target, stamps):
     return weights[keep]
 
 
-def run(scored, prices, observations, start, end):
+def run(scored, prices, observations, start, end, *, spot_closes=None):
     """Run the batch strategy on `[start, end)` given warm-up scores from `start - 73h`."""
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     anchor = start - WARMUP
@@ -77,7 +77,10 @@ def run(scored, prices, observations, start, end):
     symbols = sorted(set(desired.columns) | set(prices.columns))
     desired = desired.reindex(index=book_grid, columns=symbols, fill_value=0.0)
     ledger = replay_book(
-        desired, prices.reindex(index=book_grid, columns=symbols), ObservedFunding(observations)
+        desired,
+        prices.reindex(index=book_grid, columns=symbols),
+        ObservedFunding(observations),
+        spot_closes=spot_closes,
     )
     return BatchResult(
         blended_rows.sort_values(["timestamp", "symbol"], ignore_index=True), desired, ledger
