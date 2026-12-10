@@ -17,7 +17,7 @@ flowchart LR
     U --> F["quant.features\n13 cech spot + 9 makro (okna 24h)"]
     F --> TCN["quant.models.tcn\nTCNRankNet -> score"]
     TCN --> S["quant.signals\n72h persystencja + kwintyle\n50% TCN + 50% momentum 168h\n12 transz godzinowych"]
-    S --> E["quant.execution\nLimit obrotu 24x/rok,\nprowizja 15 bps, forced exits"]
+    S --> E["quant.execution\nPasmo R3_VOL_CM (k=0.5, r-2h),\nlimit obrotu 12x/rok, 15 bps, forced exits"]
     M --> FU["quant.funding\nObserwowane stawki funding"]
     FU --> E
     M --> TR["quant.signals.trend\nDzienny sleeve spot (top 10, vol 50%)"]
@@ -41,7 +41,7 @@ flowchart LR
 | `quant/signals/sizing.py` | Deterministyczny wybór kwintyli long/short (górne/dolne 20%, remisy alfabetycznie) i ważenie nóg (`0.5` gross każda) | `select_quintiles()`, `size_target()` |
 | `quant/signals/cross_sectional.py` | Kompletna ścieżka futures (sleeve A): finalizacja z cenami perp, wagi TCN, wagi tygodniowego momentum (`return_168h_rank`), blend 50/50 i uśrednienie 12 transz godzinowych | `prepare_futures()`, `tcn_weights()`, `momentum_weights()`, `blend_weights()`, `desired_book()` |
 | `quant/signals/trend.py` | Dzienny sleeve spot trend-following (sleeve B): top 10 par odświeżane co miesiąc, lookbacki 20/60/120d, skalowanie do 50% zmienności, pasmo rebalansu 2% | `DailyBars`, `signal_for_day()`, `apply_band()`, `replay()` |
-| `quant/execution.py` | Godzinowy krok wykonania z limitem obrotu (`24 / 8760` na godzinę), prowizją `0.0015` i przymusowym zamknięciem pozycji bez ceny + batchowy symulator `replay_book()` | `track_hour()`, `replay_book()` |
+| `quant/execution.py` | Godzinowy krok wykonania `C2_BAND_B05`: przyczynowe pasmo bez handlu `R3_VOL_CM` skalowane zmiennością spot `sigma_168h(r - 2h) / median_168h(r - 2h)` (`k = 0.5`, bez blokowania wyjść do zera), limit obrotu (`12 / 8760` na godzinę), prowizja `0.0015` i przymusowe zamknięcie pozycji bez ceny + batchowy symulator `replay_book()` | `spot_vol_multipliers()`, `band_gap()`, `track_hour()`, `replay_book()` |
 | `quant/funding.py` | Księgowanie zaobserwowanych rozliczeń fundingu w oknie świecy `(C_{u-1}, C_u]` i kontrola kompletności danych | `ObservedFunding` |
 | `quant/metrics.py` | Addytywna księgowość na stałym kapitale referencyjnym: krzywa equity, drawdown, risk halt, Sharpe, Sortino, zmienność | `hourly_to_daily()`, `product_daily()`, `equity_path()`, `summary_metrics()` |
 
