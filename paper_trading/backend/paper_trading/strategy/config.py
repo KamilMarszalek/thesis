@@ -11,10 +11,9 @@ import numpy as np
 import pandas as pd
 
 from paper_trading.model.contract import ModelContractError
-from quant.execution import (
-    HOURLY_TURNOVER_CAP,
+from quant.execution import HOURLY_TURNOVER_CAP, ONE_WAY_FEE
+from quant.no_trade_band import (
     NO_TRADE_BAND_K,
-    ONE_WAY_FEE,
     VOL_BAND_LAG_HOURS,
     VOL_BAND_MIN_PERIODS,
     VOL_BAND_WINDOW_HOURS,

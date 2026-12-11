@@ -12,6 +12,8 @@ import numpy as np
 import pandas as pd
 from paper_trading.settings import DATA_ROOT
 
+from quant.no_trade_band import VOL_BAND_LAG_HOURS, VOL_BAND_WINDOW_HOURS
+
 MAIN = DATA_ROOT
 WT = Path(os.environ.get("PT_REFERENCE_WORKTREE") or MAIN)
 F1 = WT / "artifacts/forward1"
@@ -110,8 +112,8 @@ def market(start=START):
 
 @lru_cache(maxsize=2)
 def spot_market(start=START):
-    """Hourly spot closes on `[start - 170h, END)` across all archived spot pairs (for R3_VOL_CM)."""
-    lo = pd.Timestamp(start) - pd.Timedelta(hours=170)
+    """Hourly spot closes across all archived spot pairs for volatility-scaled no-trade banding."""
+    lo = pd.Timestamp(start) - pd.Timedelta(hours=VOL_BAND_WINDOW_HOURS + VOL_BAND_LAG_HOURS)
     grid = pd.date_range(lo, END, freq="h", inclusive="left", name="timestamp").as_unit("ns")
     symbols = sorted({p.stem for d in SPOT if d.is_dir() for p in d.glob("*.parquet")})
     closes = {}

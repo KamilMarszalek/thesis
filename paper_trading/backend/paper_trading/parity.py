@@ -196,8 +196,8 @@ def run_engines(scored, prices, observations, start, end, *, spot_closes=None):
     """
     from paper_trading.strategy.book import PaperBook
     from paper_trading.strategy.signals import PortfolioEngine, SignalEngine
-    from quant.execution import spot_vol_multipliers
     from quant.funding import ObservedFunding
+    from quant.no_trade_band import spot_vol_multipliers
 
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     anchor = start - WARMUP
@@ -462,8 +462,8 @@ def _versus_v1(ref, engines, start, end):
         status="REPORTED",
         criterion="V1 broke score ties by unstable-sort row order, held unpriced names, and used "
         "unbanded 24x/yr rebalancing; quant breaks ties alphabetically, force-exits unpriced "
-        "holdings at their last mark, and executes C2_BAND_B05 (R3_VOL_CM causal vol-scaled "
-        "no-trade band k=0.5, 12x/yr turnover cap). Compared: the quant batch over one continuous "
+        "holdings at their last mark, and applies a causal volatility-scaled no-trade band "
+        "(k=0.5, 12x/yr turnover cap). Compared: the quant batch over one continuous "
         "session [start, end), which P3/P4 show equal to the application's engines.",
         signals=compare_blended(
             engines.blended,

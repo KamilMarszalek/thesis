@@ -1,22 +1,20 @@
-"""Tests for C2_BAND_B05 causal vol-band execution, turnover cap, and batch book replay."""
+"""Tests for causal volatility-scaled no-trade band, turnover cap, and batch book replay."""
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from quant.execution import (
-    HOURLY_TURNOVER_CAP,
+from quant import execution
+from quant.execution import HOURLY_TURNOVER_CAP, ONE_WAY_FEE, replay_book, track_hour
+from quant.funding import ObservedFunding
+from quant.no_trade_band import (
     NO_TRADE_BAND_K,
-    ONE_WAY_FEE,
     VOL_BAND_LAG_HOURS,
     VOL_BAND_MIN_PERIODS,
     VOL_BAND_WINDOW_HOURS,
     band_gap,
-    replay_book,
     spot_vol_multipliers,
-    track_hour,
 )
-from quant.funding import ObservedFunding
 
 HOUR = pd.Timedelta(hours=1)
 T0 = pd.Timestamp("2026-01-01", tz="UTC")
@@ -37,7 +35,7 @@ def _synthetic_spot_closes(
     return pd.DataFrame(data, index=grid)
 
 
-def test_c2_band_b05_production_constants():
+def test_production_execution_constants():
     assert HOURLY_TURNOVER_CAP == pytest.approx(12.0 / 8760.0, rel=0.0, abs=0.0)
     assert HOURLY_TURNOVER_CAP == (24.0 / 8760.0) * 0.5
     assert NO_TRADE_BAND_K == 0.5
@@ -45,6 +43,8 @@ def test_c2_band_b05_production_constants():
     assert VOL_BAND_MIN_PERIODS == 120
     assert VOL_BAND_LAG_HOURS == 2
     assert ONE_WAY_FEE == 0.0015
+    assert execution.band_gap is band_gap
+    assert execution.spot_vol_multipliers is spot_vol_multipliers
 
 
 def test_no_trade_band_holds_inside_band_and_trades_to_edge():
@@ -101,7 +101,7 @@ def test_track_hour_forces_exit_at_last_mark_outside_turnover_cap():
     )
 
 
-def test_legacy_unbanded_v0_main_mode_via_explicit_parameters():
+def test_unbanded_execution_when_band_k_is_zero():
     legacy_cap = 24 / 8760
     first = track_hour(
         np.zeros(2),
