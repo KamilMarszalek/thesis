@@ -6,8 +6,9 @@ import pytest
 from paper_trading.parity import run_engines
 from paper_trading.strategy.book import PaperBook
 
-from quant.execution import replay_book, spot_vol_multipliers
+from quant.execution import replay_book
 from quant.funding import ObservedFunding
+from quant.no_trade_band import spot_vol_multipliers
 from tests import batch_reference
 from tests.synthetic import make_world
 

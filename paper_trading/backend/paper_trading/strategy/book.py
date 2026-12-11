@@ -1,7 +1,7 @@
 """Stateful hourly paper-trading book backed by `quant.execution.track_hour` and `quant.funding`.
 
 Maintains an append-only symbol roster and serializable position state across restarts.
-Every step delegates mark-to-market P&L, forced exits of unpriced holdings, causal `R3_VOL_CM`
+Every step delegates mark-to-market P&L, forced exits of unpriced holdings, causal volatility-scaled
 no-trade banding, and turnover-capped rebalancing to `quant.execution.track_hour`, and books
 funding settlements in `(C_{u-1}, C_u]` via `ObservedFunding`.
 
@@ -15,12 +15,11 @@ import pandas as pd
 
 from quant.execution import (
     HOURLY_TURNOVER_CAP,
-    NO_TRADE_BAND_K,
     ONE_WAY_FEE,
-    band_gap,
     track_hour,
 )
 from quant.funding import COMPLETE
+from quant.no_trade_band import NO_TRADE_BAND_K, band_gap
 
 EPSILON = 1e-12
 BUDGET = HOURLY_TURNOVER_CAP
@@ -135,14 +134,22 @@ class PaperBook:
             tradable, current, np.where(np.isfinite(self.last), self.last, 0.0)
         )
         held = np.where(tradable, self.quantity * current, 0.0)
-        hour = track_hour(self.quantity, self.last, desired if trade else held, current, rel_vol)
+        hour = track_hour(
+            self.quantity,
+            self.last,
+            desired if trade else held,
+            current,
+            rel_vol,
+            band_k=self.band_k,
+            hourly_turnover_cap=self.budget,
+        )
         post = hour.post
         if trade:
             gap = hour.gap
             blocked = np.where(tradable, 0.0, desired)
             desired_turnover = hour.desired_turnover
         else:
-            _, gap = band_gap(held, desired, tradable, rel_vol)
+            _, gap = band_gap(held, desired, tradable, rel_vol, band_k=self.band_k)
             blocked = np.where(tradable, gap, desired)
             desired_turnover = float(np.abs(gap).sum())
         traded = hour.turnover

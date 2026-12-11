@@ -18,6 +18,7 @@ MODULES = (
     "quant.signals.sizing",
     "quant.signals.cross_sectional",
     "quant.signals.trend",
+    "quant.no_trade_band",
     "quant.execution",
     "quant.funding",
     "quant.metrics",

@@ -338,3 +338,43 @@ def test_as_of_guard_refuses_reads_past_the_clock(world):
         )
     unguarded = MarketReader(DirectoryMarketData(world.settings.archives))
     assert unguarded.perp_closes(symbols, [now]).shape == (1, 3)  # no guard outside replay/tests
+
+
+def test_market_reader_masks_malformed_ohlc_and_reloads_live_updates(tmp_path):
+    from paper_trading.market.reader import MarketReader
+    from paper_trading.market.sources import DirectoryMarketData
+
+    archive_spot = tmp_path / "archive_spot"
+    live_dir = tmp_path / "live"
+    live_spot = live_dir / "spot_1h"
+    archive_spot.mkdir(parents=True)
+    live_spot.mkdir(parents=True)
+
+    stamps = pd.date_range("2026-11-01", periods=3, freq="h", tz="UTC").as_unit("ms")
+    pd.DataFrame(
+        {
+            "open": [10.0, -1.0, 12.0],
+            "high": [11.0, 11.0, 13.0],
+            "low": [9.0, 9.0, 11.0],
+            "close": [10.5, 10.5, 12.5],
+        },
+        index=pd.DatetimeIndex(stamps, name="open_time"),
+    ).to_parquet(archive_spot / "AAAUSDT.parquet")
+
+    archives = ArchiveSources(
+        spot_1d=[], spot_1h=[str(archive_spot)], perp_1h=[], funding=[], metrics=[]
+    )
+    reader = MarketReader(DirectoryMarketData(archives, live_dir=live_dir))
+    first = reader.spot_closes([stamps[2], stamps[0], stamps[1]], symbols=["AAAUSDT"])
+    assert first.loc[stamps[0], "AAAUSDT"] == pytest.approx(10.5)
+    assert np.isnan(first.loc[stamps[1], "AAAUSDT"])  # non-positive open masks entire bar
+    assert first.loc[stamps[2], "AAAUSDT"] == pytest.approx(12.5)
+
+    # New hour added in live store is picked up automatically via mtime invalidation.
+    extra = stamps[-1] + pd.Timedelta(hours=1)
+    pd.DataFrame(
+        {"open": [13.0], "high": [14.0], "low": [12.0], "close": [13.5]},
+        index=pd.DatetimeIndex([extra], name="open_time"),
+    ).to_parquet(live_spot / "AAAUSDT.parquet")
+    updated = reader.spot_closes([extra], symbols=["AAAUSDT"])
+    assert updated.loc[extra, "AAAUSDT"] == pytest.approx(13.5)

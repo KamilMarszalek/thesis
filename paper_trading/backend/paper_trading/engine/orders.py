@@ -11,7 +11,7 @@ import pandas as pd
 
 from paper_trading.storage.db import iso
 from paper_trading.strategy.book import EPSILON
-from quant.execution import NO_TRADE_BAND_K, band_gap
+from quant.no_trade_band import NO_TRADE_BAND_K, band_gap
 
 HOUR = pd.Timedelta(hours=1)
 

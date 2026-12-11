@@ -11,47 +11,34 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from quant.execution import (
-    VOL_BAND_LAG_HOURS,
-    VOL_BAND_WINDOW_HOURS,
-)
-from quant.execution import (
-    spot_vol_multipliers as compute_spot_vol_multipliers,
-)
 from quant.funding import ObservedFunding
+from quant.no_trade_band import VOL_BAND_LAG_HOURS, VOL_BAND_WINDOW_HOURS
+from quant.no_trade_band import spot_vol_multipliers as compute_spot_vol_multipliers
+
+OHLC_COLUMNS = ["open", "high", "low", "close"]
 
 
-class _Cached:
-    def __init__(self, columns):
+def _extract_clean_closes(frame):
+    """Return sorted `(ts_ns, close)` arrays with malformed OHLC rows masked to NaN."""
+    ts_ns = pd.DatetimeIndex(frame.index).as_unit("ns").asi8
+    ohlc = frame[OHLC_COLUMNS].to_numpy(dtype=np.float64)
+    bad = (~np.isfinite(ohlc) | (ohlc <= 0.0)).any(axis=1)
+    close = np.where(bad, np.nan, ohlc[:, 3])
+    return ts_ns, close
+
+
+def _normalize_ns_frame(frame):
+    # One time unit for every lookup: a ms index probed with ns stamps falls back to a slow object path.
+    frame.index = frame.index.as_unit("ns")
+    return frame
+
+
+class _SymbolCache:
+    """Thread-safe per-symbol Parquet cache invalidated when any source file mtime changes."""
+
+    def __init__(self, columns, transform):
         self.columns = columns
-        self.frames = {}
-        self.lock = threading.Lock()
-
-    def get(self, symbol, paths):
-        key = tuple((str(p), p.stat().st_mtime_ns) for p in paths if p.is_file())
-        with self.lock:
-            hit = self.frames.get(symbol)
-            if hit is not None and hit[0] == key:
-                return hit[1]
-        parts = [pd.read_parquet(Path(p), columns=self.columns) for p, _ in key]
-        if parts:
-            frame = pd.concat(parts)
-            frame = frame[~frame.index.duplicated(keep="first")].sort_index(kind="stable")
-            # One time unit for every lookup: a ms index probed with ns stamps falls back to a slow object path.
-            frame.index = frame.index.as_unit("ns")
-        else:
-            frame = None
-        with self.lock:
-            self.frames[symbol] = (key, frame)
-        return frame
-
-
-class _CachedCloses:
-    """Per-symbol clean positive OHLC close cache stored as sorted `(ts_ns, close)` arrays."""
-
-    COLUMNS = ["open", "high", "low", "close"]
-
-    def __init__(self):
+        self.transform = transform
         self.entries = {}
         self.lock = threading.Lock()
 
@@ -66,25 +53,21 @@ class _CachedCloses:
             hit = self.entries.get(symbol)
             if hit is not None and hit[0] == key:
                 return hit[1]
-        parts = [pd.read_parquet(Path(p), columns=self.COLUMNS) for p, _ in key]
+        parts = [pd.read_parquet(Path(p), columns=self.columns) for p, _ in key]
         if parts:
             frame = pd.concat(parts)
             frame = frame[~frame.index.duplicated(keep="first")].sort_index(kind="stable")
-            ts_ns = pd.DatetimeIndex(frame.index).as_unit("ns").asi8
-            ohlc = frame[self.COLUMNS].to_numpy(dtype=np.float64)
-            bad = (~np.isfinite(ohlc) | (ohlc <= 0.0)).any(axis=1)
-            close = np.where(bad, np.nan, ohlc[:, 3])
-            entry = (ts_ns, close)
+            value = self.transform(frame)
         else:
-            entry = None
+            value = None
         with self.lock:
-            self.entries[symbol] = (key, entry)
-        return entry
+            self.entries[symbol] = (key, value)
+        return value
 
 
 def _lookup_closes(entry, stamps_ns):
     ts_ns, close = entry
-    if not len(ts_ns) or ts_ns[-1] < stamps_ns[0] or ts_ns[0] > stamps_ns[-1]:
+    if not len(ts_ns) or ts_ns[-1] < stamps_ns.min() or ts_ns[0] > stamps_ns.max():
         return None
     pos = np.searchsorted(ts_ns, stamps_ns)
     in_bounds = pos < len(ts_ns)
@@ -100,9 +83,11 @@ def _lookup_closes(entry, stamps_ns):
 class MarketReader:
     def __init__(self, market):
         self.market = market
-        self._bars = _CachedCloses()
-        self._spot_bars = _CachedCloses()
-        self._funding = _Cached(["last_funding_rate", "funding_interval_hours"])
+        self._bars = _SymbolCache(OHLC_COLUMNS, _extract_clean_closes)
+        self._spot_bars = _SymbolCache(OHLC_COLUMNS, _extract_clean_closes)
+        self._funding = _SymbolCache(
+            ["last_funding_rate", "funding_interval_hours"], _normalize_ns_frame
+        )
         self._archive_spot_paths = None
 
     def _paths(self, dirs, symbol):
@@ -124,45 +109,21 @@ class MarketReader:
             self._archive_spot_paths = found
 
         if live_dir is None:
-            if symbols is None:
-                return {s: self._archive_spot_paths[s] for s in sorted(self._archive_spot_paths)}
-            return {s: self._archive_spot_paths.get(s, []) for s in symbols}
+            source = self._archive_spot_paths
+        else:
+            source = {s: list(ps) for s, ps in self._archive_spot_paths.items()}
+            if live_dir.is_dir():
+                for p in live_dir.glob("*.parquet"):
+                    source.setdefault(p.stem, []).append(p)
 
-        combined = {s: list(ps) for s, ps in self._archive_spot_paths.items()}
-        if live_dir.is_dir():
-            for p in live_dir.glob("*.parquet"):
-                combined.setdefault(p.stem, []).append(p)
         if symbols is None:
-            return {s: combined[s] for s in sorted(combined)}
-        return {s: combined.get(s, []) for s in symbols}
+            return {s: source[s] for s in sorted(source)}
+        return {s: source.get(s, []) for s in symbols}
 
-    def perp_closes(self, symbols, stamps):
-        """Close of perp candle per stamp (rows) and symbol (columns); NaN when absent or malformed."""
+    def _read_closes(self, cache, path_map, stamps):
         stamps = pd.DatetimeIndex(stamps).as_unit("ns")
         if len(stamps):
-            self.market.guard(stamps[-1] + pd.Timedelta(hours=1))
-        symbols = list(symbols)
-        if not len(stamps) or not symbols:
-            return pd.DataFrame(index=stamps, columns=symbols, dtype=float)
-        stamps_ns = stamps.asi8
-        dirs = self.market.perp_hourly_dirs()
-        check_mtime = self.market.live_dir is not None
-        out = {}
-        for symbol in symbols:
-            entry = self._bars.get(symbol, self._paths(dirs, symbol), check_mtime=check_mtime)
-            if entry is None:
-                continue
-            vals = _lookup_closes(entry, stamps_ns)
-            if vals is not None:
-                out[symbol] = vals
-        return pd.DataFrame(out, index=stamps, columns=symbols, dtype=float)
-
-    def spot_closes(self, stamps, symbols=None):
-        """Close of spot 1h candle per stamp (rows) and symbol (columns); NaN when absent or malformed."""
-        stamps = pd.DatetimeIndex(stamps).as_unit("ns")
-        if len(stamps):
-            self.market.guard(stamps[-1] + pd.Timedelta(hours=1))
-        path_map = self._spot_symbol_paths(symbols)
+            self.market.guard(stamps.max() + pd.Timedelta(hours=1))
         names = list(path_map)
         if not len(stamps) or not names:
             return pd.DataFrame(index=stamps, columns=names, dtype=float)
@@ -172,13 +133,23 @@ class MarketReader:
         for symbol, paths in path_map.items():
             if not paths:
                 continue
-            entry = self._spot_bars.get(symbol, paths, check_mtime=check_mtime)
+            entry = cache.get(symbol, paths, check_mtime=check_mtime)
             if entry is None:
                 continue
             vals = _lookup_closes(entry, stamps_ns)
             if vals is not None:
                 out[symbol] = vals
         return pd.DataFrame(out, index=stamps, columns=names, dtype=float)
+
+    def perp_closes(self, symbols, stamps):
+        """Close of perp candle per stamp (rows) and symbol (columns); NaN when absent or malformed."""
+        dirs = self.market.perp_hourly_dirs()
+        path_map = {symbol: self._paths(dirs, symbol) for symbol in symbols}
+        return self._read_closes(self._bars, path_map, stamps)
+
+    def spot_closes(self, stamps, symbols=None):
+        """Close of spot 1h candle per stamp (rows) and symbol (columns); NaN when absent or malformed."""
+        return self._read_closes(self._spot_bars, self._spot_symbol_paths(symbols), stamps)
 
     def spot_vol_multipliers(self, stamp, symbols):
         """Causal `r - 2h` relative spot volatility multipliers for book bar `stamp`."""
@@ -195,9 +166,14 @@ class MarketReader:
     def funding_events(self, symbols, known_at):
         """Observed funding settlements with calc_time <= known_at."""
         known_at = pd.Timestamp(known_at)
+        check_mtime = self.market.live_dir is not None
         observations = {}
         for symbol in symbols:
-            frame = self._funding.get(symbol, self._paths(self.market.funding_dirs(), symbol))
+            frame = self._funding.get(
+                symbol,
+                self._paths(self.market.funding_dirs(), symbol),
+                check_mtime=check_mtime,
+            )
             if frame is None:
                 continue
             frame = frame.loc[frame.index <= known_at]
