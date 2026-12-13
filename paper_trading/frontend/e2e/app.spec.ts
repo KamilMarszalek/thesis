@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import type { components } from '../src/api/schema'
+
 // The e2e backend replays 60 hours of a synthetic market from 2026-03-01 00:00 UTC
 // (26 assets S00USDT..S25USDT) and serves it read-only at a frozen clock (+5 min), marked as demo data.
 
@@ -64,10 +66,14 @@ test('performance: ratios stay empty before 30 days, never zero', async ({ page 
   await expect(days.getByRole('cell')).toHaveText(['Days', '2', '2', '2'])
 })
 
-test('model and system: package identity, 22 features, recent cycles, event log', async ({ page }) => {
+test('model and system: package identity, input shape, recent cycles, event log', async ({ page, request }) => {
+  const response = await request.get('/api/v1/model')
+  await expect(response).toBeOK()
+  const { data: model }: components['schemas']['Envelope_ModelInfo_'] = await response.json()
+
   await page.goto('/system')
-  await expect(page.getByTestId('model-id')).toHaveText('TCN_L24_REPAIRED_FINAL_PRE2026 v1.0.0')
-  await expect(page.getByText('24 hours × 22 features')).toBeVisible()
+  await expect(page.getByTestId('model-id')).toHaveText(`${model.model_id} v${model.model_version}`)
+  await expect(page.getByText(`${model.sequence_length} hours × ${model.num_features} features`)).toBeVisible()
   await expect(page.getByText('untrained, for tests only')).toHaveCount(0) // the real package is not a test model
   await expect(page.getByRole('list', { name: 'Last 48 hourly cycles' }).getByRole('listitem')).toHaveCount(48)
   await expect(page.getByRole('table', { name: 'Event log' }).getByRole('row').nth(1)).toBeVisible()
