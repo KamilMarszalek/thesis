@@ -27,7 +27,7 @@ export function Performance() {
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle>Summary</CardTitle><CardNote>closed UTC days; ratios after 30 days</CardNote></CardHeader>
+          <CardHeader><CardTitle>Paper trading session</CardTitle><CardNote>closed UTC days; fixed reference capital; ratios after 30 days</CardNote></CardHeader>
           <CardContent>
             <QueryState query={perf} what="performance">
               {({ data: p }) => (
@@ -57,10 +57,18 @@ export function Performance() {
                   <p className="mt-3 text-xs text-muted-foreground">
                     TCN sleeve: trading costs {usdt(p.costs_usdt)}, funding {usdt(p.funding_usdt)}, turnover {pct(p.turnover, 0, false)}.
                   </p>
-                  {typeof p.reference.product_cumulative === 'number' && (
+                  {typeof p.reference.product_cumulative === 'number' ? (
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Backtest for reference ({String(p.reference.period)}, {String(p.reference.days)} days): total {pct(p.reference.product_cumulative as number)},
+                      Historical strategy backtest ({String(p.reference.period)}, {String(p.reference.days)} days, single checkpoint,{' '}
+                      {String(p.reference.cost_one_way_bps ?? 15)} bps one-way, fixed reference capital): total {pct(p.reference.product_cumulative as number)}
+                      {typeof p.reference.product_sharpe === 'number' && typeof p.reference.product_max_drawdown === 'number'
+                        ? ` (Sharpe ${num(p.reference.product_sharpe as number)}, MDD ${pct(p.reference.product_max_drawdown as number)})`
+                        : ''},{' '}
                       TCN {pct(p.reference.sleeve_a_cumulative as number)}, trend {pct(p.reference.sleeve_b_cumulative as number)}.
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Historical strategy backtest reference is unavailable for this model package.
                     </p>
                   )}
                 </>

@@ -6,6 +6,7 @@ while data is late, and after the deadline runs the cycle as CATCH_UP (no fills)
 overlap: they run one at a time on this single thread.
 """
 
+import json
 import logging
 import os
 import threading
@@ -221,29 +222,11 @@ class Runtime:
 
     def reference_summary(self):
         if self._reference is None:
-            from paper_trading.settings import DATA_ROOT
-
-            path = DATA_ROOT / "artifacts/TCN_L24_CAUSAL_EXECUTION_V1/daily_equity.csv"
-            ref = {
-                "variant": "TCN_L24_CAUSAL_EXECUTION_V1",
-                "period": "2026-01-01 .. 2026-10-31 (backtest/replay, not live)",
-            }
+            path = self._package().root / "reference_performance.json"
             if path.is_file():
-                eq = pd.read_csv(
-                    path,
-                    usecols=[
-                        "causal_tcn_sleeve_observed",
-                        "causal_tcn_product_observed",
-                        "B_trend",
-                    ],
-                )
-                ref.update(
-                    sleeve_a_cumulative=float(eq.causal_tcn_sleeve_observed.sum()),
-                    sleeve_b_cumulative=float(eq.B_trend.sum()),
-                    product_cumulative=float(eq.causal_tcn_product_observed.sum()),
-                    days=int(len(eq)),
-                )
-            self._reference = ref
+                self._reference = json.loads(path.read_text(encoding="utf-8"))
+            else:
+                self._reference = {"available": False}
         return self._reference
 
     # ------------------------------------------------------------------ live loop

@@ -40,6 +40,31 @@ describe('Performance', () => {
     const cumulative = within(table).getByText('Total return').closest('tr')!
     expect(within(cumulative).getAllByRole('cell').slice(1).map((c) => c.textContent)).toEqual(['+1.23%', '+2.00%', '—'])
     expect(screen.getByText(/trading costs -12\.50 USDT, funding -3\.25 USDT/)).toBeInTheDocument()
+    expect(screen.getByText(/Historical strategy backtest reference is unavailable/)).toBeInTheDocument()
+  })
+
+  it('shows the historical strategy backtest reference when available', async () => {
+    mockApi({
+      ...base,
+      '/api/v1/performance': {
+        meta: META,
+        data: {
+          product: metrics(), sleeve_a: metrics(), sleeve_b: metrics(),
+          costs_usdt: -5, funding_usdt: -1, turnover: 1.0, hours: 24, funding_complete_hours: 24,
+          reference: {
+            available: true, period: '2026-01-01 .. 2026-10-31', days: 304, cost_one_way_bps: 15,
+            product_cumulative: 0.14265, sleeve_a_cumulative: 0.17119, sleeve_b_cumulative: 0.08483,
+            product_sharpe: 2.12, product_max_drawdown: -0.0407,
+          },
+        },
+      },
+      '/api/v1/performance/equity': { meta: META, data: { daily: [], hourly: [] } },
+      '/api/v1/performance/drawdown': { meta: META, data: [] },
+      '/api/v1/performance/costs': { meta: META, data: { daily: [], total_cost_usdt: -5, total_funding_usdt: -1 } },
+    })
+    renderWithApi(<App />, '/performance')
+    expect(await screen.findByText(/Historical strategy backtest \(2026-01-01 \.\. 2026-10-31, 304 days/)).toBeInTheDocument()
+    expect(screen.getByText(/Sharpe 2\.12, MDD -4\.07%/)).toBeInTheDocument()
   })
 })
 
