@@ -40,7 +40,7 @@ jobs:
         run: uv run ruff check quant tests paper_trading/backend
 
       - name: Type check
-        run: uv run ty check quant
+        run: uv run ty check quant tests
 
   quant-tests:
     name: Quant Core Tests
@@ -90,6 +90,9 @@ jobs:
 
       - name: Install backend dependencies
         run: uv sync --locked --dev
+
+      - name: Type check
+        run: uv run ty check paper_trading tests
 
       - name: Verify shared production code imports
         run: uv run python -m paper_trading shared-code
