@@ -83,7 +83,7 @@ class Runtime:
         )
         self.stop_event = threading.Event()
         self.thread = None
-        self.orchestrator = None
+        self.orchestrator: Orchestrator | None = None
         self._state = "INITIALIZING"
         self._reason = "starting"
         self.lock = None
@@ -246,7 +246,7 @@ class Runtime:
         if self.lock:
             self.lock.release()
 
-    def build_orchestrator(self):
+    def build_orchestrator(self) -> Orchestrator:
         settings = self.settings
         store = LiveStore(settings.market_dir)
         market = DirectoryMarketData(settings.archives, live_dir=settings.market_dir)
@@ -311,7 +311,7 @@ class Runtime:
                 failures = 0
             except Exception as error:
                 failures += 1
-                self._record_failure(stamp, kind, error)
+                self._record_failure(orch, stamp, kind, error)
                 if failures >= MAX_CONSECUTIVE_FAILURES:
                     orch.set_state(
                         "ERROR",
@@ -345,8 +345,7 @@ class Runtime:
             else:
                 orch.set_state("RUNNING", f"cycle {iso(stamp)} completed ({result.get('reason')})")
 
-    def _record_failure(self, stamp, kind, error):
-        orch = self.orchestrator
+    def _record_failure(self, orch: Orchestrator, stamp, kind, error):
         log.exception("Cycle %s failed", stamp)
         try:
             with orch.db.transaction() as conn:
@@ -354,8 +353,8 @@ class Runtime:
                     "INSERT OR REPLACE INTO cycles (cycle_id, session_id, stamp, kind, status, started_at, finished_at, error)"
                     " VALUES (?,?,?,?,?,?,?,?)",
                     (
-                        f"{orch.session.session_id}:{iso(stamp)}:FAILED:{iso(self.clock.now())}",
-                        orch.session.session_id,
+                        f"{orch.current.session_id}:{iso(stamp)}:FAILED:{iso(self.clock.now())}",
+                        orch.current.session_id,
                         iso(stamp),
                         kind,
                         "FAILED",

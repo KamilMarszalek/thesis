@@ -9,6 +9,7 @@ Units: all quantities and notionals are fractions of the sleeve's unit reference
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -19,6 +20,7 @@ from quant.execution import (
     track_hour,
 )
 from quant.funding import COMPLETE
+from quant.nat import not_nat
 from quant.no_trade_band import NO_TRADE_BAND_K, band_gap
 
 EPSILON = 1e-12
@@ -28,7 +30,7 @@ BUDGET = HOURLY_TURNOVER_CAP
 @dataclass
 class StepResult:
     stamp: pd.Timestamp
-    row: dict  # ledger row
+    row: dict[str, Any]  # ledger row
     symbols: list
     desired: np.ndarray
     pre: np.ndarray  # carried quantity at this step's mark, before forced exits and trades
@@ -106,7 +108,9 @@ class PaperBook:
         book.quantity = np.asarray(state["quantity"], dtype=float)
         book.last = np.asarray([np.nan if v is None else v for v in state["last"]], dtype=float)
         book.steps = int(state["steps"])
-        book.last_stamp = None if state["last_stamp"] is None else pd.Timestamp(state["last_stamp"])
+        book.last_stamp = (
+            None if state["last_stamp"] is None else not_nat(pd.Timestamp(state["last_stamp"]))
+        )
         return book
 
     # ---------------------------------------------------------------- one hour
@@ -116,7 +120,7 @@ class PaperBook:
         When `trade=False` (catch-up cycle after deadline), priced positions are marked and held
         while unpriced holdings are still force-exited.
         """
-        stamp = pd.Timestamp(stamp)
+        stamp = not_nat(pd.Timestamp(stamp))
         if self.last_stamp is not None and stamp != self.last_stamp + pd.Timedelta(hours=1):
             raise ValueError(f"Book step {stamp} does not follow {self.last_stamp}")
         self.register([s for s in desired.index if s not in self.index])
@@ -153,7 +157,7 @@ class PaperBook:
             blocked = np.where(tradable, gap, desired)
             desired_turnover = float(np.abs(gap).sum())
         traded = hour.turnover
-        row = dict(
+        row: dict[str, Any] = dict(
             timestamp=stamp,
             price=hour.price_pnl,
             funding=0.0,

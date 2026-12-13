@@ -15,8 +15,10 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-HOUR = pd.Timedelta(hours=1)
-DAY = pd.Timedelta(days=1)
+from quant.nat import not_nat
+
+HOUR = not_nat(pd.Timedelta(hours=1))
+DAY = not_nat(pd.Timedelta(days=1))
 WARMUP_HOURS = 910
 SEQUENCE_LENGTH = 24
 MACRO_LAG_HOURS = 48

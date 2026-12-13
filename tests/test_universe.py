@@ -2,6 +2,7 @@
 
 import pandas as pd
 
+from quant.nat import not_nat
 from quant.universe import DAY, EXCLUDED_BASES, mechanical_exclusion, membership
 
 
@@ -11,7 +12,7 @@ def _daily(symbol: str, first_day: pd.Timestamp, days: int, volume: float) -> pd
 
 
 def test_membership_applies_liquidity_age_static_and_causal_leveraged_rules():
-    start = pd.Timestamp("2025-01-01", tz="UTC")
+    start = not_nat(pd.Timestamp("2025-01-01", tz="UTC"))
     daily = pd.concat(
         [
             _daily("AAAUSDT", start, 200, 6e6),

@@ -16,10 +16,11 @@ from pathlib import Path
 import pandas as pd
 
 from paper_trading.market.binance import PERP, SPOT, BinanceError
+from quant.nat import not_nat
 
 log = logging.getLogger(__name__)
-HOUR = pd.Timedelta(hours=1)
-DAY = pd.Timedelta(days=1)
+HOUR = not_nat(pd.Timedelta(hours=1))
+DAY = not_nat(pd.Timedelta(days=1))
 DEFAULT_FUNDING_INTERVAL_HOURS = 8.0
 REGIME_SYMBOLS = ("BTCUSDT", "ETHUSDT")
 

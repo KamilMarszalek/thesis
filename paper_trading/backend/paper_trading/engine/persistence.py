@@ -11,8 +11,9 @@ import pandas as pd
 from paper_trading.engine.orders import num_or_none
 from paper_trading.storage.db import dumps, insert_many, iso
 from paper_trading.strategy.prediction import SCORE
+from quant.nat import not_nat
 
-DAY = pd.Timedelta(days=1)
+DAY = not_nat(pd.Timedelta(days=1))
 
 
 class SessionStore:

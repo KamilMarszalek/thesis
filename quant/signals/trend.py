@@ -16,12 +16,13 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from quant.nat import not_nat
 from quant.signals.persistence import utc_stamp, validate_wide
 from quant.universe import EXCLUDED_BASES, LEVERAGED_PAIRS
 
 TCN_SLEEVE_WEIGHT = 0.669608
 TREND_SLEEVE_WEIGHT = 0.330392
-DAY = pd.Timedelta(days=1)
+DAY = not_nat(pd.Timedelta(days=1))
 
 _TOP_N = 10
 _BAND = 0.02

@@ -14,10 +14,11 @@ from paper_trading.market.bars import load_daily, read_bars
 from paper_trading.market.sources import metrics_hourly
 from paper_trading.model.contract import ModelContractError
 from quant import features as qf
+from quant.nat import not_nat
 from quant.universe import membership
 
-HOUR = pd.Timedelta(hours=1)
-DAY = pd.Timedelta(days=1)
+HOUR = not_nat(pd.Timedelta(hours=1))
+DAY = not_nat(pd.Timedelta(days=1))
 PIPELINE = ("tcn_cross_sectional", "1.0")
 FEATURES = list(qf.FEATURES)
 SEQUENCE_LENGTH = qf.SEQUENCE_LENGTH
@@ -76,7 +77,7 @@ class FeaturePipeline:
     # ------------------------------------------------------------------ universe
     def daily(self, end_day):
         """Daily spot bars (all symbols) with `date < end_day`."""
-        end_day = pd.Timestamp(end_day).floor("D")
+        end_day = not_nat(pd.Timestamp(end_day)).floor("D")
         if end_day not in self._daily_cache:
             self.market.guard(end_day)
             self._daily_cache = {end_day: load_daily(self.market.daily_dirs(), end_day)}
@@ -84,7 +85,7 @@ class FeaturePipeline:
 
     def membership(self, decision_day):
         """Point-in-time members for every day through `decision_day` (inclusive), from bars < it."""
-        decision_day = pd.Timestamp(decision_day).floor("D")
+        decision_day = not_nat(pd.Timestamp(decision_day)).floor("D")
         if decision_day not in self._membership_cache:
             self._membership_cache = {
                 decision_day: membership(self.daily(decision_day), decision_day)
@@ -93,9 +94,9 @@ class FeaturePipeline:
 
     def universe(self, decision_day):
         members = self.membership(decision_day)
-        return members.loc[members.date == pd.Timestamp(decision_day).floor("D")].reset_index(
-            drop=True
-        )
+        return members.loc[
+            members.date == not_nat(pd.Timestamp(decision_day)).floor("D")
+        ].reset_index(drop=True)
 
     # ------------------------------------------------------------------ frames
     def frames(self, hours):

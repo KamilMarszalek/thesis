@@ -22,6 +22,7 @@ from paper_trading.clock import ReplayClock
 from paper_trading.engine.orchestrator import HOUR, Orchestrator
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.storage.db import Database
+from quant.nat import not_nat
 
 log = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ def run_replay(
     """Replay [start, end) into `db_path`. mode="demo" marks a session built on synthetic data."""
     if mode not in ("replay", "demo"):
         raise ValueError(mode)
-    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    start, end = not_nat(pd.Timestamp(start)), not_nat(pd.Timestamp(end))
     clock = ReplayClock(start)
     if Path(db_path).is_file():  # resuming: the replay clock continues where the session stopped
         row = (

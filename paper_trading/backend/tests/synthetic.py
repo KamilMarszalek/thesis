@@ -13,6 +13,8 @@ import numpy as np
 import pandas as pd
 from paper_trading.settings import ArchiveSources, Settings
 
+from quant.nat import not_nat
+
 
 @dataclass
 class World:
@@ -27,8 +29,8 @@ class World:
 def make_world(tmp, start="2026-03-01", hours=96, n=26, seed=7, missing_prices=()):
     rng = np.random.default_rng(seed)
     root = Path(tmp)
-    start = pd.Timestamp(start, tz="UTC")
-    end = start + pd.Timedelta(hours=hours)
+    start = not_nat(pd.Timestamp(start, tz="UTC"))
+    end = start + not_nat(pd.Timedelta(hours=hours))
     symbols = [f"S{i:02d}USDT" for i in range(n)]
     dirs = {k: root / k for k in ("spot_1d", "spot_1h", "perp_1h", "funding", "metrics")}
     for d in dirs.values():

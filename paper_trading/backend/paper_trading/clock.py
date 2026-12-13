@@ -6,7 +6,9 @@ from typing import Protocol
 
 import pandas as pd
 
-HOUR = pd.Timedelta(hours=1)
+from quant.nat import not_nat
+
+HOUR = not_nat(pd.Timedelta(hours=1))
 
 
 def utc(value):

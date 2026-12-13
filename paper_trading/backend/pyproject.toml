@@ -20,6 +20,7 @@ dependencies = [
 dev = [
     "pytest>=8.0.0",
     "httpx>=0.28",
+    "ty>=1.4.0",
 ]
 
 # CPU-only torch: inference does not need a GPU. The CPU index keeps the image small.
@@ -33,6 +34,11 @@ torch = [{ index = "pytorch-cpu" }]
 
 [tool.uv]
 package = false
+
+[tool.ty.environment]
+python-version = "3.14"
+# `quant` (repository root) is imported in place, as pytest's `pythonpath` does.
+extra-paths = ["../.."]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

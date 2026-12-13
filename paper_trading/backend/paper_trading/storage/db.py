@@ -8,6 +8,7 @@ per (session, stamp), which makes a repeated cycle a no-op instead of a duplicat
 import json
 import sqlite3
 import threading
+from collections.abc import Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -264,8 +265,8 @@ class Database:
         row = self.connect().execute(sql, params).fetchone()
         return dict(row) if row else None
 
-    def frame(self, sql, params=()):
-        return pd.read_sql_query(sql, self.connect(), params=params)
+    def frame(self, sql: str, params: Sequence[object] = ()) -> pd.DataFrame:
+        return pd.read_sql_query(sql, self.connect(), params=list(params))
 
 
 def insert_many(conn, table, rows, replace=False):

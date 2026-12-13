@@ -9,15 +9,16 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from paper_trading.market.bars import load_daily
+from quant.nat import not_nat
 from quant.signals import trend
 
-DAY = pd.Timedelta(days=1)
+DAY = not_nat(pd.Timedelta(days=1))
 
 
 @dataclass
 class TrendResult:
     daily: pd.DataFrame  # index date; net, gross, turnover
-    weights: dict = field(default_factory=dict)  # symbol -> weight after the last day
+    weights: dict[str, float] = field(default_factory=dict)  # symbol -> weight after the last day
     members: dict = field(default_factory=dict)  # symbol -> True for last reconstitution top-N
 
 
@@ -34,13 +35,13 @@ def panels(daily, history_start, end):
 
 class TrendEngine:
     def __init__(self, history_start):
-        self.history_start = pd.Timestamp(history_start)
+        self.history_start = not_nat(pd.Timestamp(history_start))
         if self.history_start.tzinfo is None:
             self.history_start = self.history_start.tz_localize("UTC")
 
     def run(self, daily, start, end):
         """Simulate days `[start, end)` using bars closed strictly before `end`."""
-        start, end = pd.Timestamp(start), pd.Timestamp(end)
+        start, end = not_nat(pd.Timestamp(start)), not_nat(pd.Timestamp(end))
         if end <= start:
             return TrendResult(pd.DataFrame(columns=["net", "gross", "turnover"], dtype=float))
         if len(daily) and daily.date.max() >= end:
@@ -50,7 +51,7 @@ class TrendEngine:
         result = trend.replay(panels(daily, self.history_start, end), start, end)
         frame = result.daily.copy()
         frame.index = pd.DatetimeIndex(frame.index, name="date")
-        weights = {s: float(w) for s, w in result.weights.items() if w != 0}
+        weights = {str(s): float(w) for s, w in result.weights.items() if w != 0}
         members = dict.fromkeys(result.signal.members, True) if result.signal is not None else {}
         return TrendResult(frame, weights, members)
 

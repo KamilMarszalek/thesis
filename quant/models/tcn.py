@@ -16,7 +16,7 @@ class TemporalResidualBlock(nn.Module):
 
     def __init__(
         self, channels: int, kernel_size: int = 3, dilation: int = 1, dropout: float = 0.1
-    ):
+    ) -> None:
         super().__init__()
         self.pad = (kernel_size - 1) * dilation
         self.conv1 = nn.Conv1d(channels, channels, kernel_size, dilation=dilation)
@@ -46,7 +46,7 @@ class TCNRankNet(nn.Module):
         sequence_length: int = 12,
         dilations: list[int] | None = None,
         dropout: float = 0.1,
-    ):
+    ) -> None:
         super().__init__()
         self.in_channels = in_channels
         self.hidden_channels = hidden_channels

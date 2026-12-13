@@ -7,6 +7,7 @@ import pytest
 from quant import execution
 from quant.execution import HOURLY_TURNOVER_CAP, ONE_WAY_FEE, replay_book, track_hour
 from quant.funding import ObservedFunding
+from quant.nat import not_nat
 from quant.no_trade_band import (
     NO_TRADE_BAND_K,
     VOL_BAND_LAG_HOURS,
@@ -16,8 +17,8 @@ from quant.no_trade_band import (
     spot_vol_multipliers,
 )
 
-HOUR = pd.Timedelta(hours=1)
-T0 = pd.Timestamp("2026-01-01", tz="UTC")
+HOUR = not_nat(pd.Timedelta(hours=1))
+T0 = not_nat(pd.Timestamp("2026-01-01", tz="UTC"))
 
 
 def _synthetic_spot_closes(
@@ -133,7 +134,7 @@ def test_track_hour_accepts_empty_roster():
 
 
 def test_spot_vol_multipliers_causality_and_bitwise_slice_invariance():
-    spot_start = T0 - pd.Timedelta(hours=250)
+    spot_start = T0 - 250 * HOUR
     spot = _synthetic_spot_closes(
         spot_start, 350, {"A": 0.005, "B": 0.015, "C": 0.030, "EXTRA": 0.010}
     )
@@ -169,7 +170,7 @@ def test_spot_vol_multipliers_causality_and_bitwise_slice_invariance():
 
 
 def test_spot_vol_multipliers_excludes_halted_symbols_from_active_median():
-    spot_start = T0 - pd.Timedelta(hours=200)
+    spot_start = T0 - 200 * HOUR
     spot = _synthetic_spot_closes(
         spot_start, 220, {"LOW": 0.005, "MID": 0.010, "HIGH": 0.020, "HALTED": 0.250}
     )

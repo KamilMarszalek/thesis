@@ -5,7 +5,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-HOUR = pd.Timedelta(hours=1)
+from quant.nat import not_nat
+
+HOUR = not_nat(pd.Timedelta(hours=1))
 MIN_NAMES = 20
 WINDOW_HOURS = 72
 

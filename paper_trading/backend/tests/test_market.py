@@ -59,7 +59,8 @@ class FakeBinance:
         ]
 
     def get(self, url, params=None, timeout=None):
-        self.calls.append((url, dict(params or {})))
+        params = params or {}
+        self.calls.append((url, dict(params)))
         if self.script:
             item = self.script.pop(0)
             if isinstance(item, Exception):

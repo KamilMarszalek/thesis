@@ -6,12 +6,14 @@ mismatch raises `ModelContractError`.
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 from paper_trading.model.contract import ModelContractError
 from quant.execution import HOURLY_TURNOVER_CAP, ONE_WAY_FEE
+from quant.nat import not_nat
 from quant.no_trade_band import (
     NO_TRADE_BAND_K,
     VOL_BAND_LAG_HOURS,
@@ -28,7 +30,7 @@ EXECUTION_VARIANT = "hourly_vol_band_turnover_capped_observed_funding"
 
 @dataclass(frozen=True)
 class StrategyConfig:
-    raw: dict
+    raw: dict[str, Any]  # parsed strategy.json
 
     @property
     def w_a(self):
@@ -65,7 +67,7 @@ def _quintile_legs():
 
 def _tranches():
     """Probe `(entry_offset, exit_offset, sleeves)` of `desired_book` from one unit target."""
-    start = pd.Timestamp("2026-01-01", tz="UTC")
+    start = not_nat(pd.Timestamp("2026-01-01", tz="UTC"))
     schedule = persistence.HourlySchedule(start, start + 24 * persistence.HOUR)
     index = pd.MultiIndex.from_tuples([(start, "S")], names=["timestamp", "symbol"])
     desired = desired_book(
@@ -78,7 +80,7 @@ def _tranches():
 
 def _blend_ratio():
     """Probe TCN share `r` of `blend_weights`: TCN=1 and momentum=3 blend to `r + 3 * (1 - r)`."""
-    start = pd.Timestamp("2026-01-01", tz="UTC")
+    start = not_nat(pd.Timestamp("2026-01-01", tz="UTC"))
     schedule = persistence.HourlySchedule(start, start + persistence.HOUR)
     index = pd.MultiIndex.from_tuples([(start, "S")], names=["timestamp", "symbol"])
     blended = blend_weights(

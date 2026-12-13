@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from paper_trading.strategy.prediction import SCORE
+from quant.nat import not_nat
 from quant.signals.cross_sectional import (
     TARGET_INDEX,
     FuturesSupport,
@@ -25,7 +26,7 @@ from quant.signals.cross_sectional import (
 from quant.signals.persistence import HourlySchedule
 from quant.signals.sizing import size_target
 
-HOUR = pd.Timedelta(hours=1)
+HOUR = not_nat(pd.Timedelta(hours=1))
 SIGNAL_COLUMNS = [
     "persistent_rank",
     "strength",
@@ -55,7 +56,7 @@ class HourTable:
             self.data = grown
 
     def put(self, stamp, values):
-        stamp = pd.Timestamp(stamp)
+        stamp = not_nat(pd.Timestamp(stamp))
         if self.first is None:
             self.first = stamp
         row = int((stamp - self.first) / HOUR)
@@ -88,7 +89,7 @@ class HourTable:
 @dataclass
 class StampDecision:
     stamp: pd.Timestamp  # finalized origin
-    rows: pd.DataFrame  # index symbol; SIGNAL_COLUMNS, for symbols with a persistent rank
+    rows: pd.DataFrame | None  # index symbol; SIGNAL_COLUMNS, for symbols with a persistent rank
     weights: pd.Series  # symbol -> non-zero blended weight
     reason: str
 
@@ -107,14 +108,14 @@ def _at(targets, stamp):
 
 class SignalEngine:
     def __init__(self, anchor, start):
-        self.anchor = pd.Timestamp(anchor)
-        self.start = pd.Timestamp(start)
+        self.anchor = not_nat(pd.Timestamp(anchor))
+        self.start = not_nat(pd.Timestamp(start))
         self.scores = HourTable()
         self.anchors = HourTable()
 
     def add_scores(self, stamp, frame):
         """Record ready model scores and weekly momentum ranks for one hour."""
-        stamp = pd.Timestamp(stamp)
+        stamp = not_nat(pd.Timestamp(stamp))
         if stamp < self.anchor:
             raise ValueError(f"Scores at {stamp} precede the session anchor {self.anchor}")
         if not len(frame):
@@ -131,7 +132,7 @@ class SignalEngine:
 
     def decide(self, origin, closes):
         """Finalize origin `origin` at `origin + 2h` given perp closes at `origin` and `origin + 1h`."""
-        origin = pd.Timestamp(origin)
+        origin = not_nat(pd.Timestamp(origin))
         if not self.scored(origin):
             return StampDecision(origin, _empty_rows(), pd.Series(dtype=float), "NO_SCORES")
         scores = self.scores.frame()
@@ -172,13 +173,13 @@ class PortfolioEngine:
     """Stores finalized blended signal targets and computes the 12-tranche desired book per bar."""
 
     def __init__(self, anchor):
-        self.anchor = pd.Timestamp(anchor)
+        self.anchor = not_nat(pd.Timestamp(anchor))
         self.signals = {}  # origin -> Series of non-zero blended weights
         self.columns = []
         self._targets = None
 
     def add(self, origin, weights):
-        origin = pd.Timestamp(origin)
+        origin = not_nat(pd.Timestamp(origin))
         if origin < self.anchor:
             raise ValueError(f"Target origin {origin} precedes the session anchor {self.anchor}")
         weights = weights[weights != 0]
@@ -211,7 +212,7 @@ class PortfolioEngine:
 
     def target_row(self, row):
         """Desired weights for book row `row` (mean of finalized origins `row - 13h .. row - 2h`)."""
-        row = pd.Timestamp(row)
+        row = not_nat(pd.Timestamp(row))
         if row < self.anchor:
             return pd.Series(dtype=float)
         weights = self.targets()
