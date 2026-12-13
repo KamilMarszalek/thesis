@@ -10,13 +10,13 @@
   "cost_one_way_bps": 15.0,
   "w_a": 0.669608,
   "w_b": 0.330392,
-  "product_cumulative": 0.14265322646176026,
-  "sleeve_a_cumulative": 0.1711854766772826,
-  "sleeve_b_cumulative": 0.08482669615135849,
-  "product_sharpe": 2.1228350694706797,
-  "sleeve_a_sharpe": 2.1248174886059426,
-  "sleeve_b_sharpe": 0.7259270483429258,
-  "product_max_drawdown": -0.040669952465488025,
-  "sleeve_a_max_drawdown": -0.054458412554061086,
-  "sleeve_b_max_drawdown": -0.07710136521332156
+  "product_cumulative": 0.14233770178140004,
+  "sleeve_a_cumulative": 0.17071426862666028,
+  "sleeve_b_cumulative": 0.08482669615135782,
+  "product_sharpe": 2.1205150317508754,
+  "sleeve_a_sharpe": 2.1099202966175605,
+  "sleeve_b_sharpe": 0.7259270483429175,
+  "product_max_drawdown": -0.04076660572150618,
+  "sleeve_a_max_drawdown": -0.05460275559658432,
+  "sleeve_b_max_drawdown": -0.07710136521332162
 }
