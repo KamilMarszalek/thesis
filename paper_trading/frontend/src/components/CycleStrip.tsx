@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useApi, type Schemas } from '@/api/client'
 import { utc } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -50,18 +49,12 @@ export function CycleStrip() {
       </div>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {LEGEND.map((l) => (
-          <li key={l.label} className="flex items-center gap-1.5"><span className={cn('size-2.5 rounded-[1px]', l.cls)} aria-hidden />{l.label}</li>
+          <li key={l.label} className="flex items-center gap-1.5">
+            <span className={cn('size-2.5 rounded-[1px]', l.cls)} aria-hidden />
+            {l.label}
+          </li>
         ))}
       </ul>
     </div>
   )
-}
-
-export function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), intervalMs)
-    return () => window.clearInterval(id)
-  }, [intervalMs])
-  return now
 }

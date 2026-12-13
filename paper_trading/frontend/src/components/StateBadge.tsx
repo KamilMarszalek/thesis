@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 
-export const STATE_LABEL: Record<string, string> = {
+const STATE_LABEL: Record<string, string> = {
   INITIALIZING: 'Starting',
   WARMING_UP: 'Warming up',
   READY: 'Ready',
@@ -29,7 +29,12 @@ export function StateBadge({ state, reason }: { state: string | null | undefined
   )
 }
 
-const DATA_TONE: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = { OK: 'ok', DEGRADED: 'warn', STALE: 'warn', ERROR: 'danger' }
+const DATA_TONE: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = {
+  OK: 'ok',
+  DEGRADED: 'warn',
+  STALE: 'warn',
+  ERROR: 'danger',
+}
 const DATA_LABEL: Record<string, string> = { OK: 'up to date', DEGRADED: 'incomplete', STALE: 'stale', ERROR: 'error' }
 
 export function DataBadge({ status }: { status: string }) {

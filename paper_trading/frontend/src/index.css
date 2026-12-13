@@ -1,10 +1,10 @@
-@import "tailwindcss";
-@import "@fontsource-variable/public-sans";
+@import 'tailwindcss';
+@import '@fontsource-variable/public-sans';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Public Sans Variable", system-ui, sans-serif;
+  --font-sans: 'Public Sans Variable', system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-panel: var(--panel);
@@ -62,7 +62,7 @@
   }
   html {
     font-family: var(--font-sans);
-    font-feature-settings: "tnum" 1;
+    font-feature-settings: 'tnum' 1;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -74,8 +74,15 @@
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation: none !important; transition: none !important; }
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
   }
 }
 
-.num { font-variant-numeric: tabular-nums; }
+.num {
+  font-variant-numeric: tabular-nums;
+}

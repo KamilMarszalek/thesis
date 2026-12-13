@@ -5,7 +5,9 @@ import { expect, test, type Page } from '@playwright/test'
 
 async function noConsoleErrors(page: Page) {
   const errors: string[] = []
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   return errors
 }
@@ -80,8 +82,15 @@ test('mobile layout keeps navigation reachable and nothing overflows', async ({ 
   await expect(nav).toBeVisible()
   await nav.getByRole('link', { name: 'Ranking' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Ranking' })).toBeVisible()
-  for (const [path, heading] of [['/', 'Overview'], ['/ranking', 'Ranking'], ['/portfolio', 'Portfolio'], ['/trades', 'Trades'],
-    ['/performance', 'Performance'], ['/system', 'Model & system'], ['/configuration', 'Configuration']]) {
+  for (const [path, heading] of [
+    ['/', 'Overview'],
+    ['/ranking', 'Ranking'],
+    ['/portfolio', 'Portfolio'],
+    ['/trades', 'Trades'],
+    ['/performance', 'Performance'],
+    ['/system', 'Model & system'],
+    ['/configuration', 'Configuration'],
+  ]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
     await page.waitForLoadState('networkidle')

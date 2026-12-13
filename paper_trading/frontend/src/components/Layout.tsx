@@ -1,13 +1,22 @@
-import { Activity, BarChart3, Briefcase, Cpu, LayoutDashboard, ListOrdered, ReceiptText, SlidersHorizontal } from 'lucide-react'
+import {
+  Activity,
+  BarChart3,
+  Briefcase,
+  Cpu,
+  LayoutDashboard,
+  ListOrdered,
+  ReceiptText,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useApi, type Schemas } from '@/api/client'
-import { useNow } from '@/components/CycleStrip'
 import { StateBadge } from '@/components/StateBadge'
 import { Badge } from '@/components/ui/badge'
 import { duration, utc } from '@/lib/format'
+import { useNow } from '@/lib/use-now'
 import { cn } from '@/lib/utils'
 
-export const NAV = [
+const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/ranking', label: 'Ranking', icon: ListOrdered },
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase },
@@ -52,10 +61,22 @@ export function Layout() {
             <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
             <Status />
           </div>
-          <nav aria-label="Views (mobile)" className="flex gap-1 overflow-x-auto border-t border-border/60 px-2 py-1 md:hidden">
+          <nav
+            aria-label="Views (mobile)"
+            className="flex gap-1 overflow-x-auto border-t border-border/60 px-2 py-1 md:hidden"
+          >
             {NAV.map(({ to, label, end }) => (
-              <NavLink key={to} to={to} end={end}
-                className={({ isActive }) => cn('rounded-sm px-2 py-1 text-xs whitespace-nowrap text-muted-foreground', isActive && 'bg-panel-raised text-foreground')}>
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) =>
+                  cn(
+                    'rounded-sm px-2 py-1 text-xs whitespace-nowrap text-muted-foreground',
+                    isActive && 'bg-panel-raised text-foreground',
+                  )
+                }
+              >
                 {label}
               </NavLink>
             ))}
@@ -89,13 +110,17 @@ function Status() {
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {mode === 'demo' ? (
-          <Badge tone="warn" data-testid="demo" title="Built from a synthetic test market">Demo data</Badge>
+          <Badge tone="warn" data-testid="demo" title="Built from a synthetic test market">
+            Demo data
+          </Badge>
         ) : (
           <Badge tone="neutral" data-testid="read-only" title="This server shows a stored session and runs no cycles">
             {mode === 'replay' ? 'Replay' : 'Read-only'}
           </Badge>
         )}
-        <span>Recorded to <span className="num text-foreground">{utc(meta?.data_as_of)}</span></span>
+        <span>
+          Recorded to <span className="num text-foreground">{utc(meta?.data_as_of)}</span>
+        </span>
       </div>
     )
   }
@@ -107,14 +132,29 @@ function Status() {
       <StateBadge state={s.state} reason={s.reason} />
       {active ? (
         <>
-          <span>Last cycle <span className="num text-foreground">{sameDay(s.last_cycle, now)}</span></span>
+          <span>
+            Last cycle <span className="num text-foreground">{sameDay(s.last_cycle, now)}</span>
+          </span>
           <span data-testid="next-cycle">
-            Next {countdown === null ? '—' : countdown > 0 ? <>in <span className="num text-foreground">{duration(countdown)}</span></> : 'running now'}
+            Next{' '}
+            {countdown === null ? (
+              '—'
+            ) : countdown > 0 ? (
+              <>
+                in <span className="num text-foreground">{duration(countdown)}</span>
+              </>
+            ) : (
+              'running now'
+            )}
           </span>
           {stale && <span className="text-provisional">Market data {duration(meta?.freshness_seconds)} old</span>}
         </>
       ) : (
-        s.reason && <span className="max-w-md truncate" title={s.reason}>{s.reason}</span>
+        s.reason && (
+          <span className="max-w-md truncate" title={s.reason}>
+            {s.reason}
+          </span>
+        )
       )}
     </div>
   )

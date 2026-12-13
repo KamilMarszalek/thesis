@@ -23,7 +23,8 @@ export class ApiError extends Error {
 
 export async function apiGet<P extends GetPath>(path: P, query?: Query, signal?: AbortSignal): Promise<GetOk<P>> {
   const params = new URLSearchParams()
-  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null && v !== '') params.set(k, String(v))
+  for (const [k, v] of Object.entries(query ?? {}))
+    if (v !== undefined && v !== null && v !== '') params.set(k, String(v))
   const url = params.size ? `${path}?${params}` : path
   let response: Response
   try {
@@ -61,13 +62,23 @@ export async function apiPut<P extends PutPath>(path: P, body: PutIo<P>['body'])
     throw new ApiError(0, 'The backend is not reachable.')
   }
   if (!response.ok) {
-    const detail = await response.json().then((j: { detail?: unknown }) => j.detail, () => undefined)
-    throw new ApiError(response.status, typeof detail === 'string' ? detail : `The backend answered ${response.status}.`)
+    const detail = await response.json().then(
+      (j: { detail?: unknown }) => j.detail,
+      () => undefined,
+    )
+    throw new ApiError(
+      response.status,
+      typeof detail === 'string' ? detail : `The backend answered ${response.status}.`,
+    )
   }
   return (await response.json()) as PutIo<P>['result']
 }
 
-export function useApi<P extends GetPath>(path: P, query?: Query, options?: { poll?: number | false; enabled?: boolean }) {
+export function useApi<P extends GetPath>(
+  path: P,
+  query?: Query,
+  options?: { poll?: number | false; enabled?: boolean },
+) {
   return useQuery({
     queryKey: [path, query ?? {}],
     queryFn: ({ signal }) => apiGet(path, query, signal),
