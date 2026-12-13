@@ -18,11 +18,27 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypedDict
 
 import numpy as np
 import pandas as pd
 
-TOL = {
+from quant.nat import not_nat
+
+
+class Tolerances(TypedDict):
+    """Pass thresholds per parity stage (P1 is a bitwise comparison, the others are numeric)."""
+
+    P1: str
+    P2_abs: float
+    P2_rank_corr: float
+    P3: float
+    P4: float
+    P6: float
+    P7: float
+
+
+TOL: Tolerances = {
     "P1": "bitwise float32",
     "P2_abs": 1e-4,
     "P2_rank_corr": 0.9999,
@@ -112,7 +128,7 @@ def stage_p1_p2(ref, days=SAMPLE_DAYS):
             values[windows[sel[rows.loc[sel].input_ready.to_numpy()]]] if same_ready else None
         )
         bitwise = bool(
-            same_ready
+            expected is not None
             and expected.shape == batch.x.shape
             and np.array_equal(expected.view(np.uint32), batch.x.view(np.uint32))
         )
@@ -173,7 +189,7 @@ def stage_p1_p2(ref, days=SAMPLE_DAYS):
 
 
 # ---------------------------------------------------------------------- the engines, hour by hour
-HOUR = pd.Timedelta(hours=1)
+HOUR = not_nat(pd.Timedelta(hours=1))
 WARMUP = 73 * HOUR
 
 
@@ -182,7 +198,7 @@ class EngineRun:
     blended: (
         pd.DataFrame
     )  # timestamp, symbol, tcn_weight, momentum_weight, weight (non-zero blended weights)
-    desired: dict  # book row -> Series of desired weights
+    desired: dict[pd.Timestamp, pd.Series]  # book row -> desired weights
     ledger: pd.DataFrame  # index timestamp
 
 
@@ -576,7 +592,8 @@ def stage_p6_p7(ref):
     recorded = recorded.set_index("date") if "date" in recorded else recorded
     p6_max, p6_nan = _max(trend.daily.net, recorded.B_trend)
     equity = pd.read_csv(ref.V1 / "daily_equity.csv", index_col=0, parse_dates=True)
-    days = pd.DatetimeIndex(equity.index, tz="UTC") if equity.index.tz is None else equity.index
+    days = pd.DatetimeIndex(equity.index)
+    days = days.tz_localize("UTC") if days.tz is None else days
     a = qmetrics.hourly_to_daily(ref.v1("ledger").net_return, days)
     product = qmetrics.product_daily(a, trend.daily.net.reindex(days), 0.669608, 0.330392)
     p7_max, p7_nan = _max(product, equity.causal_tcn_product_observed)

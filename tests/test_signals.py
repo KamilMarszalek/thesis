@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from quant.nat import not_nat
 from quant.signals.cross_sectional import (
     TargetWeights,
     blend_weights,
@@ -15,7 +16,7 @@ from quant.signals.cross_sectional import (
 from quant.signals.persistence import HOUR, WINDOW_HOURS, HourlySchedule, persistent_signals
 from quant.signals.sizing import select_quintiles, size_target
 
-T0 = pd.Timestamp("2026-01-01 00:00", tz="UTC")
+T0 = not_nat(pd.Timestamp("2026-01-01 00:00", tz="UTC"))
 
 
 def test_select_quintiles_breaks_ties_alphabetically_and_sizes_legs():

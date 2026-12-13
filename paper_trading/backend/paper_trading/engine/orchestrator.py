@@ -40,11 +40,12 @@ from paper_trading.strategy.prediction import SCORE, PredictionEngine
 from paper_trading.strategy.signals import PortfolioEngine, SignalEngine, StampDecision
 from paper_trading.strategy.trend import TrendEngine
 from quant.features import feature_span
+from quant.nat import not_nat
 from quant.signals.persistence import WINDOW_HOURS
 
 log = logging.getLogger(__name__)
-HOUR = pd.Timedelta(hours=1)
-DAY = pd.Timedelta(days=1)
+HOUR = not_nat(pd.Timedelta(hours=1))
+DAY = not_nat(pd.Timedelta(days=1))
 CHAIN_WARMUP_HOURS = WINDOW_HOURS + 1  # anchor = start - 73 h: origin `start` has 72 h of scores
 
 STATES = ("INITIALIZING", "WARMING_UP", "READY", "RUNNING", "DEGRADED", "PAUSED", "ERROR")
@@ -63,8 +64,8 @@ class SessionInfo:
     initial_capital: float
 
 
-def floor_hour(ts):
-    return pd.Timestamp(ts).tz_convert("UTC").floor("h")
+def floor_hour(ts) -> pd.Timestamp:
+    return not_nat(pd.Timestamp(ts)).tz_convert("UTC").floor("h")
 
 
 class Orchestrator:
@@ -89,9 +90,16 @@ class Orchestrator:
         self.lock = threading.RLock()
         self.state = "INITIALIZING"
         self.reason = None
-        self.session = None
+        self.session: SessionInfo | None = None
         self._feature_block = {}
         self._consecutive_failures = 0
+
+    @property
+    def current(self) -> SessionInfo:
+        """The open session; available once `initialise()` has resumed or created it."""
+        if self.session is None:
+            raise RuntimeError("No session is open: call initialise() first")
+        return self.session
 
     # ================================================================== start-up
     def initialise(self):
@@ -109,22 +117,22 @@ class Orchestrator:
         existing = self.store.find_session(self.settings.session_id)
         if existing:
             self._check_identity(existing)
-            self.session = self._session_info(existing)
+            session = self.session = self._session_info(existing)
             self._restore()
         else:
-            self.session = self._create_session()
-            self.signals = SignalEngine(self.session.anchor, self.session.start)
-            self.portfolio = PortfolioEngine(self.session.anchor)
+            session = self.session = self._create_session()
+            self.signals = SignalEngine(session.anchor, session.start)
+            self.portfolio = PortfolioEngine(session.anchor)
             self.book = PaperBook()
         with self.db.transaction() as conn:
             allocation.ensure_default(
                 conn,
-                self.session.session_id,
-                self.session.start,
+                session.session_id,
+                session.start,
                 (self.strategy.w_a, self.strategy.w_b),
                 self.clock.now(),
             )
-        return self.session
+        return session
 
     def _check_identity(self, row):
         identity = self.package.identity
@@ -139,21 +147,21 @@ class Orchestrator:
                 "Start a new session (new var dir or PT_SESSION_ID) to use another model."
             )
 
-    def _session_info(self, row):
+    def _session_info(self, row) -> SessionInfo:
         return SessionInfo(
             row["session_id"],
-            pd.Timestamp(row["start_hour"]),
-            pd.Timestamp(row["chain_anchor"]),
-            pd.Timestamp(row["trend_start"]),
+            not_nat(pd.Timestamp(row["start_hour"])),
+            not_nat(pd.Timestamp(row["chain_anchor"])),
+            not_nat(pd.Timestamp(row["trend_start"])),
             float(row["initial_capital"]),
         )
 
-    def _create_session(self):
+    def _create_session(self) -> SessionInfo:
         now = self.clock.now()
         if self.settings.session_start == "next_hour":
             start = floor_hour(now) + HOUR
         else:
-            start = pd.Timestamp(self.settings.session_start)
+            start = not_nat(pd.Timestamp(self.settings.session_start))
             start = start.tz_localize("UTC") if start.tzinfo is None else start.tz_convert("UTC")
             if start != start.floor("h"):
                 raise ValueError("session_start must be on the hour")
@@ -201,14 +209,14 @@ class Orchestrator:
     def _restore(self):
         """Rebuild in-memory engines from persisted SQLite rows (identical order and arithmetic)."""
         scores, blended, book_state, app_state = self.store.load_restoration(
-            self.session.session_id
+            self.current.session_id
         )
-        self.signals = SignalEngine(self.session.anchor, self.session.start)
+        self.signals = SignalEngine(self.current.anchor, self.current.start)
         for stamp, part in scores.groupby("stamp", sort=True):
             self.signals.add_scores(
                 pd.Timestamp(stamp), part[["symbol", SCORE, "return_168h_rank"]]
             )
-        self.portfolio = PortfolioEngine(self.session.anchor)
+        self.portfolio = PortfolioEngine(self.current.anchor)
         for stamp, part in blended.groupby("stamp", sort=True):
             self.portfolio.add(
                 pd.Timestamp(stamp),
@@ -268,7 +276,7 @@ class Orchestrator:
             return []
         end = stamp + HOUR
         acq = self.acquisition
-        reports = [acq.sync_klines("spot_1d", sorted(self._daily_symbols()), end.floor("D"))]
+        reports = [acq.sync_klines("spot_1d", sorted(self._daily_symbols(acq)), end.floor("D"))]
         members = self.pipeline.membership(stamp.floor("D"))
         span = feature_span((stamp,) if start_stamp is None else (start_stamp, stamp))
         # Sync all active USDT spot pairs so live cross-sectional volatility medians match the
@@ -279,13 +287,13 @@ class Orchestrator:
         today = set(members.loc[members.date == stamp.floor("D"), "symbol"])
         perp_symbols = sorted((today & perp_listed) | set(self._held_symbols()))
         reports.append(
-            acq.sync_klines("perp_1h", perp_symbols, end, floor=self.session.start - 3 * DAY)
+            acq.sync_klines("perp_1h", perp_symbols, end, floor=self.current.start - 3 * DAY)
         )
         reports.append(
             acq.sync_funding(
                 sorted(set(self._held_symbols()) | set(self._target_symbols())),
                 self.clock.now(),
-                floor=self.session.start - 30 * DAY,
+                floor=self.current.start - 30 * DAY,
             )
         )
         reports.append(
@@ -295,7 +303,7 @@ class Orchestrator:
             )
         )
         with self.db.transaction() as conn:
-            self.store.save_data_quality(conn, self.session.session_id, self.clock.now(), reports)
+            self.store.save_data_quality(conn, self.current.session_id, self.clock.now(), reports)
         if require:
             spot = reports[1]
             min_spot = max(
@@ -309,11 +317,11 @@ class Orchestrator:
                 raise DataNotReady(f"perp 1h complete for {perp.complete}/{perp.symbols} symbols")
         return reports
 
-    def _daily_symbols(self):
+    def _daily_symbols(self, acq):
         names = set()
         for d in self.settings.archives.spot_1d:
             names |= {p.stem for p in Path(d).glob("*USDT.parquet")}
-        listed = self.acquisition.exchange_symbols("spot")
+        listed = acq.exchange_symbols("spot")
         return (names | listed) & listed
 
     def _held_symbols(self):
@@ -343,7 +351,7 @@ class Orchestrator:
         day = hours[0].floor("D")
         if day not in self._feature_block:
             block = pd.date_range(day, day + DAY, freq="h", inclusive="left", tz="UTC")
-            block = block[block >= self.session.anchor]
+            block = block[block >= self.current.anchor]
             self._feature_block = {day: self.pipeline.build(block)}
         batch = self._feature_block[day]
         keep = batch.origins.timestamp.isin(hours).to_numpy()
@@ -355,9 +363,9 @@ class Orchestrator:
 
     def warm_up(self):
         """Score the 73 pre-session hours required to initialize 72-hour signal persistence."""
-        start, anchor = self.session.start, self.session.anchor
+        start, anchor = self.current.start, self.current.anchor
         if (
-            self.store.count_warmup_hours(self.session.session_id, start) >= CHAIN_WARMUP_HOURS
+            self.store.count_warmup_hours(self.current.session_id, start) >= CHAIN_WARMUP_HOURS
             or self.book.last_stamp is not None
         ):
             return
@@ -365,8 +373,10 @@ class Orchestrator:
         hours = pd.date_range(anchor, start, freq="h", inclusive="left", tz="UTC")
         if self.acquisition is not None:
             self.ensure_data(hours[-1], require=True, start_stamp=hours[0])
-        for day in sorted(set(hours.floor("D"))):
-            block = hours[hours.floor("D") == day]
+        # pandas attaches `DatetimeIndex.floor` at runtime, so its type stubs do not declare it.
+        days = hours.floor("D")  # ty: ignore[missing-attribute]
+        for day in sorted(set(days)):
+            block = hours[days == day]
             t0 = time.monotonic()
             scored, batch = self.scores_for(block)
             with self.db.transaction() as conn:
@@ -379,7 +389,7 @@ class Orchestrator:
                     self._record_scores(conn, stamp, part, batch, origin="WARMUP")
                 self.store.save_warmup_cycle(
                     conn,
-                    self.session.session_id,
+                    self.current.session_id,
                     day,
                     block[0],
                     self.clock.now(),
@@ -402,12 +412,12 @@ class Orchestrator:
             self.signals.add_scores(stamp, frame)
             rank_pct = frame[SCORE].rank(pct=True, method="average").to_numpy()
         self.store.save_scores(
-            conn, self.session.session_id, stamp, origins_df, frame, rank_pct, origin
+            conn, self.current.session_id, stamp, origins_df, frame, rank_pct, origin
         )
 
     # ================================================================== hourly cycle
     def next_stamp(self):
-        return self.session.start if self.book.last_stamp is None else self.book.last_stamp + HOUR
+        return self.current.start if self.book.last_stamp is None else self.book.last_stamp + HOUR
 
     def due_at(self, stamp):
         return stamp + HOUR + pd.Timedelta(seconds=self.settings.cycle_grace_seconds)
@@ -426,7 +436,7 @@ class Orchestrator:
 
     def _run_cycle(self, stamp, kind, data_reports):
         stamp = floor_hour(stamp)
-        sid = self.session.session_id
+        sid = self.current.session_id
         cycle_id = f"{sid}:{iso(stamp)}"
         if self.store.cycle_status(cycle_id) == "COMPLETED":
             return {"cycle_id": cycle_id, "status": "ALREADY_COMPLETED"}
@@ -468,27 +478,27 @@ class Orchestrator:
             self._record_scores(
                 conn, stamp, scored, batch, origin="PROSPECTIVE" if kind == "LIVE" else kind
             )
-            if origin >= self.session.start:
+            if origin >= self.current.start:
                 names = list(self.signals.scores.frame().columns)
                 decision = self.signals.decide(
                     origin, self.reader.perp_closes(names, [origin, stamp])
                 )
             else:
                 decision = StampDecision(origin, None, pd.Series(dtype=float), "BEFORE_SESSION")
-            applied = self.state != "PAUSED" and origin >= self.session.start
-            reason = decision.reason if applied or origin < self.session.start else "PAUSED"
+            applied = self.state != "PAUSED" and origin >= self.current.start
+            reason = decision.reason if applied or origin < self.current.start else "PAUSED"
             if applied:
                 self.portfolio.add(origin, decision.weights)
             self.store.save_decision(conn, sid, origin, decision, applied)
 
-            capital = self.session.initial_capital * self.weights_on(conn, stamp)[0]
+            capital = self.current.initial_capital * self.weights_on(conn, stamp)[0]
             records = build_book_records(
                 sid, stamp, step, capital, self.book.cost_one_way, started, self.clock.now()
             )
             self.store.save_book(conn, sid, stamp, records)
 
             next_row = stamp + HOUR
-            next_capital = self.session.initial_capital * self.weights_on(conn, next_row)[0]
+            next_capital = self.current.initial_capital * self.weights_on(conn, next_row)[0]
             next_desired = self.portfolio.target_row(next_row)
             next_symbols = list(dict.fromkeys(list(step.symbols) + list(next_desired.index)))
             next_vol = (
@@ -558,16 +568,16 @@ class Orchestrator:
 
     def weights_on(self, conn, when):
         """Return `(w_A, w_B)` in force on the UTC day of `when`."""
-        rows = allocation.history(conn, self.session.session_id)
+        rows = allocation.history(conn, self.current.session_id)
         return allocation.in_force(rows, when, (self.strategy.w_a, self.strategy.w_b))
 
     def _close_day(self, conn, day):
         """Close UTC `day`: update TREND sleeve, combine product equity, and check risk halt."""
-        sid = self.session.session_id
+        sid = self.current.session_id
         b_net = None
-        if day >= self.session.trend_start:
+        if day >= self.current.trend_start:
             daily = self.pipeline.daily(day + DAY)
-            result = self.trend.run(daily, self.session.trend_start, day + DAY)
+            result = self.trend.run(daily, self.current.trend_start, day + DAY)
             self.store.save_trend_day(conn, sid, day, result)
             b_net = float(result.daily.net.iloc[-1]) if len(result.daily) else None
         ledger = self.store.day_ledger(conn, sid, day)
@@ -579,7 +589,7 @@ class Orchestrator:
         cumulative = prev_cum + product
         peak = max(prev_peak, cumulative)
         drawdown = cumulative - peak
-        equity = self.session.initial_capital * (1.0 + cumulative)
+        equity = self.current.initial_capital * (1.0 + cumulative)
         self.store.save_day_equity(
             conn,
             session_id=sid,

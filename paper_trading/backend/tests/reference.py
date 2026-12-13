@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 from paper_trading.settings import DATA_ROOT
 
+from quant.nat import not_nat
 from quant.no_trade_band import VOL_BAND_LAG_HOURS, VOL_BAND_WINDOW_HOURS
 
 MAIN = DATA_ROOT
@@ -29,8 +30,8 @@ PERP = (
 FUND = [MAIN / "data/raw/xsec2/funding", MAIN / "data/raw/holdout1/funding"] + [
     MAIN / f"data/raw/forward1/{m}/funding" for m in MONTHS
 ]
-START = pd.Timestamp("2026-01-01", tz="UTC")
-END = pd.Timestamp("2026-11-01", tz="UTC")
+START = not_nat(pd.Timestamp("2026-01-01", tz="UTC"))
+END = not_nat(pd.Timestamp("2026-11-01", tz="UTC"))
 GRID = pd.date_range(START, END, freq="h", inclusive="left", name="timestamp").as_unit("ns")
 V1 = MAIN / "artifacts/TCN_L24_CAUSAL_EXECUTION_V1"
 EQUITY = MAIN / "artifacts/tcn_l24_final_2026_equity1"
@@ -113,7 +114,9 @@ def market(start=START):
 @lru_cache(maxsize=2)
 def spot_market(start=START):
     """Hourly spot closes across all archived spot pairs for volatility-scaled no-trade banding."""
-    lo = pd.Timestamp(start) - pd.Timedelta(hours=VOL_BAND_WINDOW_HOURS + VOL_BAND_LAG_HOURS)
+    lo = not_nat(pd.Timestamp(start)) - pd.Timedelta(
+        hours=VOL_BAND_WINDOW_HOURS + VOL_BAND_LAG_HOURS
+    )
     grid = pd.date_range(lo, END, freq="h", inclusive="left", name="timestamp").as_unit("ns")
     symbols = sorted({p.stem for d in SPOT if d.is_dir() for p in d.glob("*.parquet")})
     closes = {}

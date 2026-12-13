@@ -15,6 +15,7 @@ from quant.features import (
     compute_tcn_features,
     feature_span,
 )
+from quant.nat import not_nat
 
 
 def _synthetic_frames(origins: tuple[pd.Timestamp, ...], n_symbols: int = 24) -> TCNFrames:
@@ -61,7 +62,7 @@ def _synthetic_frames(origins: tuple[pd.Timestamp, ...], n_symbols: int = 24) ->
 
 
 def test_compute_tcn_features_packs_float32_windows_and_is_causal():
-    t0 = pd.Timestamp("2026-03-10 00:00", tz="UTC")
+    t0 = not_nat(pd.Timestamp("2026-03-10 00:00", tz="UTC"))
     origins = (t0, t0 + HOUR, t0 + 2 * HOUR)
     frames = _synthetic_frames(origins)
     result = compute_tcn_features(frames, origins)
@@ -94,7 +95,7 @@ def test_compute_tcn_features_packs_float32_windows_and_is_causal():
 
 
 def test_incomplete_spot_window_excludes_only_affected_symbol():
-    t0 = pd.Timestamp("2026-03-10 00:00", tz="UTC")
+    t0 = not_nat(pd.Timestamp("2026-03-10 00:00", tz="UTC"))
     frames = _synthetic_frames((t0,))
     broken = {k: v.copy() for k, v in frames.spot.items()}
     broken["S00USDT"].loc[t0 - 3 * HOUR, "close"] = np.nan

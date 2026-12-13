@@ -8,18 +8,19 @@ from paper_trading.strategy.book import PaperBook
 
 from quant.execution import replay_book
 from quant.funding import ObservedFunding
+from quant.nat import not_nat
 from quant.no_trade_band import spot_vol_multipliers
 from tests import batch_reference
 from tests.synthetic import make_world
 
-HOUR = pd.Timedelta(hours=1)
+HOUR = not_nat(pd.Timedelta(hours=1))
 
 
 def _observations(world):
     frames = {}
     for s in world.symbols:
         frames[s] = pd.read_parquet(f"{world.settings.archives.funding[0]}/{s}.parquet")
-        frames[s].index = frames[s].index.as_unit("ns")
+        frames[s].index = pd.DatetimeIndex(frames[s].index).as_unit("ns")
     return frames
 
 
@@ -28,7 +29,7 @@ def _prices(world, grid, kind="perp_1h"):
     out = {}
     for s in world.symbols:
         bars = pd.read_parquet(f"{directory}/{s}.parquet")
-        bars.index = bars.index.as_unit("ns")
+        bars.index = pd.DatetimeIndex(bars.index).as_unit("ns")
         out[s] = bars.close.reindex(grid)
     return pd.DataFrame(out, index=grid)
 

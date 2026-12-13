@@ -20,7 +20,9 @@ def test_shared_code_report_covers_every_strategy_module():
     assert set(report) == set(shared_code.MODULES)
     assert all(len(digest) == 64 for digest in report.values())
     for name in ("quant.no_trade_band", "quant.execution", "quant.features"):
-        path = Path(importlib.import_module(name).__file__)
+        module = importlib.import_module(name)
+        assert module.__file__ is not None
+        path = Path(module.__file__)
         assert path.is_relative_to(shared_code.REPO_ROOT)  # imported in place, not a copy
         assert (
             report[name]

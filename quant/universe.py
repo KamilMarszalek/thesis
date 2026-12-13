@@ -13,7 +13,9 @@ both sides of the pair have a closed bar, avoiding look-ahead bias.
 import numpy as np
 import pandas as pd
 
-DAY = pd.Timedelta(days=1)
+from quant.nat import not_nat
+
+DAY = not_nat(pd.Timedelta(days=1))
 QUOTE = "USDT"
 VOLUME_FLOOR_USDT = 5_000_000.0
 MIN_HISTORY_DAYS = 90

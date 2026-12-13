@@ -14,6 +14,8 @@ from collections.abc import Mapping
 import numpy as np
 import pandas as pd
 
+from quant.nat import not_nat
+
 HOUR_NS = 3_600_000_000_000
 CLOSE_OFFSET_NS = HOUR_NS - 1_000_000
 GAP_TOLERANCE = 1.5
@@ -102,7 +104,7 @@ class ObservedFunding:
         edges = step_instants(grid)
         out = np.zeros_like(carried)
         start, end = (
-            pd.Timestamp(ns, unit="ns", tz="UTC") for ns in (edges[0] - HOUR_NS, edges[-1])
+            not_nat(pd.Timestamp(ns, unit="ns", tz="UTC")) for ns in (edges[0] - HOUR_NS, edges[-1])
         )
         for j, symbol in enumerate(symbols):
             times, rates = self.events_between(symbol, start, end)

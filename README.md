@@ -19,7 +19,7 @@ Prototypowy system wspomagania decyzji inwestycyjnych na rynku kryptowalut łąc
 uv sync --locked --dev
 uv run ruff check quant tests
 uv run ruff format --check quant tests
-uv run ty check quant
+uv run ty check quant tests
 uv run pytest -v tests
 ```
 

@@ -2,11 +2,12 @@
 
 import sqlite3
 import threading
+from typing import cast
 
 import pandas as pd
 import pytest
 from paper_trading.clock import ManualClock, ReplayClock, SystemClock
-from paper_trading.engine.orchestrator import DataNotReady
+from paper_trading.engine.orchestrator import DataNotReady, Orchestrator
 from paper_trading.runtime import Runtime, WriterLock
 from paper_trading.storage.db import MIGRATIONS, Database
 
@@ -208,8 +209,9 @@ def _runtime(world, tmp_path, plan):
     )
     runtime = Runtime(settings, clock=clock)
     fake = FakeOrchestrator(clock, start, runtime.stop_event, plan)
-    runtime.build_orchestrator = lambda: fake
-    runtime._record_failure = lambda stamp, kind, error: None
+    # The fake duck-types the parts of Orchestrator that the scheduler loop drives.
+    runtime.build_orchestrator = lambda: cast(Orchestrator, fake)
+    runtime._record_failure = lambda orch, stamp, kind, error: None
     return runtime, fake, start
 
 

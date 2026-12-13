@@ -5,15 +5,17 @@ No SQLite, clock, or I/O dependencies: every order status transition (`FORCED_EX
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 from paper_trading.storage.db import iso
 from paper_trading.strategy.book import EPSILON
+from quant.nat import not_nat
 from quant.no_trade_band import NO_TRADE_BAND_K, band_gap
 
-HOUR = pd.Timedelta(hours=1)
+HOUR = not_nat(pd.Timedelta(hours=1))
 
 
 def num_or_none(value):
@@ -31,11 +33,11 @@ def num_or_none(value):
 class BookRecords:
     """All persistence rows derived from one hourly `PaperBook.step`."""
 
-    ledger: dict
-    positions: list[dict]
-    orders: list[dict]
-    trades: list[dict]
-    funding: list[dict]
+    ledger: dict[str, Any]
+    positions: list[dict[str, Any]]
+    orders: list[dict[str, Any]]
+    trades: list[dict[str, Any]]
+    funding: list[dict[str, Any]]
 
 
 def classify_order_status(tradable, gap, fill, blocked):

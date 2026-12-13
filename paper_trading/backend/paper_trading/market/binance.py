@@ -19,7 +19,7 @@ import random
 import threading
 import time
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -71,7 +71,7 @@ class CallStats:
     requests: int = 0
     retries: int = 0
     throttled_seconds: float = 0.0
-    last_weight: dict = None
+    last_weight: dict[str, int] = field(default_factory=dict)  # market -> used weight
     errors: int = 0
 
 

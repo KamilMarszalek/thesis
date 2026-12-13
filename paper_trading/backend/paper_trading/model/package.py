@@ -12,6 +12,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -36,7 +37,7 @@ def file_sha256(path):
 class ModelPackage:
     root: Path
     manifest: ModelManifest
-    strategy: dict
+    strategy: dict[str, Any]  # parsed strategy.json
     manifest_sha256: str
 
     @property

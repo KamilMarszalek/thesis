@@ -35,14 +35,15 @@ def test_trend_replay_accounts_returns_drift_band_and_fees():
     held = close[result.weights.index].ffill()
     returns = (held / held.shift(1) - 1).fillna(0.0)
     weights, signal = pd.Series(0.0, index=result.weights.index), None
-    for day, row in result.daily.iterrows():
+    daily = result.daily
+    for day, net, turnover_paid in zip(daily.index, daily.net, daily.turnover, strict=True):
         earned = float((weights * returns.loc[day]).sum())
         weights = weights * (1 + returns.loc[day]) / (1 + earned)
         signal = trend.signal_for_day(trend.DailyBars(close, volume), day, first, previous=signal)
         target = trend.apply_band(signal, weights, day + DAY).weights.reindex(weights.index)
         turnover = float((target - weights).abs().sum())
-        assert row.net == earned - trend.TREND_ONE_WAY_FEE * turnover
-        assert row.turnover == turnover
+        assert net == earned - trend.TREND_ONE_WAY_FEE * turnover
+        assert turnover_paid == turnover
         weights = target
     assert weights.equals(result.weights)
 

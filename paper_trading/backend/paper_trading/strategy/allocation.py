@@ -19,9 +19,10 @@ from dataclasses import dataclass
 import pandas as pd
 
 from paper_trading.storage.db import iso
+from quant.nat import not_nat
 
 DIGITS = 6  # the package weights have six decimals (0.669608 / 0.330392)
-DAY = pd.Timedelta(days=1)
+DAY = not_nat(pd.Timedelta(days=1))
 
 
 @dataclass(frozen=True)

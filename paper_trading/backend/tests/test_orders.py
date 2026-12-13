@@ -10,7 +10,9 @@ from paper_trading.engine.orders import (
 )
 from paper_trading.strategy.book import StepResult
 
-STAMP = pd.Timestamp("2026-03-01 10:00", tz="UTC")
+from quant.nat import not_nat
+
+STAMP = not_nat(pd.Timestamp("2026-03-01 10:00", tz="UTC"))
 NOW = pd.Timestamp("2026-03-01 11:01:30", tz="UTC")
 
 

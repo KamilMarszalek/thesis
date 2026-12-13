@@ -11,6 +11,7 @@ import pandas as pd
 
 from quant.execution import replay_book
 from quant.funding import ObservedFunding
+from quant.nat import not_nat
 from quant.signals.cross_sectional import (
     TargetWeights,
     blend_weights,
@@ -21,7 +22,7 @@ from quant.signals.cross_sectional import (
 )
 from quant.signals.persistence import HourlySchedule
 
-HOUR = pd.Timedelta(hours=1)
+HOUR = not_nat(pd.Timedelta(hours=1))
 WARMUP = 73 * HOUR
 
 
@@ -46,7 +47,7 @@ def _weights(target, stamps):
 
 def run(scored, prices, observations, start, end, *, spot_closes=None):
     """Run the batch strategy on `[start, end)` given warm-up scores from `start - 73h`."""
-    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    start, end = not_nat(pd.Timestamp(start)), not_nat(pd.Timestamp(end))
     anchor = start - WARMUP
     scored = scored[(scored.index >= anchor) & (scored.index < end)]
     schedule = HourlySchedule(anchor, end)

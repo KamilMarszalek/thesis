@@ -22,11 +22,15 @@ MODULES = (
     "quant.execution",
     "quant.funding",
     "quant.metrics",
+    "quant.nat",
 )
 
 
-def module_sha256(name):
-    path = Path(importlib.import_module(name).__file__)
+def module_sha256(name: str) -> str:
+    module = importlib.import_module(name)
+    if module.__file__ is None:
+        raise RuntimeError(f"{name} has no source file to hash")
+    path = Path(module.__file__)
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 

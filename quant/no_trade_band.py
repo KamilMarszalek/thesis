@@ -14,13 +14,15 @@ from collections.abc import Sequence
 import numpy as np
 import pandas as pd
 
+from quant.nat import not_nat
+
 NO_TRADE_BAND_K = 0.5
 VOL_BAND_WINDOW_HOURS = 168
 VOL_BAND_MIN_PERIODS = 120
 VOL_BAND_LAG_HOURS = 2
 BAND_GAP_EPSILON = 1e-15
 
-_HOUR = pd.Timedelta(hours=1)
+_HOUR = not_nat(pd.Timedelta(hours=1))
 _VOL_CHUNK_ROWS = 64
 
 

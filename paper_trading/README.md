@@ -32,7 +32,7 @@ verify-model): `python -m paper_trading --help`.
 ## Testy
 
 ```powershell
-cd paper_trading\backend; .venv\Scripts\python.exe -m pytest -q
+cd paper_trading\backend; uv run ty check paper_trading tests; .venv\Scripts\python.exe -m pytest -q
 ```
 
 ```powershell
