@@ -50,8 +50,20 @@ export const META = {
 
 export function metrics(over: Record<string, unknown> = {}) {
   return {
-    days: 3, min_days_for_ratios: 30, cumulative_return: 0.0123, equity: 10123, pnl: 123, max_drawdown: -0.004,
-    current_drawdown: 0, sharpe: null, sortino: null, volatility_annual: null, mean_daily: 0.0041, hit_rate: 0.667,
-    best_day: 0.009, worst_day: -0.004, ...over,
+    days: 3,
+    min_days_for_ratios: 30,
+    cumulative_return: 0.0123,
+    equity: 10123,
+    pnl: 123,
+    max_drawdown: -0.004,
+    current_drawdown: 0,
+    sharpe: null,
+    sortino: null,
+    volatility_annual: null,
+    mean_daily: 0.0041,
+    hit_rate: 0.667,
+    best_day: 0.009,
+    worst_day: -0.004,
+    ...over,
   }
 }

@@ -3,7 +3,15 @@ import { AlertTriangle } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 /** Loading / error wrapper. Keeps showing the last good data while a refetch fails. */
-export function QueryState<T>({ query, children, what }: { query: UseQueryResult<T>; children: (data: T) => ReactNode; what: string }) {
+export function QueryState<T>({
+  query,
+  children,
+  what,
+}: {
+  query: UseQueryResult<T>
+  children: (data: T) => ReactNode
+  what: string
+}) {
   if (query.data !== undefined) {
     return (
       <>
@@ -27,5 +35,9 @@ export function QueryState<T>({ query, children, what }: { query: UseQueryResult
       </div>
     )
   }
-  return <p className="py-6 text-sm text-muted-foreground" aria-busy="true">Loading {what}…</p>
+  return (
+    <p className="py-6 text-sm text-muted-foreground" aria-busy="true">
+      Loading {what}…
+    </p>
+  )
 }

@@ -2,7 +2,11 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 
 /** Panel. `provisional` marks data that is not final yet (dashed amber outline). */
-export function Card({ className, provisional, ...props }: React.HTMLAttributes<HTMLElement> & { provisional?: boolean }) {
+export function Card({
+  className,
+  provisional,
+  ...props
+}: React.HTMLAttributes<HTMLElement> & { provisional?: boolean }) {
   return (
     <section
       className={cn(

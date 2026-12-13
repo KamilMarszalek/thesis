@@ -4,7 +4,8 @@ import { defineConfig, devices } from '@playwright/test'
 // served read-only) and the Vite dev server, in the locally installed Chrome (no browser download).
 const API_PORT = 8020
 const WEB_PORT = 5190
-const python = process.env.PT_PYTHON ?? (process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : '.venv/bin/python')
+const python =
+  process.env.PT_PYTHON ?? (process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : '.venv/bin/python')
 
 export default defineConfig({
   testDir: './e2e',
@@ -20,7 +21,16 @@ export default defineConfig({
     colorScheme: 'dark',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL ?? 'chrome', viewport: { width: 1440, height: 900 } } }],
+  projects: [
+    {
+      name: 'chrome',
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: process.env.PW_CHANNEL ?? 'chrome',
+        viewport: { width: 1440, height: 900 },
+      },
+    },
+  ],
   webServer: [
     {
       command: `${python} -W ignore -m tests.e2e_server --port ${API_PORT}`,

@@ -2,9 +2,11 @@ import { createColumnHelper } from '@tanstack/react-table'
 import { useQuery } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiGet } from '@/api/client'
-import { DataTable, type Features } from '@/components/DataTable'
+import { DataTable } from '@/components/DataTable'
+import type { Features } from '@/components/data-table-features'
 import { QueryState } from '@/components/QueryState'
 import { StateBadge } from '@/components/StateBadge'
 import { mockApi, renderWithApi } from '@/test/api'
@@ -21,8 +23,16 @@ describe('apiGet', () => {
 
   it('turns HTTP errors and network failures into ApiError with an actionable message', async () => {
     mockApi({ '/api/v1/portfolio': { status: 500 } })
-    await expect(apiGet('/api/v1/portfolio')).rejects.toMatchObject({ status: 500, message: expect.stringContaining('answered 500') })
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    await expect(apiGet('/api/v1/portfolio')).rejects.toMatchObject({
+      status: 500,
+      message: expect.stringContaining('answered 500'),
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch')
+      }),
+    )
     const error = await apiGet('/api/v1/portfolio').catch((e) => e)
     expect(error).toBeInstanceOf(ApiError)
     expect(error.message).toContain('not reachable')
@@ -30,19 +40,37 @@ describe('apiGet', () => {
 })
 
 function Flaky() {
-  let calls = 0
+  const calls = useRef(0) // survives re-renders, unlike a local variable
   const q = useQuery({
     queryKey: ['flaky'],
-    queryFn: async () => { calls += 1; if (calls > 1) throw new Error('The backend answered 502.'); return 'first' },
+    queryFn: async () => {
+      calls.current += 1
+      if (calls.current > 1) throw new Error('The backend answered 502.')
+      return 'first'
+    },
     refetchInterval: 20,
     retry: false,
   })
-  return <QueryState query={q} what="the probe">{(d) => <span>data: {d}</span>}</QueryState>
+  return (
+    <QueryState query={q} what="the probe">
+      {(d) => <span>data: {d}</span>}
+    </QueryState>
+  )
 }
 
 function Probe({ fail }: { fail: boolean }) {
-  const q = useQuery({ queryKey: ['probe', fail], queryFn: async () => { if (fail) throw new Error('The backend answered 503.'); return 'ok' } })
-  return <QueryState query={q} what="the probe">{(d) => <span>data: {d}</span>}</QueryState>
+  const q = useQuery({
+    queryKey: ['probe', fail],
+    queryFn: async () => {
+      if (fail) throw new Error('The backend answered 503.')
+      return 'ok'
+    },
+  })
+  return (
+    <QueryState query={q} what="the probe">
+      {(d) => <span>data: {d}</span>}
+    </QueryState>
+  )
 }
 
 describe('QueryState', () => {
@@ -71,7 +99,11 @@ describe('QueryState', () => {
 
 describe('StateBadge', () => {
   it.each([
-    ['RUNNING', 'Running'], ['WARMING_UP', 'Warming up'], ['DEGRADED', 'Degraded'], ['PAUSED', 'Paused'], ['ERROR', 'Error'],
+    ['RUNNING', 'Running'],
+    ['WARMING_UP', 'Warming up'],
+    ['DEGRADED', 'Degraded'],
+    ['PAUSED', 'Paused'],
+    ['ERROR', 'Error'],
     [undefined, 'Starting'],
   ])('%s -> %s', (state, label) => {
     renderWithApi(<StateBadge state={state} />)
@@ -85,13 +117,25 @@ const columns = [
   col.accessor('symbol', { header: 'Asset' }),
   col.accessor((r) => r.weight ?? undefined, { id: 'weight', header: 'Weight', sortUndefined: 'last' }),
 ]
-const rows: Row[] = Array.from({ length: 30 }, (_, i) => ({ symbol: `S${String(i).padStart(2, '0')}USDT`, weight: i % 4 === 0 ? null : (i - 15) / 100 }))
+const rows: Row[] = Array.from({ length: 30 }, (_, i) => ({
+  symbol: `S${String(i).padStart(2, '0')}USDT`,
+  weight: i % 4 === 0 ? null : (i - 15) / 100,
+}))
 
 describe('DataTable', () => {
   it('sorts, filters, paginates and reports row clicks', async () => {
     const user = userEvent.setup()
     const clicked = vi.fn()
-    renderWithApi(<DataTable label="Test" data={rows} columns={columns} pageSize={10} filterPlaceholder="Filter…" onRowClick={(r) => clicked(r.symbol)} />)
+    renderWithApi(
+      <DataTable
+        label="Test"
+        data={rows}
+        columns={columns}
+        pageSize={10}
+        filterPlaceholder="Filter…"
+        onRowClick={(r) => clicked(r.symbol)}
+      />,
+    )
     const table = screen.getByRole('table', { name: 'Test' })
     expect(within(table).getAllByRole('row')).toHaveLength(11)
     expect(screen.getByText('Rows 1–10 of 30')).toBeInTheDocument()
@@ -116,11 +160,17 @@ describe('DataTable', () => {
     await user.click(screen.getByRole('button', { name: 'Weight' }))
     const header = screen.getByRole('columnheader', { name: /Weight/ })
     await waitFor(() => expect(header).toHaveAttribute('aria-sort'))
-    const values = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
+    const values = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => within(r).getAllByRole('cell')[0].textContent)
     expect(values).toHaveLength(5)
     expect(values.slice(-2).sort()).toEqual(['S00USDT', 'S04USDT']) // no weight: always last
     await user.click(screen.getByRole('button', { name: /Weight/ }))
-    const again = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
+    const again = within(screen.getByRole('table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => within(r).getAllByRole('cell')[0].textContent)
     expect(again.slice(-2).sort()).toEqual(['S00USDT', 'S04USDT'])
     expect(again.slice(0, 3)).toEqual([...values.slice(0, 3)].reverse())
   })

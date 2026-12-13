@@ -122,6 +122,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Check formatting
+        run: npm run format:check
+
       - name: Lint
         run: npm run lint
 
@@ -133,3 +136,58 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  paper-trading-integration:
+    name: Paper Trading API Contract & E2E
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: paper_trading/frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: paper_trading/frontend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: paper_trading/backend
+        run: uv sync --locked --dev
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Check the API schema and generated types match the backend
+        run: |
+          (cd ../backend && uv run python -m paper_trading openapi --out ../frontend/openapi.json)
+          npm run gen:api
+          git diff --exit-code -- openapi.json src/api/schema.d.ts \
+            || { echo "::error::openapi.json or src/api/schema.d.ts is out of date: run the backend 'openapi' command and 'npm run gen:api'"; exit 1; }
+
+      - name: End-to-end tests (Playwright, preinstalled Chrome)
+        run: npm run e2e
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: paper_trading/frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

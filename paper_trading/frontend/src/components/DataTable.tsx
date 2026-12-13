@@ -1,40 +1,9 @@
-import {
-  columnFilteringFeature,
-  createFilteredRowModel,
-  createPaginatedRowModel,
-  createSortedRowModel,
-  filterFns,
-  FlexRender,
-  globalFilteringFeature,
-  rowPaginationFeature,
-  rowSortingFeature,
-  sortFns,
-  tableFeatures,
-  useTable,
-  type ColumnDef,
-  type PaginationState,
-  type RowData,
-  type SortingState,
-} from '@tanstack/react-table'
+import { FlexRender, useTable, type PaginationState, type RowData, type SortingState } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useState } from 'react'
+import { tableFeaturesSet, type Columns } from '@/components/data-table-features'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-
-export const tableFeaturesSet = tableFeatures({
-  rowSortingFeature,
-  columnFilteringFeature,
-  globalFilteringFeature,
-  rowPaginationFeature,
-  sortedRowModel: createSortedRowModel(),
-  filteredRowModel: createFilteredRowModel(),
-  paginatedRowModel: createPaginatedRowModel(),
-  sortFns,
-  filterFns,
-})
-export type Features = typeof tableFeaturesSet
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type Columns<T extends RowData> = ColumnDef<Features, T, any>[]
 
 interface Props<T extends RowData> {
   data: T[]
@@ -49,7 +18,15 @@ interface Props<T extends RowData> {
 }
 
 export function DataTable<T extends RowData>({
-  data, columns, initialSort = [], filterPlaceholder, pageSize = 25, empty, rowClassName, onRowClick, label,
+  data,
+  columns,
+  initialSort = [],
+  filterPlaceholder,
+  pageSize = 25,
+  empty,
+  rowClassName,
+  onRowClick,
+  label,
 }: Props<T>) {
   const [sorting, setSorting] = useState<SortingState>(initialSort)
   const [globalFilter, setGlobalFilter] = useState('')
@@ -89,13 +66,29 @@ export function DataTable<T extends RowData>({
                   const sorted = header.column.getIsSorted()
                   const align = (header.column.columnDef.meta as { align?: string } | undefined)?.align
                   return (
-                    <th key={header.id} className={cn('h-8 px-2 font-medium whitespace-nowrap', align === 'right' ? 'text-right' : 'text-left')}
-                      aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}>
+                    <th
+                      key={header.id}
+                      className={cn(
+                        'h-8 px-2 font-medium whitespace-nowrap',
+                        align === 'right' ? 'text-right' : 'text-left',
+                      )}
+                      aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
+                    >
                       {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                        <button type="button" onClick={header.column.getToggleSortingHandler()}
-                          className={cn('inline-flex items-center gap-1 hover:text-foreground', align === 'right' && 'flex-row-reverse')}>
+                        <button
+                          type="button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          className={cn(
+                            'inline-flex items-center gap-1 hover:text-foreground',
+                            align === 'right' && 'flex-row-reverse',
+                          )}
+                        >
                           <FlexRender header={header} />
-                          {sorted === 'asc' ? <ArrowUp className="size-3" /> : sorted === 'desc' ? <ArrowDown className="size-3" /> : null}
+                          {sorted === 'asc' ? (
+                            <ArrowUp className="size-3" />
+                          ) : sorted === 'desc' ? (
+                            <ArrowDown className="size-3" />
+                          ) : null}
                         </button>
                       ) : (
                         <FlexRender header={header} />
@@ -117,9 +110,22 @@ export function DataTable<T extends RowData>({
               rows.map((row) => (
                 <tr
                   key={row.id}
-                  className={cn('border-b border-border/60 last:border-0 hover:bg-panel-raised/60', onRowClick && 'cursor-pointer', rowClassName?.(row.original))}
+                  className={cn(
+                    'border-b border-border/60 last:border-0 hover:bg-panel-raised/60',
+                    onRowClick && 'cursor-pointer',
+                    rowClassName?.(row.original),
+                  )}
                   onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-                  onKeyDown={onRowClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick(row.original) } } : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            onRowClick(row.original)
+                          }
+                        }
+                      : undefined
+                  }
                   tabIndex={onRowClick ? 0 : undefined}
                 >
                   {row.getAllCells().map((cell) => {
@@ -139,10 +145,16 @@ export function DataTable<T extends RowData>({
       {filtered > pagination.pageSize && (
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>
-            Rows {pagination.pageIndex * pagination.pageSize + 1}–{Math.min(filtered, (pagination.pageIndex + 1) * pagination.pageSize)} of {filtered}
+            Rows {pagination.pageIndex * pagination.pageSize + 1}–
+            {Math.min(filtered, (pagination.pageIndex + 1) * pagination.pageSize)} of {filtered}
           </span>
           <div className="flex gap-1">
-            <Button size="sm" variant="outline" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
               Previous
             </Button>
             <Button size="sm" variant="outline" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
