@@ -41,14 +41,16 @@ def cmd_replay(args):
     from paper_trading.engine.replay import run_replay
     from paper_trading.settings import load_settings
 
-    settings = load_settings()
-    _logging(settings.log_level)
     override = None
+    model_package = None
     if args.scores == "archive":
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         from tests import reference
 
         override = reference.scored_tcn()
+        model_package = reference.MODEL_PACKAGE
+    settings = load_settings(model_package=model_package)
+    _logging(settings.log_level)
     db = Path(args.db)
     if db.exists() and not args.resume:
         raise SystemExit(

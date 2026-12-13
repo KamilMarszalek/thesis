@@ -8,7 +8,10 @@ import pytest
 from paper_trading.clock import ReplayClock
 from paper_trading.engine.orchestrator import CHAIN_WARMUP_HOURS
 from paper_trading.engine.replay import run_replay
+from paper_trading.live_check import run as live_check
 from paper_trading.model.testing import create_synthetic_package
+from paper_trading.runtime import Runtime
+from paper_trading.settings import Settings
 from paper_trading.strategy.config import StrategyConfig
 
 from tests.conftest import make_orchestrator, run_hours
@@ -191,6 +194,30 @@ def test_session_refuses_another_model_package(world, tmp_path):
     second, _ = make_orchestrator(world, db_path=db, settings=settings)
     with pytest.raises(RuntimeError, match="different model package"):
         second.initialise()
+
+
+def test_default_model_cannot_reuse_v1_session(world, tmp_path, package_path):
+    db = tmp_path / "v1.sqlite3"
+    v1 = world.settings.model_copy(update={"model_package": str(package_path), "db_path": str(db)})
+    previous, clock = make_orchestrator(world, db_path=db, settings=v1)
+    session = previous.initialise()
+    previous.warm_up()
+    run_hours(previous, clock, 4)
+
+    v2 = v1.model_copy(update={"model_package": Settings().model_package, "run_scheduler": True})
+    current, _ = make_orchestrator(world, db_path=db, settings=v2)
+    with pytest.raises(RuntimeError, match="different model package"):
+        current.initialise()
+    assert current.session is None
+    assert Runtime(v2, clock=clock).session_id() is None
+    assert not Runtime(v2, clock=clock).allocation_editable()
+    with pytest.raises(RuntimeError, match="requires its original model package"):
+        live_check(db, tmp_path / "live-check.json", v2)
+
+    archived = v2.model_copy(update={"run_scheduler": False, "session_id": session.session_id})
+    assert Runtime(archived, clock=clock).session_id() is None
+    archived_v1 = archived.model_copy(update={"model_package": str(package_path)})
+    assert Runtime(archived_v1, clock=clock).session_id() == session.session_id
 
 
 def test_replay_command_runs_the_same_engine(world, tmp_path):

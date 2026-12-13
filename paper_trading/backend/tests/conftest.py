@@ -13,7 +13,7 @@ from tests import reference
 from tests.synthetic import make_world
 
 warnings.filterwarnings("ignore", message="All-NaN slice encountered")
-PACKAGE = Path(paper_trading.APP_ROOT) / "model_packages" / "tcn_l24_repaired_final_pre2026"
+PACKAGE = Path(reference.MODEL_PACKAGE)
 
 
 def pytest_collection_modifyitems(config, items):

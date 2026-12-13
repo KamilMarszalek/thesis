@@ -9,6 +9,7 @@ import pytest
 from paper_trading.model.architectures import TorchRankingModel, build
 from paper_trading.model.contract import ModelContractError, check_scores
 from paper_trading.model.package import build_model, load_package
+from paper_trading.settings import Settings
 from paper_trading.strategy.config import shared_constants, verify_strategy
 from paper_trading.strategy.features import FeaturePipeline
 
@@ -58,6 +59,27 @@ def test_final_package_loads_and_scores(package_path):
     scores = model.score(np.random.default_rng(0).normal(size=(5, 24, 22)).astype(np.float32))
     assert scores.shape == (5,) and scores.dtype == np.float64 and np.isfinite(scores).all()
     verify_strategy(package.strategy)
+
+
+def test_default_package_loads_scores_and_matches_reference():
+    v2_path = Path(Settings().model_package)
+    package = load_package(v2_path)
+    assert package.identity["model_id"] == "TCN_L24_REPAIRED_FINAL_PRE2026"
+    assert package.identity["model_version"] == "2.0.0"
+    assert (
+        package.identity["checkpoint_sha256"]
+        == "06660621db29967e61c9125b976222a0a3ffb36d71d916af5305bca918cbc4d4"
+    )
+    assert package.manifest.training.seed == 1735
+    assert package.manifest.sequence_length == 24 and len(package.manifest.features) == 22
+    model = build_model(package)
+    scores = model.score(np.random.default_rng(0).normal(size=(5, 24, 22)).astype(np.float32))
+    assert scores.shape == (5,) and scores.dtype == np.float64 and np.isfinite(scores).all()
+    verify_strategy(package.strategy)
+    ref = json.loads((v2_path / "reference_performance.json").read_text(encoding="utf-8"))
+    assert ref["available"] is True
+    assert ref["days"] == 304
+    assert ref["checkpoint_sha256"] == package.identity["checkpoint_sha256"]
 
 
 def _copy(package_path, tmp_path):

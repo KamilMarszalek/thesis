@@ -29,6 +29,17 @@ Historia startuje z archiwów w `data/raw` (katalog wskazuje `PT_DATA_ROOT`), re
 Binance. Ustawienia `PT_*`: `backend/paper_trading/settings.py`; pozostałe komendy (replay, parity,
 verify-model): `python -m paper_trading --help`.
 
+Domyślny pakiet to TCN `2.0.0`. Dla nowej sesji po przejściu z `1.0.0` użyj osobnego
+katalogu `PT_VAR_DIR` albo osobnego projektu Compose z własnym wolumenem, np.
+`docker compose -p paper-trading-v2 up --build`. Przy równoległym uruchomieniu ustaw wolne
+`PT_API_PORT` i `PT_WEB_PORT`. Wznowienie sesji wymaga pakietu, z którym ją utworzono.
+
+Aby wybrać `1.0.0`, ustaw `PT_MODEL_PACKAGE` na bezwzględną ścieżkę do
+`model_packages/tcn_l24_repaired_final_pre2026`. W Compose jest to
+`/repo/paper_trading/model_packages/tcn_l24_repaired_final_pre2026` wewnątrz kontenera.
+Polecenie `replay --scores archive` oraz kontrole parytetu z zamrożonymi predykcjami
+korzystają z referencji `1.0.0`.
+
 ## Testy
 
 ```powershell

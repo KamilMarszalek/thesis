@@ -16,6 +16,7 @@ services:
       PT_SESSION_START: ${PT_SESSION_START:-next_hour}
       PT_TORCH_THREADS: ${PT_TORCH_THREADS:-1}
       PT_LOG_LEVEL: ${PT_LOG_LEVEL:-INFO}
+      PT_MODEL_PACKAGE:
     volumes:
       - paper-var:/data/var
       - ${PT_DATA_ROOT:-..}/data/raw:/repo/data/raw:ro

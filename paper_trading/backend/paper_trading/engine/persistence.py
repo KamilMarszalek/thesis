@@ -14,6 +14,7 @@ from paper_trading.strategy.prediction import SCORE
 from quant.nat import not_nat
 
 DAY = not_nat(pd.Timedelta(days=1))
+SESSION_MODEL_FIELDS = ("model_id", "model_version", "checkpoint_sha256", "manifest_sha256")
 
 
 class SessionStore:

@@ -30,7 +30,7 @@ DATA = ref.MAIN / "data/processed/tcn_l24_final"
 
 @pytest.fixture(scope="module")
 def pipeline():
-    settings = Settings()
+    settings = Settings(model_package=ref.MODEL_PACKAGE)
     package = load_package(settings.model_package)
     return (
         settings,
@@ -147,7 +147,7 @@ def test_app_replay_equals_the_quant_batch(tmp_path):
     start, end = pd.Timestamp("2026-10-01", tz="UTC"), pd.Timestamp("2026-10-03", tz="UTC")
     scored = ref.scored_tcn()
     orch = run_replay(
-        Settings(var_dir=str(tmp_path)),
+        Settings(var_dir=str(tmp_path), model_package=ref.MODEL_PACKAGE),
         start,
         end,
         db_path=tmp_path / "r.sqlite3",
