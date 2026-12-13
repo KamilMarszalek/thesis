@@ -2,7 +2,10 @@
 
 Symulowany handel (paper trading) strategią TCN_L24 na publicznych danych Binance. Backend FastAPI
 (`backend/`), frontend React (`frontend/`), zamrożony pakiet modelu (`model_packages/`). Strategię liczy
-pakiet `quant`; aplikacja nie składa zleceń i nie przyjmuje kluczy API.
+pakiet `quant`; aplikacja nie składa zleceń i nie przyjmuje kluczy API. Symulator operuje na ciągłych
+wagach portfelowych względem stałego kapitału odniesienia i nie wymusza giełdowych limitów minimalnego
+nominału (`minNotional`) ani kroku wielkości zlecenia, więc nie gwarantuje wykonalności wszystkich
+symulowanych transakcji w rzeczywistych warunkach giełdowych.
 
 ## Uruchomienie
 

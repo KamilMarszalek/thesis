@@ -262,7 +262,7 @@ class Orchestrator:
             )
 
     # ================================================================== data
-    def ensure_data(self, stamp, require=True):
+    def ensure_data(self, stamp, require=True, *, start_stamp=None):
         """Fetch live market data required for cycle `stamp` and record data-quality reports."""
         if self.acquisition is None:
             return []
@@ -270,12 +270,10 @@ class Orchestrator:
         acq = self.acquisition
         reports = [acq.sync_klines("spot_1d", sorted(self._daily_symbols()), end.floor("D"))]
         members = self.pipeline.membership(stamp.floor("D"))
-        span = feature_span((stamp,))
-        spot_listed = acq.exchange_symbols("spot")
-        spot_symbols = sorted(
-            set(members.loc[members.date >= span.start.floor("D"), "symbol"].unique())
-            | (set(self._held_symbols()) & spot_listed)
-        )
+        span = feature_span((stamp,) if start_stamp is None else (start_stamp, stamp))
+        # Sync all active USDT spot pairs so live cross-sectional volatility medians match the
+        # full spot market panel used in backtesting and promoted members have full warmup.
+        spot_symbols = sorted(acq.exchange_symbols("spot"))
         reports.append(acq.sync_klines("spot_1h", spot_symbols, end, floor=span.start))
         perp_listed = acq.exchange_symbols("perp")
         today = set(members.loc[members.date == stamp.floor("D"), "symbol"])
@@ -300,7 +298,11 @@ class Orchestrator:
             self.store.save_data_quality(conn, self.session.session_id, self.clock.now(), reports)
         if require:
             spot = reports[1]
-            if spot.complete < self.package.manifest.preprocessing.min_cross_section:
+            min_spot = max(
+                self.package.manifest.preprocessing.min_cross_section,
+                int(spot.symbols * 0.8),
+            )
+            if spot.complete < min_spot:
                 raise DataNotReady(f"spot 1h complete for {spot.complete}/{spot.symbols} symbols")
             perp = reports[2]
             if perp.symbols and perp.complete < perp.symbols * 0.8:
@@ -362,7 +364,7 @@ class Orchestrator:
         self.set_state("WARMING_UP", f"scoring {CHAIN_WARMUP_HOURS} h of history from {anchor}")
         hours = pd.date_range(anchor, start, freq="h", inclusive="left", tz="UTC")
         if self.acquisition is not None:
-            self.ensure_data(hours[-1], require=True)
+            self.ensure_data(hours[-1], require=True, start_stamp=hours[0])
         for day in sorted(set(hours.floor("D"))):
             block = hours[hours.floor("D") == day]
             t0 = time.monotonic()

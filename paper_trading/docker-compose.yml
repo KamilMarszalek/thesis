@@ -19,7 +19,6 @@ services:
     volumes:
       - paper-var:/data/var
       - ../data/raw:/repo/data/raw:ro
-      - ../artifacts/TCN_L24_CAUSAL_EXECUTION_V1:/repo/artifacts/TCN_L24_CAUSAL_EXECUTION_V1:ro
     ports:
       - "127.0.0.1:${PT_API_PORT:-8000}:8000"
     restart: unless-stopped

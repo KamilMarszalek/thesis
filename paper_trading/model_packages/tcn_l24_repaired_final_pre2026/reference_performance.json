@@ -1,0 +1,22 @@
+{
+  "available": true,
+  "label": "Historical strategy backtest reference",
+  "model_id": "TCN_L24_REPAIRED_FINAL_PRE2026",
+  "checkpoint_sha256": "a0202de53027b6700b69c03c67628fc8a99c3e12d61e7be4af3f0a9a9c7ffcc2",
+  "period": "2026-01-01 .. 2026-10-31",
+  "days": 304,
+  "reference_capital_usdt": 10000.0,
+  "accounting": "fixed reference capital, additive daily returns",
+  "cost_one_way_bps": 15.0,
+  "w_a": 0.669608,
+  "w_b": 0.330392,
+  "product_cumulative": 0.14265322646176026,
+  "sleeve_a_cumulative": 0.1711854766772826,
+  "sleeve_b_cumulative": 0.08482669615135849,
+  "product_sharpe": 2.1228350694706797,
+  "sleeve_a_sharpe": 2.1248174886059426,
+  "sleeve_b_sharpe": 0.7259270483429258,
+  "product_max_drawdown": -0.040669952465488025,
+  "sleeve_a_max_drawdown": -0.054458412554061086,
+  "sleeve_b_max_drawdown": -0.07710136521332156
+}

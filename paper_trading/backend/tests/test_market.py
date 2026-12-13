@@ -378,3 +378,115 @@ def test_market_reader_masks_malformed_ohlc_and_reloads_live_updates(tmp_path):
     ).to_parquet(live_spot / "AAAUSDT.parquet")
     updated = reader.spot_closes([extra], symbols=["AAAUSDT"])
     assert updated.loc[extra, "AAAUSDT"] == pytest.approx(13.5)
+
+
+def test_ensure_data_syncs_full_spot_market_and_guards_incomplete_source(world, tmp_path):
+    from paper_trading.engine.orchestrator import DataNotReady
+    from paper_trading.market.acquisition import DatasetReport
+
+    from tests.conftest import make_orchestrator
+
+    class RecordingAcquisition:
+        def __init__(self, listed, complete_override=None):
+            self.listed = set(listed)
+            self.complete_override = complete_override
+            self.calls = []
+
+        def exchange_symbols(self, market):
+            return set(self.listed) if market == "spot" else set(world.symbols)
+
+        def sync_klines(self, kind, symbols, end, floor=None):
+            self.calls.append((kind, list(symbols), end, floor))
+            complete = (
+                self.complete_override
+                if kind == "spot_1h" and self.complete_override is not None
+                else len(symbols)
+            )
+            return DatasetReport(kind, "OK", symbols=len(symbols), complete=complete)
+
+        def sync_funding(self, symbols, end, floor):
+            return DatasetReport("funding", "OK", symbols=len(symbols), complete=len(symbols))
+
+        def sync_metrics(self, first_day, last_day):
+            return DatasetReport("metrics", "OK", symbols=2, complete=2)
+
+    extra_market = [f"EXTRA{i:02d}USDT" for i in range(10)]
+    all_spot = list(world.symbols) + extra_market
+    acq = RecordingAcquisition(all_spot)
+    orch, _ = make_orchestrator(world, db_path=tmp_path / "a.sqlite3")
+    orch.acquisition = acq
+    orch.initialise()
+    stamp = world.start
+    early = stamp - pd.Timedelta(hours=73)
+    orch.ensure_data(stamp, require=True, start_stamp=early)
+    spot_call = next(c for c in acq.calls if c[0] == "spot_1h")
+    assert spot_call[1] == sorted(all_spot)  # includes non-universe spot pairs for vol median
+    assert spot_call[3] == early - pd.Timedelta(hours=910)
+
+    # Incomplete spot source (< 80% complete) must raise DataNotReady even if >= min_cross_section.
+    orch.acquisition = RecordingAcquisition(all_spot, complete_override=20)
+    with pytest.raises(DataNotReady, match="spot 1h complete"):
+        orch.ensure_data(stamp, require=True)
+
+
+def test_spot_vol_multipliers_archive_to_live_transition_matches_batch_and_is_causal(tmp_path):
+    from paper_trading.market.reader import MarketReader
+    from paper_trading.market.sources import DirectoryMarketData
+
+    from quant.no_trade_band import spot_vol_multipliers
+
+    archive_spot = tmp_path / "archive_spot"
+    live_dir = tmp_path / "live"
+    live_spot = live_dir / "spot_1h"
+    archive_spot.mkdir(parents=True)
+    live_spot.mkdir(parents=True)
+
+    rng = np.random.default_rng(7)
+    stamps = pd.date_range("2026-10-20 00:00", periods=260, freq="h", tz="UTC").as_unit("ms")
+    cutoff = pd.Timestamp("2026-10-26 00:00", tz="UTC")
+    symbols = [f"M{i:02d}USDT" for i in range(12)]
+    full_closes = {}
+    for i, sym in enumerate(symbols):
+        vol = 0.005 + 0.004 * (i % 5)
+        close = 100.0 * np.exp(np.cumsum(rng.normal(0.0, vol, size=len(stamps))))
+        frame = pd.DataFrame(
+            {"open": close, "high": close * 1.01, "low": close * 0.99, "close": close},
+            index=pd.DatetimeIndex(stamps, name="open_time"),
+        )
+        full_closes[sym] = close
+        frame.loc[frame.index < cutoff].to_parquet(archive_spot / f"{sym}.parquet")
+        frame.loc[frame.index >= cutoff].to_parquet(live_spot / f"{sym}.parquet")
+
+    batch_panel = pd.DataFrame(full_closes, index=stamps)
+    archives = ArchiveSources(
+        spot_1d=[], spot_1h=[str(archive_spot)], perp_1h=[], funding=[], metrics=[]
+    )
+    reader = MarketReader(DirectoryMarketData(archives, live_dir=live_dir))
+
+    # Check across the archive->live boundary: pure archive, split window, and pure live.
+    query_stamps = pd.DatetimeIndex(
+        [
+            pd.Timestamp("2026-10-27 12:00", tz="UTC"),
+            pd.Timestamp("2026-10-28 00:00", tz="UTC"),
+            pd.Timestamp("2026-10-29 06:00", tz="UTC"),
+        ]
+    )
+    target = symbols[:4]
+    expected = spot_vol_multipliers(batch_panel, query_stamps, target)
+    for stamp in query_stamps:
+        got = reader.spot_vol_multipliers(stamp, target)
+        pd.testing.assert_series_equal(
+            got, expected.loc[stamp], check_names=False, check_exact=True
+        )
+
+    # Prefix invariance: mutating future live bars after stamp - 2h cannot change stamp's multiplier.
+    probe = query_stamps[0]
+    before = reader.spot_vol_multipliers(probe, target)
+    for sym in symbols:
+        p = live_spot / f"{sym}.parquet"
+        df = pd.read_parquet(p)
+        future = df.index > probe - pd.Timedelta(hours=2)
+        df.loc[future, ["open", "high", "low", "close"]] *= 9.0
+        df.to_parquet(p)
+    after = reader.spot_vol_multipliers(probe, target)
+    pd.testing.assert_series_equal(after, before, check_exact=True)

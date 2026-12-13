@@ -94,6 +94,37 @@ def test_undefined_metrics_are_null_not_zero(served):
     for key in ("sharpe", "sortino", "volatility_annual"):
         assert product[key] is None, key  # < 30 days: undefined, never 0
     assert product["cumulative_return"] is not None
+    # Reference comes from the active model package, never from an outdated archive path.
+    ref = perf["reference"]
+    model = client.get("/api/v1/model").json()["data"]
+    assert (
+        ref["available"] is True
+        and ref["days"] == 304
+        and ref["checkpoint_sha256"] == model["checkpoint_sha256"]
+        and "variant" not in ref
+    )
+
+
+def test_reference_summary_reports_unavailable_when_package_has_no_reference(tmp_path):
+    from paper_trading.model.testing import create_synthetic_package
+    from paper_trading.settings import Settings
+
+    default_pkg = Settings().model_package
+    pkg = create_synthetic_package(
+        tmp_path / "pkg",
+        architecture="mlp_ranker",
+        sequence_length=24,
+        config={"hidden": 8},
+        seed=1,
+        strategy_from=default_pkg,
+        model_id="synthetic-no-ref",
+    )
+    settings = Settings(
+        db_path=str(tmp_path / "empty.sqlite3"),
+        model_package=str(pkg),
+        run_scheduler=False,
+    )
+    assert Runtime(settings).reference_summary() == {"available": False}
 
 
 def test_ranking_and_pagination(served):
