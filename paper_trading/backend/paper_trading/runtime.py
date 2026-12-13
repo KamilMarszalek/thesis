@@ -18,6 +18,7 @@ import pandas as pd
 from paper_trading import shared_code
 from paper_trading.clock import SystemClock
 from paper_trading.engine.orchestrator import DataNotReady, Orchestrator
+from paper_trading.engine.persistence import SESSION_MODEL_FIELDS, SessionStore
 from paper_trading.market.acquisition import DataAcquisition
 from paper_trading.market.binance import BinanceClient, BinanceError
 from paper_trading.market.sources import DirectoryMarketData
@@ -114,14 +115,14 @@ class Runtime:
         if self.orchestrator is not None and self.orchestrator.session is not None:
             return self.orchestrator.session.session_id
         try:
-            if self.settings.session_id:
-                return self.settings.session_id
-            row = self.read_db.one(
-                "SELECT session_id FROM sessions ORDER BY created_at DESC LIMIT 1"
-            )
+            row = SessionStore(self.read_db).find_session(self.settings.session_id)
         except Exception:  # database not created yet
             return None
-        return row["session_id"] if row else None
+        if row:
+            identity = self._package().identity
+            if all(row[k] == identity[k] for k in SESSION_MODEL_FIELDS):
+                return row["session_id"]
+        return None
 
     def clock_kind(self):
         return getattr(self.clock, "kind", "system")

@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from paper_trading.engine.persistence import SESSION_MODEL_FIELDS
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.model.package import build_model, load_package
 from paper_trading.storage.db import Database
@@ -69,6 +70,9 @@ def run(db_path, out, settings):
     session = db.one("SELECT * FROM sessions ORDER BY created_at DESC LIMIT 1")
     sid = session["session_id"]
     package = load_package(settings.model_package)
+    identity = package.identity
+    if any(session[k] != identity[k] for k in SESSION_MODEL_FIELDS):
+        raise RuntimeError(f"Session {sid} requires its original model package (PT_MODEL_PACKAGE)")
     market = DirectoryMarketData(settings.archives, live_dir=settings.market_dir)
     pipeline = FeaturePipeline(market, package.manifest)
     engine = PredictionEngine(

@@ -85,7 +85,7 @@ class Settings(BaseModel):
     var_dir: str = str(APP_ROOT / "var")
     db_path: str = ""
     market_dir: str = ""
-    model_package: str = str(APP_ROOT / "model_packages" / "tcn_l24_repaired_final_pre2026")
+    model_package: str = str(APP_ROOT / "model_packages" / "tcn_l24_repaired_final_pre2026_v2")
     session_id: str = ""
     initial_capital: float = 10_000.0
     device: str = "cpu"

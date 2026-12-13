@@ -33,15 +33,18 @@ def test_tcn_ranknet_shape_receptive_field_and_causality():
 
 
 def test_frozen_deployment_checkpoint_loads_strictly():
-    ckpt = (
-        Path(__file__).resolve().parents[1]
-        / "paper_trading/model_packages/tcn_l24_repaired_final_pre2026/checkpoint.pt"
-    )
-    model = TCNRankNet(
-        in_channels=22, hidden_channels=16, sequence_length=24, dilations=[1, 2, 4], dropout=0.1
-    ).eval()
-    state = torch.load(ckpt, map_location="cpu", weights_only=True)
-    model.load_state_dict(state, strict=True)
-    with torch.inference_mode():
-        out = model(torch.zeros(2, 22, 24))
-    assert out.shape == (2, 1) and torch.isfinite(out).all()
+    root = Path(__file__).resolve().parents[1] / "paper_trading/model_packages"
+    for pkg_name in ("tcn_l24_repaired_final_pre2026", "tcn_l24_repaired_final_pre2026_v2"):
+        ckpt = root / pkg_name / "checkpoint.pt"
+        model = TCNRankNet(
+            in_channels=22,
+            hidden_channels=16,
+            sequence_length=24,
+            dilations=[1, 2, 4],
+            dropout=0.1,
+        ).eval()
+        state = torch.load(ckpt, map_location="cpu", weights_only=True)
+        model.load_state_dict(state, strict=True)
+        with torch.inference_mode():
+            out = model(torch.zeros(2, 22, 24))
+        assert out.shape == (2, 1) and torch.isfinite(out).all()

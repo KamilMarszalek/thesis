@@ -100,7 +100,7 @@ def stage_p1_p2(ref, days=SAMPLE_DAYS):
     from paper_trading.strategy.features import FeaturePipeline
     from paper_trading.strategy.prediction import SCORE, PredictionEngine
 
-    settings = Settings()
+    settings = Settings(model_package=ref.MODEL_PACKAGE)
     package = load_package(settings.model_package)
     pipeline = FeaturePipeline(DirectoryMarketData(settings.archives), package.manifest)
     engine = PredictionEngine(build_model(package, threads=1), package.manifest)

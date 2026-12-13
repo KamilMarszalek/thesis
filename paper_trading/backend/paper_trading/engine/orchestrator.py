@@ -28,7 +28,7 @@ import pandas as pd
 
 from paper_trading import shared_code
 from paper_trading.engine.orders import build_book_records, build_pending_records
-from paper_trading.engine.persistence import SessionStore
+from paper_trading.engine.persistence import SESSION_MODEL_FIELDS, SessionStore
 from paper_trading.market.reader import MarketReader
 from paper_trading.model.package import build_model, load_package
 from paper_trading.storage.db import Database, iso
@@ -136,11 +136,7 @@ class Orchestrator:
 
     def _check_identity(self, row):
         identity = self.package.identity
-        mismatch = {
-            k: (row[k], identity[k])
-            for k in ("model_id", "model_version", "checkpoint_sha256", "manifest_sha256")
-            if row[k] != identity[k]
-        }
+        mismatch = {k: (row[k], identity[k]) for k in SESSION_MODEL_FIELDS if row[k] != identity[k]}
         if mismatch:
             raise RuntimeError(
                 f"Session {row['session_id']} was started with a different model package: {mismatch}. "

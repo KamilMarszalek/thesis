@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 from paper_trading.settings import DATA_ROOT
 
+from paper_trading import APP_ROOT
 from quant.nat import not_nat
 from quant.no_trade_band import VOL_BAND_LAG_HOURS, VOL_BAND_WINDOW_HOURS
 
@@ -36,6 +37,7 @@ GRID = pd.date_range(START, END, freq="h", inclusive="left", name="timestamp").a
 V1 = MAIN / "artifacts/TCN_L24_CAUSAL_EXECUTION_V1"
 EQUITY = MAIN / "artifacts/tcn_l24_final_2026_equity1"
 PREDICTIONS = EQUITY / "tcn_2026_predictions.parquet"
+MODEL_PACKAGE = str(APP_ROOT / "model_packages" / "tcn_l24_repaired_final_pre2026")
 
 
 def available():
