@@ -3,7 +3,13 @@
 import pandas as pd
 
 from quant.nat import not_nat
-from quant.universe import DAY, EXCLUDED_BASES, mechanical_exclusion, membership
+from quant.universe import (
+    DAY,
+    EXCLUDED_BASES,
+    TOKENIZED_EQUITY_BASES,
+    mechanical_exclusion,
+    membership,
+)
 
 
 def _daily(symbol: str, first_day: pd.Timestamp, days: int, volume: float) -> pd.DataFrame:
@@ -95,3 +101,78 @@ def test_bare_leveraged_pair_and_trend_exclusions():
         )
     )
     assert trend_roster == ["BTCUSDT", "FRAXUSDT", "JUPUSDT"]
+
+
+def test_tokenized_equity_and_etf_exclusions_preserve_crypto_and_gold():
+    from quant.signals.trend import _spot_universe
+
+    tokenized_samples = (
+        "NVDABUSDT",
+        "GOOGLBUSDT",
+        "MSTRBUSDT",
+        "CRCLBUSDT",
+        "SPCXBUSDT",
+        "TENCENTBUSDT",
+        "SKHYBUSDT",
+        "BBBUSDT",
+        "QQQBUSDT",
+        "SPYBUSDT",
+        "SOXXBUSDT",
+        "SOXLBUSDT",
+        "SOXSBUSDT",
+        "KORUBUSDT",
+        "TQQQBUSDT",
+        "SQQQBUSDT",
+        "TMFBUSDT",
+        "UVXYBUSDT",
+        "IBITBUSDT",
+    )
+    for symbol in tokenized_samples:
+        assert mechanical_exclusion(symbol) == "tokenized_equity"
+        assert symbol[:-4] in TOKENIZED_EQUITY_BASES
+        assert symbol[:-4] in EXCLUDED_BASES
+
+    # Regular crypto (including *B and stripped-B neighbors) and gold tokens must stay eligible.
+    preserved_samples = (
+        "BNBUSDT",
+        "SHIBUSDT",
+        "ARBUSDT",
+        "CKBUSDT",
+        "TRBUSDT",
+        "DGBUSDT",
+        "BBUSDT",
+        "QNTUSDT",
+        "STXUSDT",
+        "PAXGUSDT",
+        "XAUTUSDT",
+        "FRAXUSDT",
+        "GRAMUSDT",
+    )
+    for symbol in preserved_samples:
+        assert mechanical_exclusion(symbol) == ""
+        assert symbol[:-4] not in EXCLUDED_BASES
+
+    start = not_nat(pd.Timestamp("2026-06-01", tz="UTC"))
+    daily = pd.concat(
+        [
+            _daily("BTCUSDT", start, 150, 5e8),
+            _daily("BNBUSDT", start, 150, 1e8),
+            _daily("PAXGUSDT", start, 150, 3e7),
+            _daily("XAUTUSDT", start, 150, 2e7),
+            _daily("NVDABUSDT", start, 150, 5e7),
+            _daily("QQQBUSDT", start, 150, 4e7),
+            _daily("SOXLBUSDT", start, 150, 4e7),
+            _daily("SOXSBUSDT", start, 150, 4e7),
+            _daily("IBITBUSDT", start, 150, 4e7),
+        ],
+        ignore_index=True,
+    )
+    cutoff = start + 120 * DAY
+    members = membership(daily, cutoff)
+    assert set(members.symbol) == {"BTCUSDT", "BNBUSDT", "PAXGUSDT", "XAUTUSDT"}
+    # Prefix invariance with tokenized equities present.
+    extended = pd.concat([daily, _daily("NVDABUSDT", start + 150 * DAY, 5, 9e8)], ignore_index=True)
+    assert membership(extended, cutoff).equals(members)
+
+    trend_roster = _spot_universe(pd.Index([*tokenized_samples, *preserved_samples]))
+    assert trend_roster == sorted(preserved_samples)

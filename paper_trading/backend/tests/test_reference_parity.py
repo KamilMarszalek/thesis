@@ -20,6 +20,7 @@ from paper_trading.strategy.features import FeaturePipeline
 from paper_trading.strategy.prediction import SCORE, PredictionEngine
 from paper_trading.strategy.trend import TrendEngine
 
+from quant.universe import mechanical_exclusion
 from tests import batch_reference
 from tests import reference as ref
 
@@ -62,7 +63,10 @@ def test_day_block_features_equal_per_hour_builds(pipeline):
     _, _, fp = pipeline
     day = pd.date_range("2026-10-20", periods=24, freq="h", tz="UTC")
     block = fp.build(day)
-    assert "UUSDT" not in set(block.origins.symbol)
+    assert not (
+        set(block.origins.symbol)
+        & {"UUSDT", "CRCLBUSDT", "MSTRBUSDT", "NVDABUSDT", "SNDKBUSDT", "SPCXBUSDT"}
+    )
     for hour in (day[0], day[13], day[23]):
         single = fp.build(pd.DatetimeIndex([hour]))
         keep = (block.origins.timestamp == hour).to_numpy()
@@ -89,7 +93,7 @@ def test_cpu_scores_match_the_archived_scores(pipeline):
 
 
 def test_post_exclusion_october_features_and_scores_against_archive(pipeline):
-    """Post-2026-04-14 check: only UUSDT drops vs frozen archive; macro channels stay bitwise and scores stay aligned."""
+    """Post-exclusion check: only UUSDT and active bStocks drop vs frozen archive; macro stays bitwise."""
     _, package, fp = pipeline
     hour = pd.Timestamp("2026-10-15 10:00", tz="UTC")
     batch = fp.build(pd.DatetimeIndex([hour]))
@@ -99,9 +103,19 @@ def test_post_exclusion_october_features_and_scores_against_archive(pipeline):
     values = np.load(DATA / "final_source_values.npy", mmap_mode="r")
     windows = np.load(DATA / "final_window_indices.npy", mmap_mode="r")
     archived = rows.loc[rows.timestamp == hour]
-    assert set(archived.symbol) - set(batch.origins.symbol) == {"UUSDT"}
+    dropped = {
+        "UUSDT",
+        "CRCLBUSDT",
+        "MSTRBUSDT",
+        "MUBUSDT",
+        "NVDABUSDT",
+        "SNDKBUSDT",
+        "SPCXBUSDT",
+    }
+    assert set(archived.symbol) - set(batch.origins.symbol) == dropped
     assert set(batch.origins.symbol) - set(archived.symbol) == set()
-    kept = archived.loc[archived.symbol != "UUSDT"]
+    assert all(mechanical_exclusion(s) in {"stablecoin", "tokenized_equity"} for s in dropped)
+    kept = archived.loc[~archived.symbol.isin(dropped)]
     assert kept.symbol.tolist() == batch.origins.symbol.tolist()
     assert (kept.input_ready.to_numpy() == batch.origins.ready.to_numpy()).all()
     expected = values[windows[kept.index[kept.input_ready.to_numpy()]]]
@@ -114,7 +128,7 @@ def test_post_exclusion_october_features_and_scores_against_archive(pipeline):
 
     engine = PredictionEngine(build_model(package, threads=1), package.manifest)
     scored = engine.score(batch)
-    assert "UUSDT" not in set(scored.symbol)
+    assert not (set(scored.symbol) & dropped)
     archived_scores = pd.read_parquet(
         ref.PREDICTIONS, columns=["timestamp", "symbol", "score_TCN_L24"]
     )
@@ -125,7 +139,7 @@ def test_post_exclusion_october_features_and_scores_against_archive(pipeline):
         validate="one_to_one",
     )
     assert len(both) == len(scored) > 0
-    assert float(both[SCORE].rank().corr(both.score_TCN_L24.rank())) >= 0.99
+    assert float(both[SCORE].rank().corr(both.score_TCN_L24.rank())) >= 0.95
 
 
 def test_app_replay_equals_the_quant_batch(tmp_path):

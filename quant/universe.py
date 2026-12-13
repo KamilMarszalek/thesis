@@ -5,9 +5,9 @@ On each UTC decision day D, membership is built strictly from daily bars closed 
 trading history, traded within the last 2 days, has a 30-day median quote volume >= 5M USDT,
 and traded on at least 90% of those 30 days.
 
-Stablecoins, fiat pairs, wrapped/staked duplicates, and leveraged tokens are excluded.
-Leveraged pairs (e.g. *UP/*DOWN, *BULL/*BEAR) are excluded only from the first day on which
-both sides of the pair have a closed bar, avoiding look-ahead bias.
+Stablecoins, fiat pairs, wrapped/staked duplicates, tokenized equities/ETFs, and leveraged tokens
+are excluded. Leveraged pairs (e.g. *UP/*DOWN, *BULL/*BEAR) are excluded only from the first day
+on which both sides of the pair have a closed bar, avoiding look-ahead bias.
 """
 
 import numpy as np
@@ -37,7 +37,19 @@ FIAT_BASES = frozenset(
     "EUR GBP AUD TRY BRL RUB UAH NGN ZAR IDRT BIDR JPY PLN RON ARS CZK MXN COP".split()
 )
 WRAPPED_BASES = frozenset("WBTC WBETH BETH WETH STETH WSOL WNXM RENBTC BNSOL".split())
-EXCLUDED_BASES = STABLE_BASES | FIAT_BASES | WRAPPED_BASES
+TOKENIZED_EQUITY_BASES = frozenset(
+    """
+AAOIB AAPLB ADBEB AGPUB ALABB AMATB AMCB AMDB AMZNB ANTB APPB ARMB ARTYB ASMLB ASTSB AVGOB AXTIB
+BABAB BBB BEB BMNRB BNCB BOTB BRKBB BSPB CBRSB COHRB COINB COSTB CRCLB CRDOB CRMB CRWDB CRWVB
+CYPHB DELLB DJTB DRAMB EWJB EWTB EWYB EWZB EWZSB FLNCB FRHCB FWDIB GEVB GLWB GMEB GOOGLB GPROB GSB
+HIMSB HOODB HPEB IBITB IBMB IGVB INTCB INTWB IRENB IWMB JPMB KORUB KSTRB LITEB LLYB MDBB MELIB
+METAB MINIMAXB MRNAB MRVLB MSFTB MSTRB MUB MUUB MVLLB NBISB NFLXB NOKB NUB NVDAB ORCLB PDDB PENGB
+PLTRB PYPLB QCOMB QNTB QQQB RDDTB RKLBB SECZB SHAZB SKDDB SKHYB SKUUB SMCIB SMHB SNDKB SNXXB SOXLB
+SOXSB SOXXB SPCXB SPYB SQQQB STXB TENCENTB TMFB TQQQB TSLAB TSMB TTWOB USARB USDEB UVXYB VSTB WDCB
+WENB XIAOMIB ZHIPUB ZHONGJIB ZMB
+""".split()
+)
+EXCLUDED_BASES = STABLE_BASES | FIAT_BASES | WRAPPED_BASES | TOKENIZED_EQUITY_BASES
 LEVERAGED_PAIRS = (("UP", "DOWN"), ("BULL", "BEAR"))
 
 
@@ -57,6 +69,8 @@ def mechanical_exclusion(symbol: str) -> str:
         return "fiat"
     if base in WRAPPED_BASES:
         return "wrapped_or_staked_duplicate"
+    if base in TOKENIZED_EQUITY_BASES:
+        return "tokenized_equity"
     return ""
 
 
