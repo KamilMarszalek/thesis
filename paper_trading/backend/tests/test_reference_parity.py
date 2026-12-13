@@ -40,7 +40,8 @@ def pipeline():
 
 def test_one_hour_features_are_bitwise_the_archive(pipeline):
     _, _, fp = pipeline
-    hour = pd.Timestamp("2026-10-15 10:00", tz="UTC")
+    # Pre-2026-04-14 hour where frozen archive and corrected universe exclusions coincide.
+    hour = pd.Timestamp("2026-03-15 10:00", tz="UTC")
     batch = fp.build(pd.DatetimeIndex([hour]))
     rows = pd.read_parquet(
         DATA / "final_rows.parquet", columns=["timestamp", "symbol", "input_ready"]
@@ -61,6 +62,7 @@ def test_day_block_features_equal_per_hour_builds(pipeline):
     _, _, fp = pipeline
     day = pd.date_range("2026-10-20", periods=24, freq="h", tz="UTC")
     block = fp.build(day)
+    assert "UUSDT" not in set(block.origins.symbol)
     for hour in (day[0], day[13], day[23]):
         single = fp.build(pd.DatetimeIndex([hour]))
         keep = (block.origins.timestamp == hour).to_numpy()
@@ -76,7 +78,7 @@ def test_day_block_features_equal_per_hour_builds(pipeline):
 def test_cpu_scores_match_the_archived_scores(pipeline):
     settings, package, fp = pipeline
     engine = PredictionEngine(build_model(package, threads=1), package.manifest)
-    hours = pd.date_range("2026-10-15 08:00", periods=4, freq="h", tz="UTC")
+    hours = pd.date_range("2026-03-15 08:00", periods=4, freq="h", tz="UTC")
     scored = engine.score(fp.build(hours))
     archived = pd.read_parquet(ref.PREDICTIONS, columns=["timestamp", "symbol", "score_TCN_L24"])
     both = scored.merge(archived, on=["timestamp", "symbol"], how="inner", validate="one_to_one")
@@ -84,6 +86,46 @@ def test_cpu_scores_match_the_archived_scores(pipeline):
     assert float(np.abs(both[SCORE] - both.score_TCN_L24).max()) <= 1e-4
     corr = both.groupby("timestamp").apply(lambda g: g[SCORE].rank().corr(g.score_TCN_L24.rank()))
     assert float(corr.min()) >= 0.9999
+
+
+def test_post_exclusion_october_features_and_scores_against_archive(pipeline):
+    """Post-2026-04-14 check: only UUSDT drops vs frozen archive; macro channels stay bitwise and scores stay aligned."""
+    _, package, fp = pipeline
+    hour = pd.Timestamp("2026-10-15 10:00", tz="UTC")
+    batch = fp.build(pd.DatetimeIndex([hour]))
+    rows = pd.read_parquet(
+        DATA / "final_rows.parquet", columns=["timestamp", "symbol", "input_ready"]
+    )
+    values = np.load(DATA / "final_source_values.npy", mmap_mode="r")
+    windows = np.load(DATA / "final_window_indices.npy", mmap_mode="r")
+    archived = rows.loc[rows.timestamp == hour]
+    assert set(archived.symbol) - set(batch.origins.symbol) == {"UUSDT"}
+    assert set(batch.origins.symbol) - set(archived.symbol) == set()
+    kept = archived.loc[archived.symbol != "UUSDT"]
+    assert kept.symbol.tolist() == batch.origins.symbol.tolist()
+    assert (kept.input_ready.to_numpy() == batch.origins.ready.to_numpy()).all()
+    expected = values[windows[kept.index[kept.input_ready.to_numpy()]]]
+    assert batch.x.shape == expected.shape
+    # Macro channels (indices 13..21) are independent of spot cross-section membership.
+    assert np.array_equal(batch.x[:, :, 13:].view(np.uint32), expected[:, :, 13:].view(np.uint32))
+    assert not np.array_equal(
+        batch.x[:, :, :13].view(np.uint32), expected[:, :, :13].view(np.uint32)
+    )
+
+    engine = PredictionEngine(build_model(package, threads=1), package.manifest)
+    scored = engine.score(batch)
+    assert "UUSDT" not in set(scored.symbol)
+    archived_scores = pd.read_parquet(
+        ref.PREDICTIONS, columns=["timestamp", "symbol", "score_TCN_L24"]
+    )
+    both = scored.merge(
+        archived_scores[archived_scores.timestamp == hour],
+        on=["timestamp", "symbol"],
+        how="inner",
+        validate="one_to_one",
+    )
+    assert len(both) == len(scored) > 0
+    assert float(both[SCORE].rank().corr(both.score_TCN_L24.rank())) >= 0.99
 
 
 def test_app_replay_equals_the_quant_batch(tmp_path):

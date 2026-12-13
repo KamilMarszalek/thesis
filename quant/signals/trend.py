@@ -54,7 +54,7 @@ def _spot_universe(symbols: pd.Index) -> list[str]:
         for base in bases
         for pair in LEVERAGED_PAIRS
         for own, counterpart in (pair, pair[::-1])
-        if base.endswith(own) and base[: -len(own)] and base[: -len(own)] + counterpart in bases
+        if base.endswith(own) and base[: -len(own)] + counterpart in bases
     }
     return [base + "USDT" for base in sorted(bases - EXCLUDED_BASES - leveraged)]
 

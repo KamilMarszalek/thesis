@@ -30,13 +30,13 @@ MEMBERSHIP_COLUMNS = ["date", "symbol", "median_quote_volume_30d"]
 STABLE_BASES = frozenset(
     """
 USDC BUSD TUSD USDP PAX DAI FDUSD SUSD USDS USDSB USDSOLD UST USTC AEUR EURI XUSD USD1 PYUSD RLUSD
-USDE BFUSD
+USDE BFUSD U RWUSD KGST BKRW
 """.split()
 )
 FIAT_BASES = frozenset(
     "EUR GBP AUD TRY BRL RUB UAH NGN ZAR IDRT BIDR JPY PLN RON ARS CZK MXN COP".split()
 )
-WRAPPED_BASES = frozenset("WBTC WBETH BETH WETH STETH WSOL WNXM RENBTC".split())
+WRAPPED_BASES = frozenset("WBTC WBETH BETH WETH STETH WSOL WNXM RENBTC BNSOL".split())
 EXCLUDED_BASES = STABLE_BASES | FIAT_BASES | WRAPPED_BASES
 LEVERAGED_PAIRS = (("UP", "DOWN"), ("BULL", "BEAR"))
 
@@ -71,7 +71,7 @@ def leveraged_known_days(daily: pd.DataFrame) -> dict[str, pd.Timestamp]:
             for suffix, counterpart in (pair, pair[::-1]):
                 stem = base.removesuffix(suffix)
                 partner = stem + counterpart
-                if stem and stem != base and partner in first:
+                if base.endswith(suffix) and partner in first:
                     jointly_known = max(known, first[partner])
                     result[base + QUOTE] = min(
                         result.get(base + QUOTE, jointly_known), jointly_known
