@@ -99,6 +99,7 @@ Run checks matching the scope of your changes from the indicated working directo
 - Never run `git add`, `git commit`, `git push`, `git merge`, or create tags or pull requests unless explicitly requested by the user. An instruction to implement, fix, or finish a task is not permission to commit.
 - Leave changes unstaged in the working tree for user review.
 - Never overwrite, discard, or revert unrelated user changes; never run destructive Git operations.
-- Respect the working directory selected by the user; for substantial changes, prefer an isolated worktree branched from `origin/main`.
+- Respect the working directory selected by the user; for substantial production changes, prefer an isolated worktree branched from `origin/main`.
+- For experiments building on `quant/`, branch an isolated `exp/<name>` worktree from `origin/main`, follow the scientific methodology in `origin/research/base:AGENTS.md`, keep research scripts/reports/artifacts out of `main`, and promote accepted changes to `main` via a clean production-only PR. Use `origin/research/base` for work on the `research/` stack.
 - Never interfere with running paper-trading containers, active sessions, SQLite databases, or Docker volumes.
 - Never modify frozen research archives, external experiment protocols (e.g., `FORWARD-SHADOW-1`), or thesis LaTeX sources unless explicitly requested.
