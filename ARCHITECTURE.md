@@ -1,73 +1,75 @@
-# Architektura systemu
+# System Architecture
 
-Repozytorium składa się z dwóch wyraźnie rozdzielonych warstw:
+> [Root](README.md) / **ARCHITECTURE**
 
-1. **[`quant/`](quant/)** — czysta, bezstanowa biblioteka ilościowa (~1,9 tys. LOC). Zero zależności od FastAPI, SQLite, Binance API czy harmonogramu live. Nadaje się zarówno do uruchomień live, jak i bezpośrednio do backtestów i eksperymentów badawczych.
-2. **[`paper_trading/`](paper_trading/)** — aplikacja symulowanego handlu na żywo i replayu (FastAPI + SQLite + klient publicznego API Binance + dashboard React), korzystająca wprost z `quant/`.
+The repository is split into two strictly separated layers:
 
-*(Historyczna warstwa weryfikacyjno-audytowa W9 / C00–C17 została zarchiwizowana pod tagiem git `archive/w9-verification`.)*
+1. **[`quant/`](quant/README.md)** — pure, stateless quantitative library. It has zero dependency on FastAPI, SQLite, Binance HTTP clients, or live scheduling, so identical code runs both in batch backtests and inside the live/replay application.
+2. **[`paper_trading/`](paper_trading/README.md)** — stateful live and historical-replay paper trading application (FastAPI + SQLite + public Binance REST client + React dashboard) that imports and wraps `quant/`.
+
+*(Historical W9 / C00–C17 verification artifacts are preserved in Git history under tag `archive/w9-verification`.)*
 
 ---
 
-## Przepływ danych (cykl godzinowy)
+## Hourly Dataflow
 
 ```mermaid
 flowchart LR
-    M["Dane rynkowe\n(Binance REST + Parquet)"] --> U["quant.universe\nPłynne uniwersum USDT (D-1)"]
-    U --> F["quant.features\n13 cech spot + 9 makro (okna 24h)"]
-    F --> TCN["quant.models.tcn\nTCNRankNet -> score"]
-    TCN --> S["quant.signals\n72h persystencja + kwintyle\n50% TCN + 50% momentum 168h\n12 transz godzinowych"]
-    S --> E["quant.no_trade_band + execution\nPasmo zmienności (k=0.5, r-2h),\nlimit obrotu 12x/rok, 15 bps, forced exits"]
-    M --> FU["quant.funding\nObserwowane stawki funding"]
+    M["Market Data\n(Binance REST + Parquet)"] --> U["quant.universe\nPoint-in-time USDT universe (D-1)"]
+    U --> F["quant.features\n13 spot ranks + 9 regime features (24h window)"]
+    F --> TCN["quant.models.tcn\nTCNRankNet -> ranking score"]
+    TCN --> S["quant.signals\n72h persistence + quintiles\n50% TCN + 50% 168h momentum\n12 hourly tranches"]
+    S --> E["quant.no_trade_band + execution\nVolatility band (k=0.5, r-2h),\n12x/yr turnover cap, 15 bps, forced exits"]
+    M --> FU["quant.funding\nObserved funding settlements"]
     FU --> E
-    M --> TR["quant.signals.trend\nDzienny sleeve spot (top 10, vol 50%)"]
-    E --> MET["quant.metrics\nEquity, drawdown, Sharpe, Sortino"]
+    M --> TR["quant.signals.trend\nDaily spot trend sleeve (top 10, vol 50%)"]
+    E --> MET["quant.metrics\nAdditive equity, drawdown, Sharpe, Sortino"]
     TR --> MET
     MET --> UI["paper_trading\nSQLite -> FastAPI -> React UI"]
 ```
 
 ---
 
-## Mapa katalogów
+## Module Map
 
-### 1. Rdzeń ilościowy — `quant/`
+### 1. Quantitative Core — [`quant/`](quant/README.md)
 
-| Moduł | Rola | Główne wejścia / wyjścia |
+| Module | Responsibility | Key entry points |
 |---|---|---|
-| `quant/universe.py` | Punktowe (point-in-time) wyznaczanie płynnych par USDT (historia >= 90 dni, mediana wolumenu >= 5M USDT, wykluczenie stablecoinów/fiat/wrapped/leveraged) | `membership(daily, decision_through)` |
-| `quant/features.py` | Budowa 22 cech (13 przekrojowych rang spot + 9 cech makro BTC/ETH z opóźnieniem 48h) oraz tensorów `[N, 22, 24]` (`float32`) | `feature_span()`, `compute_tcn_features()` |
-| `quant/models/tcn.py` | Architektura PyTorch `TCNRankNet` (przyczynowe konwolucje dylatacyjne, pole recepcji 29h) | `TCNRankNet`, `TemporalResidualBlock` |
-| `quant/signals/persistence.py` | 72-godzinne kroczące uśrednianie rang percentylowych i scentrowanej siły sygnału | `HourlySchedule`, `persistent_signals()` |
-| `quant/signals/sizing.py` | Deterministyczny wybór kwintyli long/short (górne/dolne 20%, remisy alfabetycznie) i ważenie nóg (`0.5` gross każda) | `select_quintiles()`, `size_target()` |
-| `quant/signals/cross_sectional.py` | Kompletna ścieżka futures (sleeve A): finalizacja z cenami perp, wagi TCN, wagi tygodniowego momentum (`return_168h_rank`), blend 50/50 i uśrednienie 12 transz godzinowych | `prepare_futures()`, `tcn_weights()`, `momentum_weights()`, `blend_weights()`, `desired_book()` |
-| `quant/signals/trend.py` | Dzienny sleeve spot trend-following (sleeve B): top 10 par odświeżane co miesiąc, lookbacki 20/60/120d, skalowanie do 50% zmienności, pasmo rebalansu 2% | `DailyBars`, `signal_for_day()`, `apply_band()`, `replay()` |
-| `quant/no_trade_band.py` | Przyczynowe pasmo bez handlu skalowane względną zmiennością spot `sigma_168h(r - 2h) / median_168h(r - 2h)` (`k = 0.5`, bez blokowania wyjść do zera) | `spot_vol_multipliers()`, `band_gap()` |
-| `quant/execution.py` | Godzinowy krok wykonania z pasmem bez handlu, limitem obrotu (`12 / 8760` na godzinę), prowizją `0.0015` i przymusowym zamknięciem pozycji bez ceny + batchowy symulator `replay_book()` | `TrackedHour`, `track_hour()`, `replay_book()` |
-| `quant/funding.py` | Księgowanie zaobserwowanych rozliczeń fundingu w oknie świecy `(C_{u-1}, C_u]` i kontrola kompletności danych | `ObservedFunding` |
-| `quant/metrics.py` | Addytywna księgowość na stałym kapitale referencyjnym: krzywa equity, drawdown, risk halt, Sharpe, Sortino, zmienność | `hourly_to_daily()`, `product_daily()`, `equity_path()`, `summary_metrics()` |
+| [`quant/universe.py`](quant/universe.py) | Point-in-time liquid USDT spot universe selection (history ≥ 90 d, 30 d median volume ≥ 5M USDT, static exclusions + causal leveraged-pair clock) | `membership()`, `leveraged_pair_available_at()` |
+| [`quant/features.py`](quant/features.py) | 22 causal features (13 cross-sectional spot ranks + 9 BTC/ETH market-regime channels lagged 48 h) packed into `[N, 22, 24]` `float32` tensors | `feature_span()`, `compute_tcn_features()` |
+| [`quant/models/tcn.py`](quant/models/tcn.py) | PyTorch `TCNRankNet` architecture (causal dilated convolutions, 29 h receptive field, 5 361 parameters) | `TCNRankNet`, `TemporalResidualBlock` |
+| [`quant/signals/persistence.py`](quant/signals/persistence.py) | 72-hour rolling average of cross-sectional percentile ranks and median-centered signal strength | `HourlySchedule`, `persistent_signals()` |
+| [`quant/signals/sizing.py`](quant/signals/sizing.py) | Deterministic long/short quintile selection (top/bottom 20%, alphabetical tie-breaking) and leg sizing (`0.5` gross each) | `select_quintiles()`, `size_target()` |
+| [`quant/signals/cross_sectional.py`](quant/signals/cross_sectional.py) | Perpetual futures sleeve (sleeve A): contract eligibility, TCN weights, 168 h momentum weights, 50/50 blend, and 12-tranche desired book | `prepare_futures()`, `tcn_weights()`, `momentum_weights()`, `blend_weights()`, `desired_book()` |
+| [`quant/signals/trend.py`](quant/signals/trend.py) | Daily long-only spot trend-following sleeve (sleeve B): monthly top-10 basket with causal leveraged-pair filtering, 20/60/120 d lookbacks, 50% vol scaling, 2% rebalance band | `DailyBars`, `signal_for_day()`, `apply_band()`, `replay()` |
+| [`quant/no_trade_band.py`](quant/no_trade_band.py) | Causal volatility-scaled no-trade band (`k = 0.5`, spot vol from `r - 2h`, zero band on exits to 0) | `spot_vol_multipliers()`, `band_gap()` |
+| [`quant/execution.py`](quant/execution.py) | Hourly execution step with no-trade band, `12/8760` turnover cap, 15 bps fee, forced exits on missing prices, and batch simulator | `TrackedHour`, `track_hour()`, `replay_book()` |
+| [`quant/funding.py`](quant/funding.py) | Observed perpetual funding settlement accounting over `(z_{r-1}, z_r]` and funding completeness flags | `ObservedFunding` |
+| [`quant/metrics.py`](quant/metrics.py) | Fixed-capital additive accounting: daily aggregation, combined portfolio equity, drawdown, risk halt, Sharpe, Sortino | `hourly_to_daily()`, `product_daily()`, `equity_path()`, `summary_metrics()` |
+| [`quant/nat.py`](quant/nat.py) | Runtime/type narrowing helper rejecting unexpected pandas `NaT` values | `not_nat()` |
 
-### 2. Testy rdzenia — `tests/`
+### 2. Core Tests — [`tests/`](tests/README.md)
 
-Jeden plik testów na każdą domenę (`test_universe.py`, `test_features.py`, `test_tcn_model.py`, `test_signals.py`, `test_trend.py`, `test_execution.py`, `test_funding.py`, `test_metrics.py`).
+One focused test module per quantitative domain (`test_universe.py`, `test_features.py`, `test_tcn_model.py`, `test_signals.py`, `test_trend.py`, `test_trend_causality.py`, `test_execution.py`, `test_funding.py`, `test_metrics.py`).
 
-### 3. Aplikacja Paper Trading — `paper_trading/`
+### 3. Paper Trading Application — [`paper_trading/`](paper_trading/README.md)
 
-| Katalog / plik | Rola |
+| Path | Responsibility |
 |---|---|
-| `backend/paper_trading/engine/` | Pętla godzinowa (`orchestrator.py`), czysta logika zleceń/transakcji (`orders.py`), zapis SQLite sesji (`persistence.py`) i replay (`replay.py`) |
-| `backend/paper_trading/strategy/` | Stanowe adaptery wywołujące `quant`: `features.py`, `prediction.py`, `signals.py`, `trend.py`, `book.py`, `allocation.py`, `config.py` |
-| `backend/paper_trading/market/` | Publiczny klient Binance REST (`binance.py`), synchronizacja danych (`acquisition.py`), lokalny store Parquet (`store.py`, `sources.py`, `reader.py`, `bars.py`) |
-| `backend/paper_trading/model/` | Kontrakt i ładowanie wersjonowanych pakietów modelu (`contract.py`, `package.py`, `architectures.py`) |
-| `backend/paper_trading/storage/db.py` | Baza SQLite (schemat, transakcje, blokada zapisu) |
-| `backend/paper_trading/api/` | Fabryka FastAPI (`app.py`), warstwa odczytu (`queries.py`), schematy Pydantic (`schemas.py`) i 5 routerów domenowych w `api/routers/` (`system`, `ranking`, `portfolio`, `performance`, `config`) |
-| `backend/paper_trading/runtime.py` | Wątek schedulera, blokada zapisu i obsługa restartów/awarii |
-| `backend/paper_trading/parity.py` | Weryfikacja parzystości: silniki live vs batch `quant` oraz archiwalny backtest |
-| `model_packages/` | Zamrożony pakiet produkcyjny (`checkpoint.pt`, `manifest.json`, `strategy.json`) |
-| `frontend/` | Dashboard React + Vite + ECharts (7 widoków, typy generowane z OpenAPI) |
+| [`backend/paper_trading/engine/`](paper_trading/backend/paper_trading/engine/README.md) | Hourly decision orchestrator, pure order/trade row builders, SQLite cycle persistence, and historical replay runner |
+| [`backend/paper_trading/strategy/`](paper_trading/backend/paper_trading/strategy/README.md) | Stateful adapters delegating to `quant` (features, inference, signals, trend, hourly book, capital allocation, config verification) |
+| [`backend/paper_trading/market/`](paper_trading/backend/paper_trading/market/README.md) | Unauthenticated Binance REST client, incremental data acquisition, and Parquet archive/live readers |
+| [`backend/paper_trading/model/`](paper_trading/backend/paper_trading/model/README.md) | Model contract, versioned package loader/verifier, architecture registry, and synthetic test models |
+| [`backend/paper_trading/storage/`](paper_trading/backend/paper_trading/storage/README.md) | SQLite schema, migrations, single-writer locking, and read-only connections |
+| [`backend/paper_trading/api/`](paper_trading/backend/paper_trading/api/README.md) | FastAPI application factory, Pydantic OpenAPI schemas, shared queries, and 5 domain routers under `/api/v1` |
+| [`backend/paper_trading/`](paper_trading/backend/paper_trading/README.md) | CLI entrypoint, runtime scheduler, operational settings, exchangeable clocks, shared-code hashing, and parity tooling |
+| [`model_packages/`](paper_trading/model_packages/README.md) | Frozen, SHA-256-verified model packages (`v2.0.0` default on the final universe; `v1.0.0` preserved for archive parity) |
+| [`frontend/`](paper_trading/frontend/README.md) | React + TypeScript + Vite + ECharts dashboard (7 pages, OpenAPI-generated client types, Vitest + Playwright tests) |
 
 ---
 
-## Jak dodać nowy model lub eksperyment
+## Extension Points
 
-1. **Nowa architektura rankująca**: dodaj moduł w `quant/models/` i zarejestruj builder w `paper_trading/backend/paper_trading/model/architectures.py` (dekorator `@register(...)`).
-2. **Szybki backtest w Pythonie**: `quant.features`, `quant.signals`, `quant.execution.replay_book`, `quant.funding.ObservedFunding` i `quant.metrics.summary_metrics` działają samodzielnie z poziomu głównego środowiska (`uv run python ...`).
+1. **Adding a ranking architecture:** implement the PyTorch module under [`quant/models/`](quant/models/README.md) and register its builder in [`paper_trading/backend/paper_trading/model/architectures.py`](paper_trading/backend/paper_trading/model/architectures.py) via `@register(...)`.
+2. **Running batch backtests directly:** `quant.features`, `quant.signals`, `quant.execution.replay_book`, `quant.funding.ObservedFunding`, and `quant.metrics.summary_metrics` are self-contained and runnable from the root `uv` environment.

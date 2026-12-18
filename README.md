@@ -1,33 +1,43 @@
-# Praca inżynierska — System automatycznego handlu kryptowalutami (Deep Learning)
+# Automated Cryptocurrency Trading System (Deep Learning)
 
-Prototypowy system wspomagania decyzji inwestycyjnych na rynku kryptowalut łączący przekrojowy model głębokiego uczenia (**TCN-RankNet**) z sygnałem tygodniowego momentum oraz dziennym sleevem trend-following, wraz z aplikacją **paper trading** (FastAPI + React).
+Engineering thesis repository for a systematic cryptocurrency portfolio prototype combining a causal cross-sectional **TCN-RankNet** deep learning model, weekly cross-sectional momentum on perpetual futures, and a daily long-only spot trend-following sleeve—paired with a live/replay **paper trading** web application (FastAPI + SQLite + React).
 
-## Struktura repozytorium
+> **Simulation only:** the application operates solely on public Binance market data, accepts no API keys, and never places real exchange orders.
 
-- [`quant/`](quant/) — bezstanowa biblioteka ilościowa (uniwersum, cechy TCN, model PyTorch, sygnały, wykonanie, funding, metryki).
-- [`tests/`](tests/) — testy jednostkowe i niezmienników dla pakietu `quant/`.
-- [`paper_trading/`](paper_trading/) — aplikacja paper trading live/replay (backend FastAPI + SQLite, frontend React, Docker Compose, zamrożony pakiet modelu).
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — mapa architektury, przepływ danych i opis każdego modułu.
+## Repository Overview
 
-*(Historyczne skrypty badawczo-audytowe W9 / C00–C17 są zachowane w historii gita pod tagiem `archive/w9-verification`.)*
+| Directory / Document | Purpose |
+|---|---|
+| [`quant/`](quant/README.md) | Stateless quantitative library: point-in-time universe selection, causal feature engineering, PyTorch TCN architecture, signals, rebalancing/execution, funding accounting, and performance metrics. |
+| [`tests/`](tests/README.md) | Unit, invariant, and causality regression tests for `quant/`. |
+| [`paper_trading/`](paper_trading/README.md) | Live and historical-replay paper trading application: FastAPI backend, SQLite state store, React dashboard, Docker Compose stack, and versioned model packages. |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | End-to-end hourly dataflow diagram, layer boundaries, and extension points. |
+| [`AGENTS.md`](AGENTS.md) | Repository conventions, invariants, and verification commands for contributors and coding agents. |
 
-## Szybki start
+*(Historical W9 / C00–C17 verification scripts are archived in Git history under the `archive/w9-verification` tag.)*
 
-### Testy i jakość kodu (`quant`)
+## Quick Start
+
+### Quantitative Core (`quant/` and `tests/`)
+
+Requires Python 3.14 and [`uv`](https://docs.astral.sh/uv/):
 
 ```powershell
 uv sync --locked --dev
-uv run ruff check quant tests
-uv run ruff format --check quant tests
+uv run ruff format --check quant tests paper_trading/backend
+uv run ruff check quant tests paper_trading/backend
 uv run ty check quant tests
 uv run pytest -v tests
 ```
 
-### Aplikacja Paper Trading
+### Paper Trading Application (`paper_trading/`)
 
-Szczegóły w [`paper_trading/README.md`](paper_trading/README.md):
+Run the full backend + frontend stack with Docker Compose (see [`paper_trading/README.md`](paper_trading/README.md) for local non-Docker setup, replay mode, and model package options):
 
 ```powershell
 cd paper_trading
 docker compose up --build
 ```
+
+- Dashboard UI: <http://127.0.0.1:8080>
+- FastAPI OpenAPI docs: <http://127.0.0.1:8000/docs>
