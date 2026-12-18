@@ -143,6 +143,12 @@ class Orchestrator:
                 "Start a new session (new var dir or PT_SESSION_ID) to use another model."
             )
 
+        if json.loads(row["config_json"]).get("trend_version") != TrendEngine.VERSION:
+            raise RuntimeError(
+                f"Session {row['session_id']} uses incompatible TREND rules. "
+                "Start a new session (new var dir or PT_SESSION_ID)."
+            )
+
     def _session_info(self, row) -> SessionInfo:
         return SessionInfo(
             row["session_id"],
@@ -170,6 +176,7 @@ class Orchestrator:
             "settings": json.loads(self.settings.model_dump_json()),
             "strategy": self.package.strategy,
             "shared_code": self.code_report,
+            "trend_version": TrendEngine.VERSION,
             "score_override": self.score_override is not None,
             "block_features": self.block_features,
         }

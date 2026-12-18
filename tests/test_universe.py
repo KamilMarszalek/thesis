@@ -62,7 +62,7 @@ def test_static_exclusions_cover_stables_fiat_and_wrapped():
 
 
 def test_bare_leveraged_pair_and_trend_exclusions():
-    from quant.signals.trend import _spot_universe
+    from quant.signals.trend import _spot_roster
 
     start = not_nat(pd.Timestamp("2025-01-01", tz="UTC"))
     daily = pd.concat(
@@ -85,7 +85,7 @@ def test_bare_leveraged_pair_and_trend_exclusions():
     extended = pd.concat([daily, _daily("AAAUSDT", start + 200 * DAY, 5, 1.0)], ignore_index=True)
     assert membership(extended, start + 120 * DAY).equals(membership(daily, start + 120 * DAY))
 
-    trend_roster = _spot_universe(
+    trend_roster = _spot_roster(
         pd.Index(
             [
                 "BTCUSDT",
@@ -100,11 +100,12 @@ def test_bare_leveraged_pair_and_trend_exclusions():
             ]
         )
     )
-    assert trend_roster == ["BTCUSDT", "FRAXUSDT", "JUPUSDT"]
+    # The valuation roster retains the pair for exits. Only membership excludes it.
+    assert trend_roster == ["BEARUSDT", "BTCUSDT", "BULLUSDT", "FRAXUSDT", "JUPUSDT"]
 
 
 def test_tokenized_equity_and_etf_exclusions_preserve_crypto_and_gold():
-    from quant.signals.trend import _spot_universe
+    from quant.signals.trend import _spot_roster
 
     tokenized_samples = (
         "NVDABUSDT",
@@ -174,5 +175,5 @@ def test_tokenized_equity_and_etf_exclusions_preserve_crypto_and_gold():
     extended = pd.concat([daily, _daily("NVDABUSDT", start + 150 * DAY, 5, 9e8)], ignore_index=True)
     assert membership(extended, cutoff).equals(members)
 
-    trend_roster = _spot_universe(pd.Index([*tokenized_samples, *preserved_samples]))
+    trend_roster = _spot_roster(pd.Index([*tokenized_samples, *preserved_samples]))
     assert trend_roster == sorted(preserved_samples)

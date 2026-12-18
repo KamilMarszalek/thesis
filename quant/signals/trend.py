@@ -12,13 +12,14 @@ Each day uses bars strictly prior to `day` (close <= day - 1):
 """
 
 from dataclasses import dataclass
+from math import fsum
 
 import numpy as np
 import pandas as pd
 
 from quant.nat import not_nat
 from quant.signals.persistence import utc_stamp, validate_wide
-from quant.universe import EXCLUDED_BASES, LEVERAGED_PAIRS
+from quant.universe import EXCLUDED_BASES, leveraged_known_days
 
 TCN_SLEEVE_WEIGHT = 0.669608
 TREND_SLEEVE_WEIGHT = 0.330392
@@ -47,16 +48,10 @@ TREND_PARAMETERS = {
 }
 
 
-def _spot_universe(symbols: pd.Index) -> list[str]:
+def _spot_roster(symbols: pd.Index) -> list[str]:
+    """Static valuation roster. Monthly exclusions must never drop an existing holding."""
     bases = {symbol[:-4] for symbol in symbols if symbol.endswith("USDT")}
-    leveraged = {
-        base
-        for base in bases
-        for pair in LEVERAGED_PAIRS
-        for own, counterpart in (pair, pair[::-1])
-        if base.endswith(own) and base[: -len(own)] + counterpart in bases
-    }
-    return [base + "USDT" for base in sorted(bases - EXCLUDED_BASES - leveraged)]
+    return [base + "USDT" for base in sorted(bases - EXCLUDED_BASES)]
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +60,8 @@ class DailyBars:
 
     close: pd.DataFrame
     quote_volume: pd.DataFrame
+    # Supply the full archive registry when the price panel only covers a signal window.
+    leveraged_from: dict[str, pd.Timestamp] | None = None
 
     def __post_init__(self) -> None:
         validate_wide(self.close, "D")
@@ -78,6 +75,12 @@ class DailyBars:
         grid = self.close.index.sort_values()
         if (grid[1:] - grid[:-1] != DAY).any():
             raise ValueError("Trend sleeve requires a consecutive daily grid with explicit gaps")
+        if self.leveraged_from is None:
+            close = self.close.sort_index()
+            valid = np.isfinite(close) & (close > 0)
+            observed = valid.any() & close.columns.str.endswith("USDT")
+            first = valid.loc[:, observed].idxmax().rename_axis("symbol").reset_index(name="date")
+            object.__setattr__(self, "leveraged_from", leveraged_known_days(first))
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +129,7 @@ def signal_for_day(
         or day - DAY not in daily.close.index
     ):
         raise ValueError("Invalid trend run date or missing previous daily bar")
-    symbols = _spot_universe(daily.close.columns)
+    symbols = _spot_roster(daily.close.columns)
     close = daily.close.loc[daily.close.index < day, symbols].sort_index()
     if len(close) < _MIN_HISTORY_DAYS:
         raise ValueError("Trend sleeve requires at least 180 daily bars of history")
@@ -137,7 +140,9 @@ def signal_for_day(
         recent_ok = has.iloc[-_RECENT_DAYS:].all(axis=0)
         volume = daily.quote_volume.reindex(index=close.index[-_VOLUME_DAYS:], columns=symbols)
         median = volume.where(has.iloc[-_VOLUME_DAYS:]).median(axis=0)
-        eligible = median[history_ok & recent_ok & np.isfinite(median)]
+        known = pd.to_datetime(median.index.map(daily.leveraged_from or {}), utc=True)
+        allowed = known.isna() | (known > day)
+        eligible = median[history_ok & recent_ok & np.isfinite(median) & allowed]
         members = tuple(eligible.sort_values(ascending=False, kind="stable").index[:_TOP_N])
     else:
         if previous is None or previous.day != day - DAY:
@@ -161,7 +166,7 @@ def mark_for_day(daily: DailyBars, day: pd.Timestamp, as_of: pd.Timestamp) -> pd
     day = utc_stamp(day)
     if day not in daily.close.index or utc_stamp(as_of) < day + DAY:
         raise ValueError("Trend mark requires the daily bar close")
-    close = daily.close.loc[daily.close.index <= day, _spot_universe(daily.close.columns)]
+    close = daily.close.loc[daily.close.index <= day, _spot_roster(daily.close.columns)]
     return close.sort_index().where(np.isfinite(close) & (close > 0)).ffill().iloc[-1]
 
 
@@ -180,7 +185,7 @@ def apply_band(signal: TrendSignal, drifted_weights: pd.Series, as_of: pd.Timest
     drifted = drifted_weights.reindex(desired.index, fill_value=0.0)
     move = ((desired - drifted).abs() > _BAND) | ((desired == 0) & (drifted != 0))
     weights = desired.where(move, drifted)
-    return SpotTarget(signal.close_at, weights, 1.0 - float(weights.sum()))
+    return SpotTarget(signal.close_at, weights, 1.0 - fsum(weights))
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,22 +209,23 @@ def replay(daily: DailyBars, first: pd.Timestamp, end: pd.Timestamp) -> TrendRep
         raise ValueError("Trend replay needs at least one day")
     if grid[-1] != end - DAY:
         raise ValueError("Trend replay requires daily bars through the last replayed day only")
-    universe = _spot_universe(daily.close.columns)
+    universe = _spot_roster(daily.close.columns)
     close = daily.close.reindex(index=grid, columns=universe)
     held = close.where(np.isfinite(close) & (close > 0)).ffill()
     returns = (held / held.shift(1) - 1.0).fillna(0.0)
     weights = pd.Series(0.0, index=universe)
     signal = None
     rows = []
+    # fsum keeps reductions invariant when unseen symbols add zeros to the book.
     for day in pd.date_range(first, end, freq="D", inclusive="left"):
-        earned = float((weights * returns.loc[day]).sum())
+        earned = fsum(weights * returns.loc[day])
         if 1.0 + earned != 0:
             weights = weights * (1.0 + returns.loc[day]) / (1.0 + earned)
         signal = signal_for_day(daily, day, first, previous=signal)
         drifted = weights.reindex(signal.indicator_targets.index, fill_value=0.0)
         target = apply_band(signal, drifted, day + DAY).weights.reindex(universe, fill_value=0.0)
-        turnover = float((target - weights).abs().sum())
-        rows.append((day, earned - TREND_ONE_WAY_FEE * turnover, float(target.sum()), turnover))
+        turnover = fsum((target - weights).abs())
+        rows.append((day, earned - TREND_ONE_WAY_FEE * turnover, fsum(target), turnover))
         weights = target
     frame = pd.DataFrame(rows, columns=["date", "net", "gross", "turnover"]).set_index("date")
     return TrendReplay(frame, weights, signal)

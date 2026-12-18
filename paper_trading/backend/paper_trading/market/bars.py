@@ -6,6 +6,7 @@ before the instant it is allowed to observe.
 """
 
 import pandas as pd
+import pyarrow.parquet as pq
 
 DAILY_FIELDS = ["close", "quote_volume"]
 
@@ -18,27 +19,27 @@ def splice_bars(parts, end_exclusive):
     return bars.loc[~bars.index.duplicated(keep="first")].sort_index(kind="stable")
 
 
-def read_bars(sources, symbol, columns, end_exclusive, *, start=None):
+def read_bars(sources, symbol, columns, end_exclusive, *, start=None, include_receipt=False):
     paths = [source / f"{symbol}.parquet" for source in sources]
     filters = [("open_time", "<", end_exclusive.to_pydatetime())]
     if start is not None:
         filters.append(("open_time", ">=", start.to_pydatetime()))
-    return splice_bars(
-        [
-            pd.read_parquet(path, columns=columns, filters=filters)
-            for path in paths
-            if path.is_file()
-        ],
-        end_exclusive,
-    )
+    parts = []
+    for path in paths:
+        if path.is_file():
+            fields = columns
+            if include_receipt and "received_at" in pq.read_schema(path).names:
+                fields = [*columns, "received_at"]
+            parts.append(pd.read_parquet(path, columns=fields, filters=filters))
+    return splice_bars(parts, end_exclusive)
 
 
 def load_daily(sources, end_exclusive):
-    """Long frame (date, symbol, close, quote_volume) of every USDT pair's daily bars before the end."""
+    """Daily USDT bars before the end, retaining live receipt times if supplied."""
     symbols = sorted({path.stem for source in sources for path in source.glob("*USDT.parquet")})
     parts = []
     for symbol in symbols:
-        bars = read_bars(sources, symbol, DAILY_FIELDS, end_exclusive)
+        bars = read_bars(sources, symbol, DAILY_FIELDS, end_exclusive, include_receipt=True)
         if not bars.empty:
             parts.append(bars.rename_axis("date").reset_index().assign(symbol=symbol))
     if not parts:

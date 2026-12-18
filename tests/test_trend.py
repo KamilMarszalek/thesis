@@ -1,5 +1,7 @@
 """Tests for the daily spot trend-following sleeve."""
 
+from math import fsum
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -37,15 +39,27 @@ def test_trend_replay_accounts_returns_drift_band_and_fees():
     weights, signal = pd.Series(0.0, index=result.weights.index), None
     daily = result.daily
     for day, net, turnover_paid in zip(daily.index, daily.net, daily.turnover, strict=True):
-        earned = float((weights * returns.loc[day]).sum())
+        earned = fsum(weights * returns.loc[day])
         weights = weights * (1 + returns.loc[day]) / (1 + earned)
         signal = trend.signal_for_day(trend.DailyBars(close, volume), day, first, previous=signal)
         target = trend.apply_band(signal, weights, day + DAY).weights.reindex(weights.index)
-        turnover = float((target - weights).abs().sum())
+        turnover = fsum((target - weights).abs())
         assert net == earned - trend.TREND_ONE_WAY_FEE * turnover
         assert turnover_paid == turnover
         weights = target
     assert weights.equals(result.weights)
+
+
+def test_spot_ledger_is_exactly_invariant_to_zero_weight_columns():
+    close, volume = _trend_panel(235)
+    first, end = close.index[200], close.index[-1] + DAY
+    baseline = trend.replay(trend.DailyBars(close, volume), first, end)
+    extra = trend.DailyBars(close.assign(AUSDT=np.nan), volume.assign(AUSDT=np.nan))
+    extended = trend.replay(extra, first, end)
+    pd.testing.assert_frame_equal(baseline.daily, extended.daily, check_exact=True)
+    pd.testing.assert_series_equal(
+        baseline.weights, extended.weights.drop("AUSDT"), check_exact=True
+    )
 
 
 def test_trend_replay_is_prefix_invariant():

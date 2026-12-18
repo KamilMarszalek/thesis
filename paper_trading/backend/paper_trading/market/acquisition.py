@@ -115,7 +115,9 @@ class DataAcquisition:
                 bars = self.client.klines(
                     market, symbol, interval, start, end, server_now=server_now
                 )
-                return self.store.append(kind, symbol, bars, server_now)
+                # The TREND pair clock must not backdate a daily response to request start.
+                received_at = self.clock.now() if kind == "spot_1d" else server_now
+                return self.store.append(kind, symbol, bars, received_at)
 
             return symbol, fetch
 
