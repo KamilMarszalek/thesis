@@ -74,10 +74,17 @@ def mechanical_exclusion(symbol: str) -> str:
     return ""
 
 
-def leveraged_known_days(daily: pd.DataFrame) -> dict[str, pd.Timestamp]:
-    """First decision day each leveraged token pair becomes identifiable from closed bars."""
+def leveraged_known_days(
+    daily: pd.DataFrame, *, received_at: pd.Series | None = None
+) -> dict[str, pd.Timestamp]:
+    """Earliest joint availability of a pair's closed bars, optionally bounded by receipt."""
+    available = daily.date + DAY
+    if received_at is not None:
+        # A late backfill can arrive after a more recent candle of the same symbol.
+        available = available.mask(received_at.gt(available), received_at)
     first = {
-        base_asset(symbol): day + DAY for symbol, day in daily.groupby("symbol").date.min().items()
+        base_asset(symbol): stamp
+        for symbol, stamp in available.groupby(daily.symbol, observed=True).min().items()
     }
     result: dict[str, pd.Timestamp] = {}
     for base, known in first.items():

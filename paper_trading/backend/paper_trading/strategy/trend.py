@@ -1,16 +1,18 @@
 """Daily spot trend sleeve adapter (sleeve B) backed by `quant.signals.trend.replay`.
 
-Because `quant.signals.trend.replay` is strictly prefix-invariant, the session recomputes
+With fixed historical observations, the session recomputes
 from its first trend day at each daily UTC close and stores the latest day's return and weights.
 """
 
 from dataclasses import dataclass, field
 
+import numpy as np
 import pandas as pd
 
 from paper_trading.market.bars import load_daily
 from quant.nat import not_nat
 from quant.signals import trend
+from quant.universe import leveraged_known_days
 
 DAY = not_nat(pd.Timedelta(days=1))
 
@@ -30,10 +32,22 @@ def panels(daily, history_start, end):
     volume = bars.pivot(index="date", columns="symbol", values="quote_volume").reindex(grid)
     close.columns = close.columns.astype(str)
     volume.columns = volume.columns.astype(str)
-    return trend.DailyBars(close.rename_axis(columns=None), volume.rename_axis(columns=None))
+    # Retain evidence preceding the signal window, including delisted counterparts.
+    observed = daily.loc[
+        daily.date.lt(end)
+        & daily.symbol.str.endswith("USDT")
+        & np.isfinite(daily.close)
+        & daily.close.gt(0)
+    ]
+    known = leveraged_known_days(observed, received_at=observed.get("received_at"))
+    return trend.DailyBars(
+        close.rename_axis(columns=None), volume.rename_axis(columns=None), leveraged_from=known
+    )
 
 
 class TrendEngine:
+    VERSION = "causal-pair-clock-v1"
+
     def __init__(self, history_start):
         self.history_start = not_nat(pd.Timestamp(history_start))
         if self.history_start.tzinfo is None:

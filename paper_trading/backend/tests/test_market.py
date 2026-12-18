@@ -274,6 +274,27 @@ def test_store_is_append_only_and_counts_conflicts(tmp_path):
 
 
 # ---------------------------------------------------------------------- acquisition
+def test_daily_receipt_follows_response_across_month_boundary(tmp_path):
+    end = pd.Timestamp("2026-12-01", tz="UTC")
+    clock = ManualClock(end)
+
+    class DelayedDailyClient:
+        def klines(self, market, symbol, interval, start, end, *, server_now):
+            clock.advance("3s")
+            return pd.DataFrame(
+                {"close": [2.0], "quote_volume": [1e6]}, index=pd.DatetimeIndex([start])
+            )
+
+    store = LiveStore(tmp_path)
+    archives = ArchiveSources(complete_until="2026-11-30T00:00:00Z")
+    acq = DataAcquisition(DelayedDailyClient(), store, archives, clock)
+    report = acq.sync_klines("spot_1d", ["XDOWNUSDT"], end)
+    assert report.added_rows == 1
+    bars = store.read("spot_1d", "XDOWNUSDT")
+    assert bars is not None
+    assert bars.received_at.iloc[0] == pd.Timestamp("2026-12-01T00:00:03Z")
+
+
 def test_acquisition_incremental_sync_and_quality(tmp_path):
     fake = FakeBinance(hours=48, unknown={"BADUSDT"})
     clock = ManualClock(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC"))
