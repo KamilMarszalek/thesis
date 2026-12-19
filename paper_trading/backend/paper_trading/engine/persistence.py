@@ -391,5 +391,13 @@ class SessionStore:
         ).fetchone()
         return row[0] if row else None
 
+    def is_halted(self, conn, session_id):
+        row = conn.execute(
+            "SELECT halted FROM app_state WHERE session_id = ?", (session_id,)
+        ).fetchone()
+        if row is None:
+            raise RuntimeError(f"Missing app state for session {session_id}")
+        return bool(row["halted"])
+
     def mark_halted(self, conn, session_id):
         conn.execute("UPDATE app_state SET halted = 1 WHERE session_id = ?", (session_id,))

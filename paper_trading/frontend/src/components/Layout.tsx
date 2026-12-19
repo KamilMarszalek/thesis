@@ -105,6 +105,11 @@ function Status() {
     )
   }
   if (!s) return null
+  const riskHalt = s.halted && (
+    <Badge tone="danger" title="Drawdown limit breached. New cross-sectional tranches are blocked.">
+      Risk halt
+    </Badge>
+  )
   if (!s.scheduler_running) {
     const mode = s.session?.mode
     return (
@@ -118,6 +123,7 @@ function Status() {
             {mode === 'replay' ? 'Replay' : 'Read-only'}
           </Badge>
         )}
+        {riskHalt}
         <span>
           Recorded to <span className="num text-foreground">{utc(meta?.data_as_of)}</span>
         </span>
@@ -130,6 +136,7 @@ function Status() {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
       <StateBadge state={s.state} reason={s.reason} />
+      {riskHalt}
       {active ? (
         <>
           <span>

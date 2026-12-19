@@ -129,6 +129,21 @@ describe('Performance', () => {
 })
 
 describe('Header', () => {
+  it.each([
+    ['DEGRADED', true],
+    ['ERROR', true],
+    ['PAUSED', true],
+    ['PAUSED', false],
+  ] as const)('shows the risk halt separately from %s (scheduler %s)', async (state, scheduler_running) => {
+    mockApi({
+      ...base,
+      '/api/v1/system/status': { meta: META, data: { ...status, state, scheduler_running, halted: true } },
+    })
+    renderWithApi(<App />, '/missing')
+    expect(await screen.findByText('Risk halt')).toBeInTheDocument()
+    if (scheduler_running) expect(screen.getByTestId('app-state')).toHaveTextContent(new RegExp(state, 'i'))
+  })
+
   it('shows a live session: state, last cycle and countdown', async () => {
     mockApi(base)
     renderWithApi(<App />, '/')
