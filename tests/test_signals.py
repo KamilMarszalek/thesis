@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from quant.nat import not_nat
+from quant.no_trade_band import band_gap
 from quant.signals.cross_sectional import (
     TargetWeights,
     blend_weights,
@@ -64,3 +65,51 @@ def test_cross_sectional_pipeline_and_twelve_tranche_book():
     active = np.flatnonzero(desired["BTCUSDT"].to_numpy() != 0)
     assert active.tolist() == list(range(2, 14))
     assert np.allclose(desired["BTCUSDT"].iloc[active], 1.0 / 12.0)
+
+
+def _targets(schedule, rows):
+    table = pd.DataFrame(rows, index=schedule.grid, dtype=float)
+    weights = table.rename_axis(index="timestamp", columns="symbol").stack()
+    return TargetWeights(schedule, "tcn+momentum", weights[weights != 0])
+
+
+def test_cancelled_tranches_leave_no_band_and_do_not_narrow_other_bands():
+    # TUTUSDT at 23:00 UTC on 24 August: the active origins are 10:00 through 21:00.
+    day = not_nat(pd.Timestamp("2026-08-24", tz="UTC"))
+    schedule = HourlySchedule(day, day + 24 * HOUR)
+    tut = np.zeros(24)
+    tut[:14] = 1 / 24
+    tut[[15, 16, 20, 21, 22, 23]] = -1 / 24
+    targets = _targets(schedule, {"TUTUSDT": tut, "BTCUSDT": 0.125})
+    row = desired_book(targets, schedule.end_exclusive).iloc[-1]
+    assert row["TUTUSDT"] == 0.0
+    band, gap = band_gap(
+        np.array([0.0, 0.01]), row[["BTCUSDT", "TUTUSDT"]].to_numpy(), np.ones(2, dtype=bool)
+    )
+    np.testing.assert_array_equal(band, [0.0625, 0.0])
+    np.testing.assert_array_equal(gap, [0.0625, -0.01])
+
+
+def test_expired_history_cannot_erase_a_small_active_weight():
+    schedule = HourlySchedule(T0, T0 + 15 * HOUR)
+    tiny = 2.0**-60
+    active = [0.25, tiny, -0.25] + [0.0] * 11
+    for expired in (0.0, 0.5, -0.5):
+        targets = _targets(schedule, {"BTCUSDT": [expired, *active]})
+        book = desired_book(targets, schedule.end_exclusive)
+        assert book.iloc[-1]["BTCUSDT"] == tiny / 12
+
+
+def test_tranche_prefix_ignores_later_weights_and_symbols():
+    schedule = HourlySchedule(T0, T0 + 18 * HOUR)
+    cut = T0 + 15 * HOUR
+    early = [0.5, 0.25, 2.0**-60, -0.25] + [0.0] * 9
+    prefix = _targets(HourlySchedule(T0, cut), {"BTCUSDT": early + [0.0] * 2})
+    extended = _targets(
+        schedule, {"BTCUSDT": early + [-0.5] * 5, "LATEUSDT": [0.0] * 13 + [0.25] * 5}
+    )
+    expected = desired_book(prefix, cut)
+    pd.testing.assert_frame_equal(desired_book(extended, cut), expected, check_exact=True)
+    full = desired_book(extended, schedule.end_exclusive).loc[expected.index]
+    assert (full["LATEUSDT"] == 0).all()
+    pd.testing.assert_frame_equal(full[["BTCUSDT"]], expected, check_exact=True)

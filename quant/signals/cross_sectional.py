@@ -11,6 +11,7 @@ Decision timeline (UTC candle-open stamps):
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from math import fsum
 
 import numpy as np
 import pandas as pd
@@ -179,8 +180,9 @@ def desired_book(
     as_of: pd.Timestamp,
     *,
     symbols: tuple[str, ...] | None = None,
+    last_only: bool = False,
 ) -> pd.DataFrame:
-    """Average the 12 overlapping hourly tranches (origins `r - 13h .. r - 2h`) per bar `r`."""
+    """Average origins `r - 13h .. r - 2h` for all closed bars or just the latest one."""
     if not isinstance(targets, TargetWeights):
         raise ValueError("Expected TargetWeights")
     now = utc_stamp(as_of)
@@ -194,6 +196,10 @@ def desired_book(
         if len(set(symbols)) != len(symbols) or not wide.columns.isin(symbols).all():
             raise ValueError("Invalid desired book symbol roster")
         wide = wide.reindex(columns=sorted(symbols))
-    wide = wide.fillna(0.0)
-    cumulative = wide.cumsum()
-    return ((cumulative.shift(2) - cumulative.shift(14).fillna(0.0)) / TRANCHE_COUNT).fillna(0.0)
+    lagged = wide.fillna(0.0).shift(2, fill_value=0.0)
+    if last_only:
+        lagged = lagged.tail(TRANCHE_COUNT)
+    # Sum each window independently. A cancellation residue changes the nonzero
+    # target count used to size every instrument's no-trade band.
+    totals = lagged.rolling(TRANCHE_COUNT, min_periods=1).apply(fsum, raw=True)
+    return (totals.tail(1) if last_only else totals) / TRANCHE_COUNT
