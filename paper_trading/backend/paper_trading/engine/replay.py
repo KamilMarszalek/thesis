@@ -18,11 +18,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from paper_trading.clock import ReplayClock
+from paper_trading.clock import ReplayClock, utc
 from paper_trading.engine.orchestrator import HOUR, Orchestrator
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.storage.db import Database
-from quant.nat import not_nat
+from quant.signals.persistence import HourlySchedule
 
 log = logging.getLogger(__name__)
 
@@ -41,7 +41,8 @@ def run_replay(
     """Replay [start, end) into `db_path`. mode="demo" marks a session built on synthetic data."""
     if mode not in ("replay", "demo"):
         raise ValueError(mode)
-    start, end = not_nat(pd.Timestamp(start)), not_nat(pd.Timestamp(end))
+    schedule = HourlySchedule(utc(start), utc(end))
+    start, end = schedule.start, schedule.end_exclusive
     clock = ReplayClock(start)
     if Path(db_path).is_file():  # resuming: the replay clock continues where the session stopped
         row = (
@@ -69,16 +70,30 @@ def run_replay(
         score_override=score_override,
         block_features=block_features,
     )
-    session = (
-        orchestrator.initialise()
-    )  # an existing database resumes its session (engines rebuilt from SQLite)
+    session = orchestrator.initialise()
     if session.start != start:
         raise ValueError(f"{db_path} holds a session that starts at {session.start}, not {start}")
+    next_stamp = orchestrator.next_stamp()
+    if next_stamp > end:
+        raise ValueError(
+            f"{db_path} already extends to {next_stamp}, beyond the requested end {end}"
+        )
+    if next_stamp == end:
+        # date_range(t, t, inclusive="left") still produces t. Do not start another cycle.
+        saved = orchestrator.db.one(
+            "SELECT state, reason FROM app_state WHERE session_id = ?", (session.session_id,)
+        )
+        if saved is None:
+            raise RuntimeError(f"Missing app state for session {session.session_id}")
+        orchestrator.state, orchestrator.reason = saved["state"], saved["reason"]
+        log.info("Replay already complete for [%s, %s)", start, end)
+        return orchestrator
+
     orchestrator.warm_up()
     if orchestrator.state != "PAUSED":
         orchestrator.set_state("RUNNING", "replay")
     t0 = time.monotonic()
-    stamps = pd.date_range(orchestrator.next_stamp(), end, freq="h", inclusive="left")
+    stamps = pd.date_range(next_stamp, end, freq="h", inclusive="left")
     for i, stamp in enumerate(stamps):
         clock.set(orchestrator.due_at(stamp))
         orchestrator.run_cycle(stamp, kind="REPLAY")
