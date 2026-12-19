@@ -218,5 +218,5 @@ class PortfolioEngine:
         weights = self.targets()
         known = weights[weights.index.get_level_values("timestamp") <= row - 2 * HOUR]
         targets = TargetWeights(HourlySchedule(self.anchor, row + 2 * HOUR), "tcn+momentum", known)
-        desired = desired_book(targets, row + HOUR)
+        desired = desired_book(targets, row + HOUR, last_only=True)
         return desired.loc[row] if len(desired.columns) else pd.Series(dtype=float)

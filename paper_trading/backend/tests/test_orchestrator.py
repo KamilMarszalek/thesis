@@ -13,7 +13,11 @@ from paper_trading.model.testing import create_synthetic_package
 from paper_trading.runtime import Runtime
 from paper_trading.settings import Settings
 from paper_trading.strategy.config import StrategyConfig
+from paper_trading.strategy.signals import PortfolioEngine
 
+from quant.nat import not_nat
+from quant.signals.cross_sectional import TargetWeights, desired_book
+from quant.signals.persistence import HOUR, HourlySchedule
 from tests.conftest import make_orchestrator, run_hours
 
 LEDGER = "SELECT * FROM ledger ORDER BY stamp"
@@ -27,6 +31,31 @@ def _session(world, path):
     orch.initialise()
     orch.warm_up()
     return orch, clock
+
+
+def test_hourly_targets_match_batch_after_expiry_and_cancellation():
+    start = not_nat(pd.Timestamp("2026-08-24", tz="UTC"))
+    schedule = HourlySchedule(start, start + 24 * HOUR)
+    portfolio = PortfolioEngine(start)
+    portfolio.add(start, pd.Series({"EXPIRED": 0.5}))
+    for i, weight in [(10, 0.25), (11, 2.0**-60), (12, -0.25)]:
+        portfolio.add(start + i * HOUR, pd.Series({"SMALL": weight}))
+    portfolio.add(start + 22 * HOUR, pd.Series({"LATE": 0.5}))
+
+    targets = TargetWeights(schedule, "tcn+momentum", portfolio.targets())
+    batch = desired_book(targets, schedule.end_exclusive)
+    for stamp in schedule.grid:
+        row = portfolio.target_row(stamp)
+        assert "LATE" not in row
+        pd.testing.assert_series_equal(
+            row.reindex(batch.columns, fill_value=0.0),
+            batch.loc[stamp],
+            check_names=False,
+            check_exact=True,
+        )
+    last = portfolio.target_row(schedule.grid[-1])
+    assert last["EXPIRED"] == 0.0
+    assert last["SMALL"] == 2.0**-60 / 12
 
 
 def test_warm_up_then_cycles(world, tmp_path):
