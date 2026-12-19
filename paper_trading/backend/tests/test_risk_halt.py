@@ -113,6 +113,22 @@ def test_recovered_cycle_without_risk_halt_still_applies_signals(world, tmp_path
     assert orch.db.one("SELECT 1 FROM trades")
 
 
+def test_completed_replay_keeps_halt_and_open_positions(world, halted_session):
+    orch, _, path = halted_session
+    end = orch.next_stamp()
+    before = orch.db.query("SELECT * FROM book_state")
+    resumed = run_replay(
+        world.settings, world.start, end, db_path=path, score_override=world.scores
+    )
+    assert resumed.next_stamp() == end
+    assert resumed.state == "PAUSED"
+    assert resumed.db.one("SELECT state, halted FROM app_state") == {"state": "PAUSED", "halted": 1}
+    assert resumed.db.query("SELECT * FROM book_state") == before
+    assert not resumed.db.one(
+        "SELECT 1 FROM events WHERE kind='STATE' AND message LIKE 'RUNNING:%'"
+    )
+
+
 def test_resumed_replay_matches_uninterrupted_halt(world, halted_session, tmp_path):
     orch, clock, _ = halted_session
     stamp = orch.next_stamp()
