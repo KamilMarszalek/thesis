@@ -478,6 +478,8 @@ class Orchestrator:
         t2 = time.monotonic()
         origin = stamp - HOUR
         with self.db.transaction() as conn:
+            # A retry can change the scheduler state to DEGRADED or ERROR during a risk halt.
+            halted = self.store.is_halted(conn, sid)
             self._record_scores(
                 conn, stamp, scored, batch, origin="PROSPECTIVE" if kind == "LIVE" else kind
             )
@@ -488,7 +490,7 @@ class Orchestrator:
                 )
             else:
                 decision = StampDecision(origin, None, pd.Series(dtype=float), "BEFORE_SESSION")
-            applied = self.state != "PAUSED" and origin >= self.current.start
+            applied = not halted and origin >= self.current.start
             reason = decision.reason if applied or origin < self.current.start else "PAUSED"
             if applied:
                 self.portfolio.add(origin, decision.weights)
@@ -527,7 +529,7 @@ class Orchestrator:
             details = {
                 "timings": timings,
                 "decision_stamp": iso(origin),
-                "decision_reason": decision.reason,
+                "decision_reason": reason,
                 "prices_missing": int((~step.tradable).sum()),
                 "forced_exits": int(step.row["forced_exits"]),
                 "funding_complete": bool(step.row["funding_complete"]),
@@ -536,6 +538,8 @@ class Orchestrator:
                 "feature_stats": None if batch is None else _jsonable(batch.stats),
                 "data": [r.as_dict() for r in data_reports or []],
             }
+            if reason == "PAUSED":
+                details["signal_reason"] = decision.reason
             self.store.save_cycle_complete(
                 conn,
                 cycle_id=cycle_id,
@@ -557,7 +561,7 @@ class Orchestrator:
                 next_cycle_at=self.due_at(next_row),
             )
         self._consecutive_failures = 0
-        if day_summary and day_summary["halted"] and self.state != "PAUSED":
+        if (halted or (day_summary and day_summary["halted"])) and self.state != "PAUSED":
             self.set_state(
                 "PAUSED", "risk halt: product drawdown below the approved level; no new decisions"
             )
@@ -565,7 +569,7 @@ class Orchestrator:
             "cycle_id": cycle_id,
             "status": "COMPLETED",
             "kind": kind,
-            "reason": decision.reason,
+            "reason": reason,
             "timings": timings,
         }
 

@@ -75,7 +75,8 @@ def run_replay(
     if session.start != start:
         raise ValueError(f"{db_path} holds a session that starts at {session.start}, not {start}")
     orchestrator.warm_up()
-    orchestrator.set_state("RUNNING", "replay")
+    if orchestrator.state != "PAUSED":
+        orchestrator.set_state("RUNNING", "replay")
     t0 = time.monotonic()
     stamps = pd.date_range(orchestrator.next_stamp(), end, freq="h", inclusive="left")
     for i, stamp in enumerate(stamps):
