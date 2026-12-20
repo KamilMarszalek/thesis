@@ -34,13 +34,13 @@ jobs:
         run: uv sync --locked --dev
 
       - name: Check formatting
-        run: uv run ruff format --check quant tests paper_trading/backend
+        run: uv run ruff format --check quant train tests paper_trading/backend
 
       - name: Ruff lint
-        run: uv run ruff check quant tests paper_trading/backend
+        run: uv run ruff check quant train tests paper_trading/backend
 
       - name: Type check
-        run: uv run ty check quant tests
+        run: uv run ty check quant train tests
 
   quant-tests:
     name: Quant Core Tests
