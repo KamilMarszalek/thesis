@@ -9,7 +9,8 @@ Engineering thesis repository for a systematic cryptocurrency portfolio prototyp
 | Directory / Document | Purpose |
 |---|---|
 | [`quant/`](quant/README.md) | Stateless quantitative library: point-in-time universe selection, causal feature engineering, PyTorch TCN architecture, signals, rebalancing/execution, funding accounting, and performance metrics. |
-| [`tests/`](tests/README.md) | Unit, invariant, and causality regression tests for `quant/`. |
+| [`train/`](train/README.md) | Rebuild and verify the pre-2026 training set from Binance Vision, fit TCN-RankNet and export a backend package. |
+| [`tests/`](tests/README.md) | Unit, invariant, and causality regression tests for `quant/` and `train/`. |
 | [`paper_trading/`](paper_trading/README.md) | Live and historical-replay paper trading application: FastAPI backend, SQLite state store, React dashboard, Docker Compose stack, and versioned model packages. |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | End-to-end hourly dataflow diagram, layer boundaries, and extension points. |
 | [`AGENTS.md`](AGENTS.md) | Repository conventions, invariants, and verification commands for contributors and coding agents. |
@@ -24,9 +25,9 @@ Requires Python 3.14 and [`uv`](https://docs.astral.sh/uv/):
 
 ```powershell
 uv sync --locked --dev
-uv run ruff format --check quant tests paper_trading/backend
-uv run ruff check quant tests paper_trading/backend
-uv run ty check quant tests
+uv run ruff format --check quant train tests paper_trading/backend
+uv run ruff check quant train tests paper_trading/backend
+uv run ty check quant train tests
 uv run pytest -v tests
 ```
 
