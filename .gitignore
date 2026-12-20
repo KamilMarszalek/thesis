@@ -27,3 +27,4 @@ docs/
 *.zip
 *.part
 *.pt
+!paper_trading/model_packages/tcn_l24_deterministic_pre2026/checkpoint.pt

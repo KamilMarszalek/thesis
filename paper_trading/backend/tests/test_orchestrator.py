@@ -225,28 +225,36 @@ def test_session_refuses_another_model_package(world, tmp_path):
         second.initialise()
 
 
-def test_default_model_cannot_reuse_v1_session(world, tmp_path, package_path):
-    db = tmp_path / "v1.sqlite3"
-    v1 = world.settings.model_copy(update={"model_package": str(package_path), "db_path": str(db)})
-    previous, clock = make_orchestrator(world, db_path=db, settings=v1)
+@pytest.mark.parametrize("suffix", ["", "_v2"], ids=["v1", "v2"])
+def test_default_model_cannot_reuse_previous_session(world, tmp_path, package_path, suffix):
+    package_path = package_path.with_name(package_path.name + suffix)
+    db = tmp_path / "previous.sqlite3"
+    prior_settings = world.settings.model_copy(
+        update={"model_package": str(package_path), "db_path": str(db)}
+    )
+    previous, clock = make_orchestrator(world, db_path=db, settings=prior_settings)
     session = previous.initialise()
     previous.warm_up()
     run_hours(previous, clock, 4)
 
-    v2 = v1.model_copy(update={"model_package": Settings().model_package, "run_scheduler": True})
-    current, _ = make_orchestrator(world, db_path=db, settings=v2)
+    default_settings = prior_settings.model_copy(
+        update={"model_package": Settings().model_package, "run_scheduler": True}
+    )
+    current, _ = make_orchestrator(world, db_path=db, settings=default_settings)
     with pytest.raises(RuntimeError, match="different model package"):
         current.initialise()
     assert current.session is None
-    assert Runtime(v2, clock=clock).session_id() is None
-    assert not Runtime(v2, clock=clock).allocation_editable()
+    assert Runtime(default_settings, clock=clock).session_id() is None
+    assert not Runtime(default_settings, clock=clock).allocation_editable()
     with pytest.raises(RuntimeError, match="requires its original model package"):
-        live_check(db, tmp_path / "live-check.json", v2)
+        live_check(db, tmp_path / "live-check.json", default_settings)
 
-    archived = v2.model_copy(update={"run_scheduler": False, "session_id": session.session_id})
+    archived = default_settings.model_copy(
+        update={"run_scheduler": False, "session_id": session.session_id}
+    )
     assert Runtime(archived, clock=clock).session_id() is None
-    archived_v1 = archived.model_copy(update={"model_package": str(package_path)})
-    assert Runtime(archived_v1, clock=clock).session_id() == session.session_id
+    original = archived.model_copy(update={"model_package": str(package_path)})
+    assert Runtime(original, clock=clock).session_id() == session.session_id
 
 
 def test_replay_command_runs_the_same_engine(world, tmp_path):

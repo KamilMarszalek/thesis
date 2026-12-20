@@ -10,7 +10,7 @@ Live and historical-replay paper trading application for the `TCN_L24` cross-sec
 |---|---|
 | [`backend/`](backend/README.md) | Python FastAPI service, hourly scheduler, SQLite session store, Binance REST client, and CLI (`serve`, `replay`, `verify-model`, `shared-code`, `openapi`, `parity`, `live-check`). |
 | [`frontend/`](frontend/README.md) | React + TypeScript + Vite + ECharts web dashboard (7 views, OpenAPI-generated types, Nginx container). |
-| [`model_packages/`](model_packages/README.md) | Frozen, SHA-256-verified model packages (`v2.0.0` default; `v1.0.0` legacy reference). |
+| [`model_packages/`](model_packages/README.md) | Frozen, SHA-256-verified model packages with the deterministic `v2.1.0` fit as the default. |
 | [`docker-compose.yml`](docker-compose.yml) | Two-service local stack (`api` on `:8000`, `web` on `:8080`, read-only archive mount via `PT_DATA_ROOT`). |
 
 ## Running
@@ -31,7 +31,7 @@ Requires Python 3.14 + `uv` and Node.js 22+:
 ```powershell
 cd paper_trading\backend
 uv sync --locked --dev
-$env:PT_VAR_DIR = "..\var\live"
+$env:PT_VAR_DIR = "..\var\live-v2-1"
 uv run python -m paper_trading serve --port 8000
 ```
 
@@ -46,8 +46,9 @@ Historical warm-up reads archives from `<PT_DATA_ROOT>/data/raw` and fills newer
 
 ## Model Package & Session Compatibility
 
-- The default package is `TCN_L24_REPAIRED_FINAL_PRE2026` (`v2.0.0`).
-- Resuming a session requires the same model package and compatible `trend_version` that created it. When switching packages (e.g., from `v1.0.0` to `v2.0.0`), use a separate `PT_VAR_DIR` or Compose project name (`docker compose -p paper-trading-v2 up --build`) with free ports if running in parallel.
+- New sessions use the [deterministic fit](model_packages/tcn_l24_deterministic_pre2026/) of `TCN_L24_REPAIRED_FINAL_PRE2026` (`v2.1.0`) unless overridden by configuration or `PT_MODEL_PACKAGE`.
+- Resuming a session requires its original model package and a compatible `trend_version`. For a new session, use a separate `PT_VAR_DIR` or Compose project (`docker compose -p paper-trading-v2-1 up --build`). Check for explicit database and model overrides and use free ports if running in parallel.
+- To resume `v2.0.0`, keep its original database and set `PT_MODEL_PACKAGE` to the absolute path of `model_packages/tcn_l24_repaired_final_pre2026_v2` (`/repo/paper_trading/model_packages/tcn_l24_repaired_final_pre2026_v2` inside Docker).
 - To select `v1.0.0` explicitly, point `PT_MODEL_PACKAGE` to `model_packages/tcn_l24_repaired_final_pre2026` (`/repo/paper_trading/model_packages/tcn_l24_repaired_final_pre2026` inside Docker). Commands using `--scores archive` and legacy archive parity checks target `v1.0.0`.
 
 ## Testing

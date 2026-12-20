@@ -1,6 +1,6 @@
 # Reproduce the backend TCN
 
-Run from the repository root with Python 3.14 and `uv`. This offline training package uses the [default model manifest](../paper_trading/model_packages/tcn_l24_repaired_final_pre2026_v2/manifest.json) and strategy from this checkout. Training initializes fresh weights. It never loads a checkpoint or switches a running backend.
+Run from the repository root with Python 3.14 and `uv`. This offline training package uses the [original v2.0.0 training manifest](../paper_trading/model_packages/tcn_l24_repaired_final_pre2026_v2/manifest.json) and strategy from this checkout. Training initializes fresh weights. It never loads a checkpoint or switches a running backend.
 
 ## From public archives to a model package
 
@@ -27,7 +27,9 @@ Each fit resets the PyTorch seed before model initialization, uses one CPU threa
 
 To check repeatability, repeat the fit command in a fresh process with a second output directory. Compare the SHA-256 digests of both `checkpoint.pt` files and the `epoch_mean_losses` arrays in their manifests. Keep the dataset, code, device, drivers and numerical libraries fixed. CPU and CUDA runs can produce different weights. The manifest includes the training time, so its digest can differ between runs.
 
-The original deployed checkpoint used nondeterministic CUDA algorithms. Its protocol digest is retained as `provenance.reference_protocol_sha256`. New deterministic fits can differ from that checkpoint.
+The [default backend package](../paper_trading/model_packages/tcn_l24_deterministic_pre2026/manifest.json) contains the deterministic fit released as `2.1.0`. Compare the resulting checkpoint SHA-256 with `38f6d075dff0e03d855f5dda3d8c91d796bb1af26e41e9641d3b5230024d54d9` to check reproduction in the recorded environment.
+
+The fit command's `identical to reference` message compares against the original `2.0.0` checkpoint trained with nondeterministic CUDA algorithms. Its protocol digest is retained as `provenance.reference_protocol_sha256`. The released `2.1.0` package includes a separate historical replay for its own checkpoint.
 
 ### Reuse existing archives
 

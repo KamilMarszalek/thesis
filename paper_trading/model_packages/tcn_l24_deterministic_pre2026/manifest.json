@@ -1,0 +1,136 @@
+{
+  "format_version": "1.0",
+  "model_id": "TCN_L24_REPAIRED_FINAL_PRE2026",
+  "model_version": "2.1.0",
+  "display_name": "TCN-RankNet L24 (deterministic pre-2026 fit, final universe, seed 1735)",
+  "architecture": {
+    "type": "tcn_ranknet",
+    "config": {
+      "in_channels": 22,
+      "hidden_channels": 16,
+      "sequence_length": 24,
+      "dilations": [
+        1,
+        2,
+        4
+      ],
+      "dropout": 0.1,
+      "parameters": 5361,
+      "receptive_field": 29
+    }
+  },
+  "checkpoint": {
+    "path": "checkpoint.pt",
+    "sha256": "38f6d075dff0e03d855f5dda3d8c91d796bb1af26e41e9641d3b5230024d54d9",
+    "format": "torch_state_dict"
+  },
+  "sequence_length": 24,
+  "features": [
+    "return_1h_rank",
+    "return_6h_rank",
+    "return_24h_rank",
+    "return_168h_rank",
+    "residual_return_24h_rank",
+    "residual_return_168h_rank",
+    "market_beta_720h_rank",
+    "idiosyncratic_volatility_168h_rank",
+    "volatility_24h_rank",
+    "log_quote_volume_z_720h_rank",
+    "turnover_rank",
+    "distance_from_high_168h_rank",
+    "trade_count_z_720h_rank",
+    "btc_oi_log_diff_24h",
+    "btc_oi_log_diff_168h",
+    "btc_retail_ratio_z_168h",
+    "btc_top_trader_ratio_z_168h",
+    "btc_sentiment_divergence_z",
+    "btc_taker_ratio_24h",
+    "eth_oi_log_diff_24h",
+    "eth_retail_ratio_z_168h",
+    "metrics_available"
+  ],
+  "feature_pipeline": {
+    "name": "tcn_cross_sectional",
+    "version": "1.0"
+  },
+  "preprocessing": {
+    "dtype": "float32",
+    "regime_lag_hours": 48,
+    "min_cross_section": 20,
+    "window_rule": "24 consecutive same-asset hourly rows ending at the origin hour, all 22 features finite (quant.features.compute_tcn_features)",
+    "base_normalisation": "cross-sectional average-tie percentile rank per hour over the as-of members (quant.features.rank_features)"
+  },
+  "normalisation": {
+    "type": "cross_sectional_rank",
+    "parameters": {}
+  },
+  "score": {
+    "orientation": "higher_is_better",
+    "semantics": "uncalibrated relative ranking score (not a return forecast)",
+    "finite_required": true
+  },
+  "strategy_file": "strategy.json",
+  "training": {
+    "window_start_utc": "2023-01-01T00:00:00Z",
+    "window_end_exclusive_utc": "2025-12-28T23:00:00Z",
+    "last_label_close_utc": "2025-12-31T23:00:00Z",
+    "seed": 1735,
+    "epochs": 9,
+    "trained": true,
+    "note": "Pre-2026 fit with deterministic PyTorch algorithms."
+  },
+  "synthetic": false,
+  "provenance": {
+    "train_row_key_sha256": "a0d3dc4b0ab81f871e1b5426759fa13b8cf3dab0e240e356eca5a4e9bed14028",
+    "plan_sha256": "9c2c8faba49053c28090dd34a1e888bbdefe7eea962d4c52dd4e83ef8e6ca60b",
+    "target_sha256": "584e4ff2027b56e8bf8d65348db9967d17a889b72d83004df692eef96f566850",
+    "windows_sha256": "16a9b4d27dfa50ac0fdd7e37c774d698d384881c7d84de67b8237883acb46738",
+    "train_rows": 2680024,
+    "winsor_bounds": [
+      -0.002052007371202173,
+      0.00426589865305417
+    ],
+    "batch_seed": 1729,
+    "row_budget": 16384,
+    "source_sha256": {
+      "quant/features.py": "29e5c87c69560165671d7f4c4991c140a6e0b7a814ca0bc002f986b06642fed0",
+      "quant/models/tcn.py": "ff7ebfee9855605026dc152c4d274acc2fcc0bbf81d23dfadf457a7f9814e7d4",
+      "quant/universe.py": "4a42855187e4ce23d8169c319dd7822500f320a64f1c99a6bfc2c2a9aaecb57b",
+      "train/__init__.py": "d4aced9793d9f980a5feecdcee0fd3c14b11a1a621b45a82b94e1607c6a96027",
+      "train/__main__.py": "dd77da8802cfcfa893ec386d738d6413d8e3c50bae23c164d70ba7f9e74f342b",
+      "train/archives.py": "a8119e3fe24c6e789c461c69b159e73c46ac5bef0aee10cfce13042179fd579f",
+      "train/dataset.py": "2ae5b08e0bca38dac18a3effb02258bf94dc2e3dde38c5b5bad28763d4e82685",
+      "train/fit.py": "3a1e594d284cc5ab0df1d4d0ca531474097994749a1449d65cccb35f695dd867",
+      "train/recipe.py": "d57672fcaaab80e0caccc94930408b8633c5841aca935be39abe0025e969e796",
+      "train/spot_archive_inventory.csv": "a96abca0adb96ce2eee19dbbf0faeda540d870a69de78e6207222648fc48412f"
+    },
+    "deterministic_algorithms": true,
+    "cudnn_deterministic": true,
+    "cudnn_benchmark": false,
+    "cublas_workspace_config": ":4096:8",
+    "cpu_threads": 1,
+    "device": "cuda:0",
+    "gpu": "NVIDIA GeForce RTX 5050 Laptop GPU",
+    "torch": "2.13.0+cu130",
+    "cuda": "13.0",
+    "cudnn": 92000,
+    "python": "3.14.4",
+    "numpy": "2.4.6",
+    "pandas": "3.0.3",
+    "epoch_mean_losses": [
+      0.6905819845922065,
+      0.68866439371398,
+      0.6874779321930625,
+      0.6860973661596125,
+      0.6850776094378848,
+      0.6843385154550726,
+      0.6836681665796223,
+      0.6830847537878788,
+      0.6825416424057701
+    ],
+    "trained_at_utc": "2026-12-20T18:13:47.324602+00:00",
+    "reference_checkpoint_sha256": "06660621db29967e61c9125b976222a0a3ffb36d71d916af5305bca918cbc4d4",
+    "reference_protocol_sha256": "c13a350394f02fe6f79a80117775f0b05ea7067f25a1f98f179825a4fa4ab80e",
+    "training_build_version": "2.0.0+fit.38f6d075dff0"
+  }
+}

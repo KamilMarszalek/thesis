@@ -64,7 +64,7 @@ One focused test module per quantitative domain (`test_universe.py`, `test_featu
 | [`backend/paper_trading/storage/`](paper_trading/backend/paper_trading/storage/README.md) | SQLite schema, migrations, single-writer locking, and read-only connections |
 | [`backend/paper_trading/api/`](paper_trading/backend/paper_trading/api/README.md) | FastAPI application factory, Pydantic OpenAPI schemas, shared queries, and 5 domain routers under `/api/v1` |
 | [`backend/paper_trading/`](paper_trading/backend/paper_trading/README.md) | CLI entrypoint, runtime scheduler, operational settings, exchangeable clocks, shared-code hashing, and parity tooling |
-| [`model_packages/`](paper_trading/model_packages/README.md) | Frozen, SHA-256-verified model packages (`v2.0.0` default on the final universe; `v1.0.0` preserved for archive parity) |
+| [`model_packages/`](paper_trading/model_packages/README.md) | Frozen, SHA-256-verified model packages with the deterministic `v2.1.0` fit as the default. Older packages support existing sessions and archive parity. |
 | [`frontend/`](paper_trading/frontend/README.md) | React + TypeScript + Vite + ECharts dashboard (7 pages, OpenAPI-generated client types, Vitest + Playwright tests) |
 
 ---

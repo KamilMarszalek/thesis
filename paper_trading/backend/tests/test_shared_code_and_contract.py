@@ -61,25 +61,54 @@ def test_final_package_loads_and_scores(package_path):
     verify_strategy(package.strategy)
 
 
-def test_default_package_loads_scores_and_matches_reference():
-    v2_path = Path(Settings().model_package)
-    package = load_package(v2_path)
+@pytest.mark.parametrize(
+    "directory, version, digest",
+    [
+        (
+            "tcn_l24_repaired_final_pre2026_v2",
+            "2.0.0",
+            "06660621db29967e61c9125b976222a0a3ffb36d71d916af5305bca918cbc4d4",
+        ),
+        (
+            "tcn_l24_deterministic_pre2026",
+            "2.1.0",
+            "38f6d075dff0e03d855f5dda3d8c91d796bb1af26e41e9641d3b5230024d54d9",
+        ),
+    ],
+)
+def test_final_universe_package_loads_scores_and_matches_reference(
+    package_path, directory, version, digest
+):
+    package = load_package(package_path.parent / directory)
     assert package.identity["model_id"] == "TCN_L24_REPAIRED_FINAL_PRE2026"
-    assert package.identity["model_version"] == "2.0.0"
-    assert (
-        package.identity["checkpoint_sha256"]
-        == "06660621db29967e61c9125b976222a0a3ffb36d71d916af5305bca918cbc4d4"
-    )
+    assert package.identity["model_version"] == version
+    assert package.identity["checkpoint_sha256"] == digest
     assert package.manifest.training.seed == 1735
     assert package.manifest.sequence_length == 24 and len(package.manifest.features) == 22
     model = build_model(package)
     scores = model.score(np.random.default_rng(0).normal(size=(5, 24, 22)).astype(np.float32))
     assert scores.shape == (5,) and scores.dtype == np.float64 and np.isfinite(scores).all()
     verify_strategy(package.strategy)
-    ref = json.loads((v2_path / "reference_performance.json").read_text(encoding="utf-8"))
+    ref = json.loads((package.root / "reference_performance.json").read_text(encoding="utf-8"))
     assert ref["available"] is True
     assert ref["days"] == 304
     assert ref["checkpoint_sha256"] == package.identity["checkpoint_sha256"]
+
+
+def test_default_package_uses_deterministic_fit_and_original_strategy(package_path):
+    package = load_package(Settings().model_package)
+    previous = load_package(package_path.parent / "tcn_l24_repaired_final_pre2026_v2")
+    assert package.root == package_path.parent / "tcn_l24_deterministic_pre2026"
+    assert package.manifest.provenance["deterministic_algorithms"] is True
+    assert (
+        package.manifest.provenance["reference_checkpoint_sha256"]
+        == previous.manifest.checkpoint.sha256
+    )
+    assert package.strategy == previous.strategy
+    ref = json.loads((package.root / "reference_performance.json").read_text(encoding="utf-8"))
+    assert ref["product_cumulative"] == 0.14016866521721347
+    assert ref["product_sharpe"] == 2.1041912687975706
+    assert ref["product_max_drawdown"] == -0.040186318578691
 
 
 def _copy(package_path, tmp_path):

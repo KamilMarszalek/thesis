@@ -34,7 +34,11 @@ def test_tcn_ranknet_shape_receptive_field_and_causality():
 
 def test_frozen_deployment_checkpoint_loads_strictly():
     root = Path(__file__).resolve().parents[1] / "paper_trading/model_packages"
-    for pkg_name in ("tcn_l24_repaired_final_pre2026", "tcn_l24_repaired_final_pre2026_v2"):
+    for pkg_name in (
+        "tcn_l24_repaired_final_pre2026",
+        "tcn_l24_repaired_final_pre2026_v2",
+        "tcn_l24_deterministic_pre2026",
+    ):
         ckpt = root / pkg_name / "checkpoint.pt"
         model = TCNRankNet(
             in_channels=22,
