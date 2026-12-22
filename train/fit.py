@@ -122,8 +122,8 @@ def export(model: TCNRankNet, output: Path, provenance: dict) -> None:
     print(f"Checkpoint SHA-256 {digest}, identical to reference: {digest == original}")
 
 
-def fit(data: Dataset, output: Path, device: str) -> None:
-    provenance = verify(data)
+def fit(data: Dataset, output: Path, device: str, allow_changed_metrics: bool = False) -> None:
+    provenance = verify(data, allow_changed_metrics)
     root = Path(__file__).resolve().parents[1]
     sources = [
         *root.glob("train/*.py"),

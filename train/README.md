@@ -4,6 +4,10 @@ Run from the repository root with Python 3.14 and `uv`. This offline training pa
 
 ## From public archives to a model package
 
+**Original metrics files are required.** Since November 2026 Binance has re-published the daily USD-M metrics, mostly with timestamps five minutes later. On 2026-12-22 this affected 1,384 of the 3,440 BTC and ETH files used here, so the public archives alone no longer reproduce the training set. Shifting the timestamps back is not enough because some re-published files from December 2023 have missing rows and different values instead. The originals are not distributed with this repository. Put them in `data/raw/train/metrics/BTCUSDT` and `data/raw/train/metrics/ETHUSDT` before the download. Both `download` and `prepare` compare them with the digests in [archives.py](archives.py) and stop if they differ.
+
+**Without the originals** you can still train your own model with the same method. Add `--allow-changed-metrics` to `download`, `prepare` and `fit`. The flag accepts changed metrics and the resulting input windows. It never replaces cached files, and the row, label and batch checks still apply. Because the window digest also covers spot features, a changed spot archive that leaves the labels intact would go unnoticed. The result is a different model. Its manifest records `original_inputs: false`, the published results do not apply to it, and later downloads can give yet another model.
+
 The following PowerShell commands use the original CUDA build of PyTorch for the fit. Use a fresh output directory for each run.
 
 ```powershell
@@ -16,7 +20,7 @@ uv run --locked python -m paper_trading verify-model ../../artifacts/models/pre2
 ```
 
 - **Download** uses public Binance Vision archives without credentials. [spot_archive_inventory.csv](spot_archive_inventory.csv) records the original monthly coverage of 641 USDT pairs, including gaps and delistings. Daily bars determine historical membership through `quant.universe`. Hourly bars start in January 2022 for pairs needed by the reconstruction. Daily USD-M metrics start in September 2020 for BTC and December 2021 for ETH. All inputs end in December 2025.
-- The initial download makes tens of thousands of requests. Rerun after interruption to reuse completed per-symbol Parquet files and daily metrics ZIPs. Missing files and download failures stop the run. Use `--raw PATH` on both commands to choose a different cache than `data/raw/train`.
+- The initial download makes tens of thousands of requests. It fetches and checks the metrics first. Rerun after interruption to reuse completed per-symbol Parquet files and daily metrics ZIPs. Missing files and download failures stop the run. Use `--raw PATH` on both commands to choose a different cache than `data/raw/train`.
 - **Prepare** uses `quant.features` to build 13 spot ranks and 9 macro features lagged by 48 hours. It writes the verified sample to `data/processed/train.npz` (about 660 MiB). Use `--dataset PATH` on both `prepare` and `fit` to select another file. Preparation refuses to overwrite a dataset.
 - **Fit** uses CUDA device 0 by default. For CPU execution use `uv run --locked python -m train fit artifacts/models/pre2026-cpu --device cpu`. The original run used Python 3.14.4, NumPy 2.4.6, pandas 3.0.3, PyTorch 2.13.0+cu130 and cuDNN 92000 on an RTX 5050 Laptop GPU.
 - **Verify** checks the manifest, checkpoint digest, strict weight loading and a CPU forward pass. A fresh package contains its own manifest and checkpoint, the approved strategy and a reference performance file. Historical results are available only for an identical checkpoint digest. To select a verified package for a new backend session, set `PT_MODEL_PACKAGE` to its absolute directory before starting that session.

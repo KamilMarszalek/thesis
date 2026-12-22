@@ -52,8 +52,11 @@ def winsor_bounds_match(bounds: np.ndarray, original: list[float]) -> bool:
     return np.array_equal(bounds, original) or np.array_equal(bounds, linear)
 
 
-def verify(data: Dataset) -> dict:
-    """Compare every input window, clipped label, row key and batch with the original fit."""
+def verify(data: Dataset, allow_changed_metrics: bool = False) -> dict:
+    """Compare every input window, clipped label, row key and batch with the original fit.
+
+    Changed metrics alter only the input windows, so all other checks always apply.
+    """
     manifest = reference()
     expected = manifest["provenance"]
     n = len(data.rows)
@@ -91,10 +94,11 @@ def verify(data: Dataset) -> dict:
     }
     required = {**expected, "target_sha256": TARGET_HASH, "windows_sha256": WINDOW_HASH}
     for name, value in hashes.items():
-        if value != required[name]:
+        if value != required[name] and not (allow_changed_metrics and name == "windows_sha256"):
             raise ValueError(f"{name} mismatch: {value}, expected {required[name]}")
     return dict(
         **hashes,
+        original_inputs=hashes["windows_sha256"] == WINDOW_HASH,
         train_rows=n,
         winsor_bounds=data.bounds.tolist(),
         batch_seed=BATCH_SEED,

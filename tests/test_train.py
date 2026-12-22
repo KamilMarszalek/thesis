@@ -4,7 +4,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 import numpy as np
 import pandas as pd
@@ -14,8 +14,8 @@ import torch
 from quant.models.tcn import TCNRankNet
 from train import archives, recipe
 from train.__main__ import load, save
-from train.dataset import START, STOP, Dataset, delivery_weights, labels, windows
-from train.fit import export, optimize, ranknet
+from train.dataset import START, STOP, Dataset, delivery_weights, labels, prepare, windows
+from train.fit import export, fit, optimize, ranknet
 
 
 def test_inventory_includes_inactive_pairs_and_stops_before_2026():
@@ -145,6 +145,63 @@ def test_dataset_roundtrip_and_rejection_of_wrong_sample(tmp_path: Path):
         recipe.verify(restored)
 
 
+@pytest.fixture
+def verified_sample(monkeypatch) -> Dataset:
+    """One synthetic hour of 20 assets registered as the original training sample."""
+    data = Dataset(
+        values=np.ones((480, 22), dtype=np.float32),
+        windows=np.arange(480).reshape(20, 24),
+        targets=np.linspace(-0.002, 0.004, 20, dtype=np.float32),
+        rows=pd.DataFrame({"timestamp": [START] * 20, "symbol": list("ABCDEFGHIJKLMNOPQRST")}),
+        bounds=np.array([-0.002, 0.004]),
+    )
+    stamp = np.int64(START.value).tobytes()
+    keys = hashlib.sha256(stamp * 20 + "\x1f".join(data.rows.symbol).encode()).hexdigest()
+    plan = keys.encode()
+    for epoch in range(recipe.EPOCHS):
+        plan += b"E" + np.int64(epoch).tobytes() + b"B" + np.int64(1).tobytes()
+        plan += stamp + np.arange(20, dtype="<i8").tobytes()
+    expected = {
+        "train_rows": 20,
+        "winsor_bounds": [-0.002, 0.004],
+        "train_row_key_sha256": keys,
+        "plan_sha256": hashlib.sha256(plan).hexdigest(),
+    }
+    manifest = {**recipe.reference(), "provenance": expected}
+    monkeypatch.setattr(recipe, "reference", lambda: manifest)
+    for name, array in (("TARGET_HASH", data.targets), ("WINDOW_HASH", data.values)):
+        monkeypatch.setattr(recipe, name, hashlib.sha256(array.tobytes()).hexdigest())
+    return data
+
+
+def test_changed_metrics_flag_relaxes_only_the_input_windows(verified_sample: Dataset):
+    data = verified_sample
+    assert recipe.verify(data)["original_inputs"] is True
+    data.values[0, -2] = 2.0
+    with pytest.raises(ValueError, match="windows_sha256 mismatch"):
+        recipe.verify(data)
+    assert recipe.verify(data, allow_changed_metrics=True)["original_inputs"] is False
+    data.targets[0] = 0.0
+    with pytest.raises(ValueError, match="target_sha256 mismatch"):
+        recipe.verify(data, allow_changed_metrics=True)
+
+
+def test_fit_on_changed_metrics_is_opt_in_and_recorded(
+    tmp_path: Path, monkeypatch, verified_sample: Dataset
+):
+    model = TCNRankNet(sequence_length=24)
+    monkeypatch.setattr("train.fit.optimize", lambda data, device: (model, [0.0]))
+    verified_sample.values[0, -2] = 2.0
+    output = tmp_path / "package"
+    with pytest.raises(ValueError, match="windows_sha256 mismatch"):
+        fit(verified_sample, output, "cpu")
+    assert not output.exists()
+    fit(verified_sample, output, "cpu", allow_changed_metrics=True)
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert manifest["provenance"]["original_inputs"] is False
+    assert json.loads((output / "reference_performance.json").read_text())["available"] is False
+
+
 def test_different_weights_never_inherit_reference_returns(tmp_path: Path):
     model = TCNRankNet(sequence_length=24)
     export(model, tmp_path, {})
@@ -156,25 +213,83 @@ def test_different_weights_never_inherit_reference_returns(tmp_path: Path):
     model.load_state_dict(torch.load(checkpoint, weights_only=True))
 
 
-def test_download_resumes_from_completed_symbols_and_days(tmp_path: Path, monkeypatch):
-    monkeypatch.setattr(archives, "inventory", lambda: {"BTCUSDT": ["2022-01"]})
+def metrics_zip(stamp: str) -> bytes:
+    data = io.BytesIO()
+    with ZipFile(data, "w") as archive:
+        archive.writestr(ZipInfo("metrics.csv"), f"create_time,value\n{stamp},1\n")
+    return data.getvalue()
+
+
+ORIGINAL = metrics_zip("2022-01-01 00:00:00")
+REPUBLISHED = metrics_zip("2022-01-01 00:05:00")
+
+
+@pytest.fixture
+def one_metrics_day(monkeypatch):
+    digest = hashlib.sha256(ORIGINAL).hexdigest()
     monkeypatch.setattr(archives, "metric_days", lambda symbol: ["2022-01-01"])
+    monkeypatch.setattr(archives, "METRICS_HASH", dict.fromkeys(archives.METRICS, digest))
+
+
+@pytest.mark.usefixtures("one_metrics_day")
+def test_changed_metrics_archives_are_rejected_by_default(tmp_path: Path, capsys):
+    path = tmp_path / "BTCUSDT/BTCUSDT-metrics-2022-01-01.zip"
+    path.parent.mkdir()
+    path.write_bytes(ORIGINAL)
+    assert archives.metrics([tmp_path], "BTCUSDT").value.tolist() == [1]
+    path.write_bytes(REPUBLISHED)
+    with pytest.raises(ValueError, match="BTCUSDT metrics differ from the original"):
+        archives.metrics([tmp_path], "BTCUSDT")
+    changed = archives.metrics([tmp_path], "BTCUSDT", allow_changed=True)
+    assert changed.value.tolist() == [1]
+    assert "BTCUSDT metrics differ from the original" in capsys.readouterr().out
+    # The check precedes the spot reconstruction, whose inputs do not even exist here.
+    with pytest.raises(ValueError, match="BTCUSDT metrics differ from the original"):
+        prepare(tmp_path / "spot_1d", tmp_path / "spot_1h", [tmp_path])
+
+
+@pytest.mark.usefixtures("one_metrics_day")
+def test_download_rejects_republished_metrics_before_requesting_bars(tmp_path: Path, monkeypatch):
     calls = []
 
     def fetch(url):
         calls.append(url)
+        if "/klines/" in url:
+            raise ConnectionError(url)
+        return REPUBLISHED
+
+    monkeypatch.setattr(archives, "fetch", fetch)
+    with pytest.raises(ValueError, match="BTCUSDT metrics differ from the original"):
+        archives.download(tmp_path)
+    assert calls
+    assert all("/metrics/" in url for url in calls)
+    # With the flag the download moves on to the bars and keeps the cached archives.
+    monkeypatch.setattr(archives, "inventory", lambda: {"BTCUSDT": ["2022-01"]})
+    kept = tmp_path / "metrics/BTCUSDT/BTCUSDT-metrics-2022-01-01.zip"
+    kept.write_bytes(ORIGINAL)
+    with pytest.raises(ConnectionError, match="/klines/"):
+        archives.download(tmp_path, allow_changed_metrics=True)
+    assert kept.read_bytes() == ORIGINAL
+
+
+@pytest.mark.usefixtures("one_metrics_day")
+def test_download_resumes_from_completed_symbols_and_days(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(archives, "inventory", lambda: {"BTCUSDT": ["2022-01"]})
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if "metrics" in url:
+            return ORIGINAL
         data = io.BytesIO()
         with ZipFile(data, "w") as archive:
-            if "metrics" in url:
-                archive.writestr("metrics.csv", "create_time,value\n2022-01-01 00:00:00,1\n")
-            else:
-                start = 1640995200000
-                archive.writestr(
-                    "bars.csv",
-                    "".join(
-                        f"{start + i * 86400000},1,2,1,2,0,0,9000000,5,0,0,0\n" for i in range(100)
-                    ),
-                )
+            start = 1640995200000
+            archive.writestr(
+                "bars.csv",
+                "".join(
+                    f"{start + i * 86400000},1,2,1,2,0,0,9000000,5,0,0,0\n" for i in range(100)
+                ),
+            )
         return data.getvalue()
 
     monkeypatch.setattr(archives, "fetch", fetch)

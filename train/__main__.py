@@ -56,9 +56,15 @@ def main() -> None:
     train.add_argument("output", type=Path)
     train.add_argument("--dataset", type=Path, default=DATASET)
     train.add_argument("--device", choices=("cuda:0", "cpu"), default="cuda:0")
+    for command in (fetch, build, train):
+        command.add_argument(
+            "--allow-changed-metrics",
+            action="store_true",
+            help="Accept re-published Binance metrics and train a different model",
+        )
     args = parser.parse_args()
     if args.command == "download":
-        download(args.raw)
+        download(args.raw, args.allow_changed_metrics)
     elif args.command == "prepare":
         if args.dataset.exists():
             parser.error("Choose a new --dataset path")
@@ -66,13 +72,14 @@ def main() -> None:
             args.daily or args.raw / "spot_1d",
             args.hourly or args.raw / "spot_1h",
             args.metrics or [args.raw / "metrics"],
+            args.allow_changed_metrics,
         )
-        print(verify(data))
+        print(verify(data, args.allow_changed_metrics))
         save(data, args.dataset)
     else:
         from train.fit import fit
 
-        fit(load(args.dataset), args.output, args.device)
+        fit(load(args.dataset), args.output, args.device, args.allow_changed_metrics)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Fixed Binance Vision inventory and readers for the pre-2026 fit."""
 
 import csv
+import hashlib
 import io
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +20,11 @@ from quant.nat import not_nat
 END = pd.Timestamp("2026-01-01", tz="UTC")
 GRID_START = pd.Timestamp("2022-01-01", tz="UTC")
 METRICS = {"BTCUSDT": "2020-09-01", "ETHUSDT": "2021-12-01"}
+# SHA-256 over the original daily ZIPs in date order.
+METRICS_HASH = {
+    "BTCUSDT": "4b7a8f2ea3cd9d5dc84795dc335f4ad303f3634418d6a4b2fddeb21551ab4eb0",
+    "ETHUSDT": "1a70380359c6efada34c9f97e791e1022ab21cc1e74708105366f907669a7088",
+}
 VISION = "https://data.binance.vision/data"
 
 
@@ -71,14 +77,26 @@ def membership(directory: Path) -> pd.DataFrame:
     return members.loc[members.date >= GRID_START]
 
 
-def metrics(directories: list[Path], symbol: str) -> pd.DataFrame:
+def metrics(directories: list[Path], symbol: str, allow_changed: bool = False) -> pd.DataFrame:
     parts = []
+    digest = hashlib.sha256()
     for day in metric_days(symbol):
         name = f"{symbol}-metrics-{day}.zip"
         path = next((d / symbol / name for d in directories if (d / symbol / name).is_file()), None)
         if path is None:
             raise FileNotFoundError(name)
-        parts.append(pd.read_csv(csv_bytes(path.read_bytes())))
+        payload = path.read_bytes()
+        digest.update(payload)
+        parts.append(pd.read_csv(csv_bytes(payload)))
+    if digest.hexdigest() != METRICS_HASH[symbol]:
+        message = f"{symbol} metrics differ from the original training archives."
+        if not allow_changed:
+            raise ValueError(
+                f"{message} Binance has re-published these files since November 2026. "
+                "Use the original files, or --allow-changed-metrics to train a different model. "
+                "See train/README.md"
+            )
+        print(f"Warning: {message} The fit will not reproduce the deployed model.", flush=True)
     frame = pd.concat(parts, ignore_index=True)
     frame["create_time"] = pd.to_datetime(frame.create_time, utc=True).dt.as_unit("ns")
     frame = frame.loc[frame.create_time < END].drop_duplicates("create_time")
@@ -96,7 +114,7 @@ def fetch(url: str) -> bytes:
         return response.read()
 
 
-def download(root: Path) -> None:
+def download(root: Path, allow_changed_metrics: bool = False) -> None:
     months = inventory()
 
     def spot(symbol: str, interval: str) -> None:
@@ -127,6 +145,11 @@ def download(root: Path) -> None:
         temp.rename(path)
 
     with ThreadPoolExecutor(max_workers=8) as pool:
+        for symbol in METRICS:
+            (root / "metrics" / symbol).mkdir(parents=True, exist_ok=True)
+            print(f"Downloading {symbol} metrics", flush=True)
+            list(pool.map(metric, [(symbol, day) for day in metric_days(symbol)]))
+            metrics([root / "metrics"], symbol, allow_changed_metrics)
         for interval in ("1d", "1h"):
             (root / f"spot_{interval}").mkdir(parents=True, exist_ok=True)
             symbols = (
@@ -136,7 +159,3 @@ def download(root: Path) -> None:
             )
             print(f"Downloading {interval} bars for {len(symbols)} symbols", flush=True)
             list(pool.map(spot, symbols, repeat(interval)))
-        for symbol in METRICS:
-            (root / "metrics" / symbol).mkdir(parents=True, exist_ok=True)
-            print(f"Downloading {symbol} metrics", flush=True)
-            list(pool.map(metric, [(symbol, day) for day in metric_days(symbol)]))

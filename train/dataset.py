@@ -120,12 +120,17 @@ def windows(keys: pd.DataFrame, values: np.ndarray) -> np.ndarray:
     return result
 
 
-def prepare(daily: Path, hourly: Path, metric_dirs: list[Path]) -> Dataset:
+def prepare(
+    daily: Path, hourly: Path, metric_dirs: list[Path], allow_changed_metrics: bool = False
+) -> Dataset:
+    print("Checking the original metrics archives", flush=True)
+    macro = ft.macro_features(
+        *(metrics(metric_dirs, symbol, allow_changed_metrics) for symbol in METRICS)
+    )
     print("Building the daily universe and hourly spot ranks", flush=True)
     ranks, closes = spot_panel(membership(daily), hourly)
     keys = ranks[["timestamp", "symbol"]]
     print("Aligning lagged macro features and packing windows", flush=True)
-    macro = ft.macro_features(*(metrics(metric_dirs, symbol) for symbol in METRICS))
     lagged = macro.reindex(pd.DatetimeIndex(keys.timestamp) - ft.MACRO_LAG_HOURS * ft.HOUR)
     values = np.column_stack((ranks[ft.SPOT_CHANNELS], lagged)).astype("<f4")
     indices = windows(keys, values)
