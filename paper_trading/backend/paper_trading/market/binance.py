@@ -9,8 +9,8 @@ path that could place an order. It provides:
 * bounded retries with exponential backoff and jitter on timeouts, connection errors, HTTP 5xx,
   418 and 429 (honouring `Retry-After`);
 * pagination of klines and funding history by time;
-* schema validation of every row and removal of candles that have not closed yet
-  (close_time >= server time at fetch).
+* validation of every row: candles whose interval is not over yet are dropped, malformed candles
+  are skipped one by one and returned as `rejected` messages.
 """
 
 import io
@@ -205,8 +205,8 @@ class BinanceClient:
         start: pd.Timestamp,
         end: pd.Timestamp,
         server_now: pd.Timestamp | None = None,
-    ) -> pd.DataFrame:
-        """Closed candles with open_time in [start, end), paginated; index open_time (ms, UTC)."""
+    ) -> tuple[pd.DataFrame, list[str]]:
+        """Closed candles with open_time in [start, end), paginated; see `validate_klines`."""
         step = INTERVAL_MS[interval]
         path = "/api/v3/klines" if market == SPOT else "/fapi/v1/klines"
         limit = 1000 if market == SPOT else 1500
@@ -297,33 +297,51 @@ class BinanceClient:
 
 def validate_klines(
     rows: list[list[Any]], symbol: str, step_ms: int, server_now: pd.Timestamp | None = None
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, list[str]]:
+    """Return `(bars, rejected)`: valid closed candles by open_time (ms, UTC), skipped-row messages.
+
+    A trading halt can end a candle early (close_time before the end of its interval). Such a
+    candle is valid, as in the Binance Vision archives, once its nominal interval is over.
+    """
     frame = pd.DataFrame(rows, columns=KLINE_FIELDS) if rows else pd.DataFrame(columns=KLINE_FIELDS)
     if frame.empty:
         out = pd.DataFrame(columns=FLOAT_FIELDS, dtype=float)
         out.index = pd.DatetimeIndex([], tz="UTC", name="open_time").as_unit("ms")
-        return out
+        return out, []
     try:
         open_ms = frame.open_time.astype("int64")
         close_ms = frame.close_time.astype("int64")
         values = frame[FLOAT_FIELDS].astype(float)
     except (TypeError, ValueError) as error:
         raise SchemaError(f"klines {symbol}: {error}") from error
-    if ((close_ms - open_ms) != step_ms - 1).any():
-        raise SchemaError(f"klines {symbol}: close_time does not match the interval")
-    if (open_ms % step_ms != 0).any():
-        raise SchemaError(f"klines {symbol}: open_time off the interval grid")
+    prices = values[["open", "high", "low", "close"]].to_numpy()
+    reason = np.select(
+        [
+            open_ms % step_ms != 0,
+            (close_ms <= open_ms) | (close_ms >= open_ms + step_ms),
+            ~(np.isfinite(prices) & (prices > 0)).all(axis=1),
+        ],
+        [
+            "open_time off the interval grid",
+            "close_time outside the interval",
+            "non-positive or non-finite price",
+        ],
+        default="",
+    )
+    closed = np.ones(len(frame), dtype=bool)
     if server_now is not None:
         now_ms = int(pd.Timestamp(server_now).value // 1_000_000)
-        closed = close_ms < now_ms
-        values, open_ms = values[closed.to_numpy()], open_ms[closed.to_numpy()]
+        closed = (open_ms + step_ms <= now_ms).to_numpy()
+    rejected = [
+        f"{pd.Timestamp(stamp, unit='ms', tz='UTC').isoformat()} skipped: {why}"
+        for stamp, why in zip(open_ms[closed], reason[closed], strict=True)
+        if why
+    ]
+    keep = closed & (reason == "")
+    values, open_ms = values[keep], open_ms[keep]
     index = pd.to_datetime(open_ms.to_numpy(), unit="ms", utc=True).as_unit("ms")
     values.index = pd.DatetimeIndex(index, name="open_time")
-    values = values[~values.index.duplicated(keep="first")].sort_index()
-    prices = values[["open", "high", "low", "close"]].to_numpy()
-    if not np.isfinite(prices).all() or (prices <= 0).any():
-        raise SchemaError(f"klines {symbol}: non-positive or non-finite price")
-    return values
+    return values[~values.index.duplicated(keep="first")].sort_index(), rejected
 
 
 def validate_funding(rows: list[dict[str, Any]], symbol: str) -> pd.DataFrame:

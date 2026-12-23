@@ -3,8 +3,8 @@
 Archives (read-only research data) are complete until `archives.complete_until`; the live store
 continues from there. For every dataset the acquirer fetches only what is missing (from the last
 stored row, or from the archive end), drops candles that have not closed, deduplicates, and
-records gaps, conflicts and freshness. Nothing here decides what the strategy does with missing
-data: the strategy chain treats an absent bar exactly as the backtest does.
+records gaps, malformed candles, conflicts and freshness. Nothing here decides what the strategy
+does with missing data: the strategy chain treats an absent bar exactly as the backtest does.
 """
 
 import logging
@@ -29,7 +29,7 @@ DAY = not_nat(pd.Timedelta(days=1))
 DEFAULT_FUNDING_INTERVAL_HOURS = 8.0
 REGIME_SYMBOLS = ("BTCUSDT", "ETHUSDT")
 
-type Fetch = Callable[[], tuple[int, int]]  # returns (added rows, conflicts)
+type Fetch[R] = Callable[[], R]
 
 
 @dataclass
@@ -100,9 +100,7 @@ class DataAcquisition:
             start = max(start, floor)
         return start
 
-    def _run(
-        self, jobs: list[tuple[str, Fetch]]
-    ) -> list[tuple[str, tuple[int, int] | None, str | None]]:
+    def _run[R](self, jobs: list[tuple[str, Fetch[R]]]) -> list[tuple[str, R | None, str | None]]:
         results = []
         if not jobs:
             return results
@@ -127,17 +125,17 @@ class DataAcquisition:
         server_now = self.clock.now()
         report = DatasetReport(kind, "OK", symbols=len(symbols), expected_last=_iso(end - step))
 
-        def job(symbol: str) -> tuple[str, Fetch]:
-            def fetch() -> tuple[int, int]:
+        def job(symbol: str) -> tuple[str, Fetch[tuple[int, int, list[str]]]]:
+            def fetch() -> tuple[int, int, list[str]]:
                 start = self._start(kind, symbol, step, floor)
                 if start >= end:
-                    return 0, 0
-                bars = self.client.klines(
+                    return 0, 0, []
+                bars, rejected = self.client.klines(
                     market, symbol, interval, start, end, server_now=server_now
                 )
                 # The TREND pair clock must not backdate a daily response to request start.
                 received_at = self.clock.now() if kind == "spot_1d" else server_now
-                return self.store.append(kind, symbol, bars, received_at)
+                return *self.store.append(kind, symbol, bars, received_at), rejected
 
             return symbol, fetch
 
@@ -147,6 +145,7 @@ class DataAcquisition:
                 continue
             report.added_rows += result[0]
             report.conflicts += result[1]
+            report.errors += [f"{symbol}: {message}" for message in result[2]]
         expected = end - step
         lasts = []
         for symbol in symbols:
@@ -180,7 +179,7 @@ class DataAcquisition:
         server_now = self.clock.now()
         report = DatasetReport("funding", "OK", symbols=len(symbols), expected_last=_iso(end))
 
-        def job(symbol: str) -> tuple[str, Fetch]:
+        def job(symbol: str) -> tuple[str, Fetch[tuple[int, int]]]:
             def fetch() -> tuple[int, int]:
                 last = self.store.last("funding", symbol)
                 start = (
