@@ -32,12 +32,13 @@ class Response:
 class FakeBinance:
     """Serves hourly klines and funding from a deterministic series; scripted failures first."""
 
-    def __init__(self, hours=3000, now_ms=None, script=(), weight=10, unknown=()):
+    def __init__(self, hours=3000, now_ms=None, script=(), weight=10, unknown=(), bad_price=()):
         self.headers = {}
         self.calls = []
         self.script = list(script)
         self.weight = weight
         self.unknown = set(unknown)
+        self.bad_price = set(bad_price)  # (symbol, open_ms) served with a negative close
         self.now_ms = now_ms if now_ms is not None else T0 + hours * H + 10 * 60_000
         self.hours = hours
 
@@ -48,7 +49,7 @@ class FakeBinance:
             f"{price}",
             f"{price + 1}",
             f"{price - 1}",
-            f"{price + 0.5}",
+            "-1" if (symbol, open_ms) in self.bad_price else f"{price + 0.5}",
             "10",
             open_ms + H - 1,
             "1000",
@@ -137,7 +138,7 @@ def test_klines_paginate_and_drop_the_open_candle():
     fake = FakeBinance(hours=2500)
     client = client_for(fake)
     now = pd.Timestamp(fake.now_ms, unit="ms", tz="UTC")
-    bars = client.klines(
+    bars, rejected = client.klines(
         "perp",
         "AAAUSDT",
         "1h",
@@ -146,6 +147,7 @@ def test_klines_paginate_and_drop_the_open_candle():
         server_now=now,
     )
     kline_calls = [c for c in fake.calls if c[0].endswith("/klines")]
+    assert rejected == []
     assert len(kline_calls) == 2  # 1500 + 1000 rows (perp limit 1500)
     assert len(bars) == 2500 and bars.index.is_monotonic_increasing and bars.index.is_unique
     assert bars.index[-1] == now.floor("h") - pd.Timedelta(
@@ -214,16 +216,46 @@ def test_throttles_near_the_weight_budget():
     assert len(sleeps) == 1 and 0 < sleeps[0] <= 60.5 and client.stats.throttled_seconds > 0
 
 
-def test_kline_schema_validation():
-    good = FakeBinance().bar("X", T0)
-    with pytest.raises(SchemaError, match="close_time"):
-        validate_klines([good[:6] + [T0 + 5] + good[7:]], "X", H)
-    with pytest.raises(SchemaError, match="grid"):
-        validate_klines([[T0 + 1] + good[1:6] + [T0 + H] + good[7:]], "X", H)
-    with pytest.raises(SchemaError, match="price"):
-        validate_klines([good[:4] + ["-1"] + good[5:]], "X", H)
-    dup = validate_klines([good, good], "X", H)
-    assert len(dup) == 1
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        (lambda row: [row[0] + 1, *row[1:]], "open_time"),
+        (lambda row: [*row[:6], row[6] + 1, *row[7:]], "close_time"),
+        (lambda row: [*row[:6], row[0] - 1, *row[7:]], "close_time"),
+        (lambda row: [*row[:4], "-1", *row[5:]], "price"),
+        (lambda row: [*row[:4], "nan", *row[5:]], "price"),
+    ],
+)
+def test_malformed_kline_is_skipped_without_losing_its_neighbours(bad, reason):
+    rows = [FakeBinance().bar("X", T0 + i * H) for i in range(3)]
+    bars, rejected = validate_klines([rows[0], bad(rows[1]), rows[2]], "X", H)
+    assert list(bars.index.asi8) == [T0, T0 + 2 * H]
+    assert len(rejected) == 1 and reason in rejected[0] and "2026-11-01T01:00" in rejected[0]
+
+
+def test_candle_shortened_by_a_trading_halt_is_kept_once_its_hour_is_over():
+    """Binance ends the candle at the halt; the Vision archives behind the backtests keep it."""
+    row = FakeBinance().bar("X", T0)
+    row[6] = T0 + H // 2 - 1
+    during = pd.Timestamp(T0 + H - 1, unit="ms", tz="UTC")
+    bars, rejected = validate_klines([row], "X", H, server_now=during)
+    assert bars.empty and rejected == []
+    bars, rejected = validate_klines(
+        [row], "X", H, server_now=during + pd.Timedelta(milliseconds=1)
+    )
+    assert bars.close.tolist() == [float(row[4])] and rejected == []
+
+
+def test_duplicate_klines_are_collapsed():
+    row = FakeBinance().bar("X", T0)
+    bars, rejected = validate_klines([row, row], "X", H)
+    assert len(bars) == 1 and rejected == []
+
+
+def test_unparseable_klines_are_a_schema_error():
+    row = FakeBinance().bar("X", T0)
+    with pytest.raises(SchemaError, match="klines X"):
+        validate_klines([[*row[:4], "n/a", *row[5:]]], "X", H)
 
 
 def test_funding_history_and_vision_metrics():
@@ -281,9 +313,10 @@ def test_daily_receipt_follows_response_across_month_boundary(tmp_path):
     class DelayedDailyClient:
         def klines(self, market, symbol, interval, start, end, *, server_now):
             clock.advance("3s")
-            return pd.DataFrame(
+            bars = pd.DataFrame(
                 {"close": [2.0], "quote_volume": [1e6]}, index=pd.DatetimeIndex([start])
             )
+            return bars, []
 
     store = LiveStore(tmp_path)
     archives = ArchiveSources(complete_until="2026-11-30T00:00:00Z")
@@ -332,6 +365,28 @@ def test_acquisition_incremental_sync_and_quality(tmp_path):
     assert not LiveStore(tmp_path).has_metrics(
         "BTCUSDT", pd.Timestamp("2026-11-04")
     )  # never past an unpublished day
+
+
+def test_malformed_candle_does_not_block_its_symbol(tmp_path):
+    fake = FakeBinance(hours=5, bad_price={("AAAUSDT", T0 + 2 * H)})
+    clock = ManualClock(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC"))
+    archives = ArchiveSources(complete_until="2026-11-01T00:00:00Z")
+    store = LiveStore(tmp_path)
+    acq = DataAcquisition(client_for(fake), store, archives, clock)
+    end = clock.now().floor("h")
+    report = acq.sync_klines("spot_1h", ["AAAUSDT", "BBBUSDT"], end)
+    stored = store.read("spot_1h", "AAAUSDT")
+    assert stored is not None
+    assert list(stored.index.hour) == [0, 1, 3, 4]
+    assert report.complete == 2 and report.missing == []
+    assert report.status == "DEGRADED"
+    assert len(report.errors) == 1
+    assert "AAAUSDT" in report.errors[0] and "2026-11-01T02:00" in report.errors[0]
+    # The next cycle starts after the last stored candle, so the bad one is reported once.
+    fake.now_ms += H
+    clock.advance("1h")
+    later = acq.sync_klines("spot_1h", ["AAAUSDT", "BBBUSDT"], end + pd.Timedelta(hours=1))
+    assert later.status == "OK" and later.errors == [] and later.added_rows == 2
 
 
 def test_as_of_guard_refuses_reads_past_the_clock(world):
