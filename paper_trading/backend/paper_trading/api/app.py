@@ -4,6 +4,7 @@ Every endpoint is read-only (GET) except `PUT /api/v1/config/allocation` (TCN/TR
 split, effective from the next UTC day). No endpoint places orders or accepts exchange credentials.
 """
 
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
@@ -13,14 +14,15 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from paper_trading.api.queries import Reader
 from paper_trading.api.routers import config, performance, portfolio, ranking, system
+from paper_trading.runtime import Runtime
 from paper_trading.storage.db import iso
 
 API = "/api/v1"
 
 
-def build_app(runtime, manage_runtime=True):
+def build_app(runtime: Runtime, manage_runtime: bool = True) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(_app):
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         if manage_runtime:
             runtime.start()
         try:
@@ -43,12 +45,12 @@ def build_app(runtime, manage_runtime=True):
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=runtime.settings.allowed_hosts)
     reader = Reader(runtime)
 
-    @app.get("/health", tags=["system"])
-    def health():
+    @app.get("/health", response_model=None, tags=["system"])
+    def health() -> dict[str, str]:
         return {"status": "ok", "time": iso(reader.now()), "state": runtime.state()}
 
     @app.get("/ready", tags=["system"])
-    def ready():
+    def ready() -> JSONResponse:
         state = runtime.state()
         ok = state in ("READY", "RUNNING", "DEGRADED", "PAUSED")
         return JSONResponse(

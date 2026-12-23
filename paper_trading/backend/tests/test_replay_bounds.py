@@ -40,7 +40,8 @@ def test_invalid_replay_range_does_not_create_database(world, tmp_path, start_mi
         run_replay(
             world.settings,
             world.start + pd.Timedelta(minutes=start_minutes),
-            world.start + pd.Timedelta(minutes=end_minutes) if end_minutes is not None else pd.NaT,
+            # NaT is deliberate: a missing bound must be refused at run time.
+            world.start + pd.Timedelta(minutes=end_minutes) if end_minutes is not None else pd.NaT,  # ty: ignore[invalid-argument-type]
             db_path=path,
             score_override=world.scores,
         )

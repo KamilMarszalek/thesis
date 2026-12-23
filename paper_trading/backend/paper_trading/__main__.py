@@ -12,17 +12,18 @@ import argparse
 import json
 import logging
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 
-def _logging(level):
+def _logging(level: str) -> None:
     logging.basicConfig(
         level=getattr(logging, level.upper(), logging.INFO),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
 
 
-def cmd_serve(args):
+def cmd_serve(args: argparse.Namespace) -> None:
     import uvicorn
 
     from paper_trading.api.app import build_app
@@ -35,9 +36,7 @@ def cmd_serve(args):
     uvicorn.run(app, host=settings.host, port=settings.port, log_level=settings.log_level.lower())
 
 
-def cmd_replay(args):
-    import pandas as pd
-
+def cmd_replay(args: argparse.Namespace) -> None:
     from paper_trading.engine.replay import run_replay
     from paper_trading.settings import load_settings
 
@@ -58,8 +57,8 @@ def cmd_replay(args):
         )
     run_replay(
         settings,
-        pd.Timestamp(args.start, tz="UTC"),
-        pd.Timestamp(args.end, tz="UTC"),
+        args.start,
+        args.end,
         db_path=db,
         score_override=override,
         block_features=not args.strict,
@@ -68,7 +67,7 @@ def cmd_replay(args):
     print(f"Replay written to {db}")
 
 
-def cmd_verify_model(args):
+def cmd_verify_model(args: argparse.Namespace) -> None:
     from paper_trading.model.package import build_model, load_package
 
     package = load_package(args.package)
@@ -80,13 +79,13 @@ def cmd_verify_model(args):
     )
 
 
-def cmd_shared_code(_args):
+def cmd_shared_code(_args: argparse.Namespace) -> None:
     from paper_trading import shared_code
 
     print(json.dumps(shared_code.report(), indent=2))
 
 
-def cmd_openapi(args):
+def cmd_openapi(args: argparse.Namespace) -> None:
     from paper_trading.api.app import build_app
     from paper_trading.runtime import Runtime
     from paper_trading.settings import load_settings
@@ -97,7 +96,7 @@ def cmd_openapi(args):
     print(f"Wrote {args.out}")
 
 
-def cmd_parity(args):
+def cmd_parity(args: argparse.Namespace) -> None:
     from paper_trading.parity import run
 
     run(
@@ -108,7 +107,7 @@ def cmd_parity(args):
     )
 
 
-def cmd_live_check(args):
+def cmd_live_check(args: argparse.Namespace) -> None:
     from paper_trading.live_check import run
     from paper_trading.settings import load_settings
 
@@ -117,7 +116,7 @@ def cmd_live_check(args):
     run(db, args.out, settings)
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="paper_trading",
         description=__doc__,

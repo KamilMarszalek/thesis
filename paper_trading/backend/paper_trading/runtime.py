@@ -12,21 +12,25 @@ import os
 import threading
 import traceback
 from pathlib import Path
+from typing import Any, Self
 
 import pandas as pd
 
 from paper_trading import shared_code
-from paper_trading.clock import SystemClock
+from paper_trading.api.schemas import ModelInfo
+from paper_trading.clock import Clock, SystemClock
 from paper_trading.engine.orchestrator import DataNotReady, Orchestrator
 from paper_trading.engine.persistence import SESSION_MODEL_FIELDS, SessionStore
 from paper_trading.market.acquisition import DataAcquisition
 from paper_trading.market.binance import BinanceClient, BinanceError
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.market.store import LiveStore
-from paper_trading.model.package import load_package
+from paper_trading.model.package import ModelPackage, load_package
+from paper_trading.settings import Settings
 from paper_trading.storage.db import Database, dumps, iso
 from paper_trading.strategy import allocation
 from quant.features import MACRO_CHANNELS
+from quant.nat import not_nat
 
 log = logging.getLogger(__name__)
 MAX_CONSECUTIVE_FAILURES = 3
@@ -35,11 +39,11 @@ MAX_CONSECUTIVE_FAILURES = 3
 class WriterLock:
     """Exclusive lock file next to the database (one writer process per database)."""
 
-    def __init__(self, path):
+    def __init__(self, path: Path | str) -> None:
         self.path = Path(str(path) + ".lock")
         self.handle = None
 
-    def acquire(self):
+    def acquire(self) -> Self:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.handle = open(self.path, "a+")
         try:
@@ -60,7 +64,7 @@ class WriterLock:
             ) from error
         return self
 
-    def release(self):
+    def release(self) -> None:
         if self.handle:
             try:
                 if os.name == "nt":
@@ -74,7 +78,9 @@ class WriterLock:
 
 
 class Runtime:
-    def __init__(self, settings, clock=None, client=None):
+    def __init__(
+        self, settings: Settings, clock: Clock | None = None, client: BinanceClient | None = None
+    ) -> None:
         self.settings = settings
         self.clock = clock or SystemClock()
         self.live = settings.run_scheduler
@@ -93,7 +99,7 @@ class Runtime:
         self._reference = None
 
     # ------------------------------------------------------------------ read helpers
-    def state(self):
+    def state(self) -> str:
         if self.orchestrator is not None:
             return self.orchestrator.state
         if not self.live:
@@ -106,12 +112,12 @@ class Runtime:
             return row["state"] if row else self._state
         return self._state
 
-    def reason(self):
+    def reason(self) -> str | None:
         if self.orchestrator is not None:
             return self.orchestrator.reason
         return self._reason
 
-    def session_id(self):
+    def session_id(self) -> str | None:
         if self.orchestrator is not None and self.orchestrator.session is not None:
             return self.orchestrator.session.session_id
         try:
@@ -124,26 +130,26 @@ class Runtime:
                 return row["session_id"]
         return None
 
-    def clock_kind(self):
+    def clock_kind(self) -> str:
         return getattr(self.clock, "kind", "system")
 
-    def default_weights(self):
+    def default_weights(self) -> tuple[float, float]:
         pkg = self._package()
         return float(pkg.strategy["product"]["w_A"]), float(pkg.strategy["product"]["w_B"])
 
-    def allocations(self):
+    def allocations(self) -> list[allocation.Allocation]:
         sid = self.session_id()
         return allocation.history(self.read_db.connect(), sid) if sid else []
 
-    def weights(self, day=None):
+    def weights(self, day: pd.Timestamp | str | None = None) -> tuple[float, float]:
         """(w_A, w_B) in force on `day` (default: today, UTC)."""
         day = self.clock.now() if day is None else day
         return allocation.in_force(self.allocations(), day, self.default_weights())
 
-    def allocation_editable(self):
+    def allocation_editable(self) -> bool:
         return self.live and self.session_id() is not None
 
-    def set_allocation(self, tcn_share):
+    def set_allocation(self, tcn_share: float) -> tuple[str, float, float, bool]:
         """Schedule a new TCN/TREND split from the next UTC day (writer process only)."""
         if not self.live:
             raise PermissionError(
@@ -176,12 +182,12 @@ class Runtime:
         log.info("ALLOCATION %s", message)
         return day, w_a, w_b, changed
 
-    def _package(self):
+    def _package(self) -> ModelPackage:
         if self.package is None:
             self.package = load_package(self.settings.model_package)
         return self.package
 
-    def model_info(self):
+    def model_info(self) -> ModelInfo:
         from paper_trading.api import schemas as S
 
         pkg = self._package()
@@ -221,7 +227,7 @@ class Runtime:
             },
         )
 
-    def reference_summary(self):
+    def reference_summary(self) -> dict[str, Any]:
         if self._reference is None:
             path = self._package().root / "reference_performance.json"
             if path.is_file():
@@ -231,7 +237,7 @@ class Runtime:
         return self._reference
 
     # ------------------------------------------------------------------ live loop
-    def start(self):
+    def start(self) -> None:
         if not self.live:
             return
         self.lock = WriterLock(self.settings.db_path).acquire()
@@ -240,7 +246,7 @@ class Runtime:
         )
         self.thread.start()
 
-    def stop(self, timeout=30):
+    def stop(self, timeout: float = 30) -> None:
         self.stop_event.set()
         if self.thread:
             self.thread.join(timeout)
@@ -255,7 +261,7 @@ class Runtime:
         acquisition = DataAcquisition(client, store, settings.archives, self.clock)
         return Orchestrator(settings, self.clock, market, acquisition=acquisition, db=self.db)
 
-    def _run(self):
+    def _run(self) -> None:
         try:
             self.orchestrator = self.build_orchestrator()
             self.orchestrator.initialise()
@@ -275,7 +281,7 @@ class Runtime:
             except (DataNotReady, BinanceError, OSError) as error:
                 orch.set_state("WARMING_UP", f"waiting for history: {error}")
                 self.clock.sleep_until(
-                    self.clock.now() + pd.Timedelta(seconds=self.settings.data_retry_seconds),
+                    self._retry_at(),
                     self.stop_event,
                 )
             except Exception as error:
@@ -294,7 +300,9 @@ class Runtime:
             now = self.clock.now()
             if now < due:
                 orch.heartbeat(due)
-                self.clock.sleep_until(min(due, now + pd.Timedelta(seconds=60)), self.stop_event)
+                self.clock.sleep_until(
+                    min(due, not_nat(now + pd.Timedelta(seconds=60))), self.stop_event
+                )
                 continue
             late = now > orch.deadline(stamp)
             kind = "CATCH_UP" if late else "LIVE"
@@ -303,7 +311,7 @@ class Runtime:
             except (DataNotReady, BinanceError, OSError) as error:
                 orch.set_state("DEGRADED", f"data for {iso(stamp)} not ready: {error}")
                 self.clock.sleep_until(
-                    self.clock.now() + pd.Timedelta(seconds=self.settings.data_retry_seconds),
+                    self._retry_at(),
                     self.stop_event,
                 )
                 continue
@@ -323,10 +331,7 @@ class Runtime:
                         "DEGRADED", f"cycle {iso(stamp)} failed: {type(error).__name__}: {error}"
                     )
                 self.clock.sleep_until(
-                    self.clock.now()
-                    + pd.Timedelta(
-                        seconds=self.settings.data_retry_seconds * (2 ** min(failures, 4))
-                    ),
+                    self._retry_at(2 ** min(failures, 4)),
                     self.stop_event,
                 )
                 continue
@@ -346,7 +351,13 @@ class Runtime:
             else:
                 orch.set_state("RUNNING", f"cycle {iso(stamp)} completed ({result.get('reason')})")
 
-    def _record_failure(self, orch: Orchestrator, stamp, kind, error):
+    def _retry_at(self, factor: int = 1) -> pd.Timestamp:
+        delay = pd.Timedelta(seconds=self.settings.data_retry_seconds * factor)
+        return not_nat(self.clock.now() + delay)
+
+    def _record_failure(
+        self, orch: Orchestrator, stamp: pd.Timestamp, kind: str, error: Exception
+    ) -> None:
         log.exception("Cycle %s failed", stamp)
         try:
             with orch.db.transaction() as conn:

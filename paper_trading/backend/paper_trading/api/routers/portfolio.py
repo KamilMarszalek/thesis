@@ -4,15 +4,16 @@ import pandas as pd
 from fastapi import APIRouter, Query
 
 from paper_trading.api import schemas as S
-from paper_trading.api.queries import finite
+from paper_trading.api.queries import Reader, finite
+from paper_trading.runtime import Runtime
 from paper_trading.storage.db import iso
 
 
-def build_router(runtime, reader):
+def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
     router = APIRouter()
 
     @router.get("/portfolio", response_model=S.Envelope[S.PortfolioSummary], tags=["portfolio"])
-    def portfolio():
+    def portfolio() -> S.Envelope[S.PortfolioSummary]:
         session = reader.session()
         sid = session["session_id"] if session else None
         k0, cap_a, cap_b = reader.capital(session)
@@ -33,16 +34,16 @@ def build_router(runtime, reader):
             else None
         )
         days = (
-            reader.db.one(
-                "SELECT COUNT(*) AS n FROM equity_daily WHERE session_id = ? AND final = 1", (sid,)
-            )["n"]
+            reader.db.count(
+                "SELECT COUNT(*) FROM equity_daily WHERE session_id = ? AND final = 1", (sid,)
+            )
             if sid
             else 0
         )
         cumulative = eq["cumulative"] if eq else 0.0
         today = None
         provisional = False
-        if led:
+        if session and led:
             since = (
                 (pd.Timestamp(eq["day"]) + pd.Timedelta(days=1))
                 if eq
@@ -93,14 +94,14 @@ def build_router(runtime, reader):
     @router.get(
         "/portfolio/positions", response_model=S.Envelope[list[S.PositionRow]], tags=["portfolio"]
     )
-    def positions():
+    def positions() -> S.Envelope[list[S.PositionRow]]:
         session = reader.session()
         sid = session["session_id"] if session else None
         _, rows = reader.positions_rows(sid, session) if sid else (None, [])
         return S.Envelope(meta=reader.meta(), data=rows)
 
     @router.get("/portfolio/target", response_model=S.Envelope[S.Target], tags=["portfolio"])
-    def target():
+    def target() -> S.Envelope[S.Target]:
         session = reader.session()
         sid = session["session_id"] if session else None
         _, cap_a, _ = reader.capital(session)
@@ -148,7 +149,7 @@ def build_router(runtime, reader):
         return S.Envelope(meta=reader.meta(), data=S.Target(row_stamp=row_stamp, rows=rows))
 
     @router.get("/portfolio/exposure", response_model=S.Envelope[S.Exposure], tags=["portfolio"])
-    def exposure(hours: int = Query(24 * 14, ge=1, le=24 * 400)):
+    def exposure(hours: int = Query(24 * 14, ge=1, le=24 * 400)) -> S.Envelope[S.Exposure]:
         session = reader.session()
         sid = session["session_id"] if session else None
         rows = (
@@ -187,7 +188,7 @@ def build_router(runtime, reader):
         symbol: str | None = None,
         limit: int = Query(100, ge=1, le=1000),
         offset: int = Query(0, ge=0),
-    ):
+    ) -> S.Envelope[S.Page[S.OrderRow]]:
         session = reader.session()
         sid = session["session_id"] if session else None
         where, params = ["session_id = ?"], [sid]
@@ -198,15 +199,15 @@ def build_router(runtime, reader):
             where.append("symbol = ?")
             params.append(symbol.upper())
         clause = " AND ".join(where)
-        total = reader.db.one(f"SELECT COUNT(*) AS n FROM orders WHERE {clause}", tuple(params))[
-            "n"
-        ]
+        total = reader.db.count(f"SELECT COUNT(*) FROM orders WHERE {clause}", tuple(params))
         rows = reader.db.query(
             f"SELECT * FROM orders WHERE {clause}"
             f" ORDER BY row_stamp DESC, ABS(requested_notional) DESC LIMIT ? OFFSET ?",
             (*params, limit, offset),
         )
-        items = [S.OrderRow(**{k: r.get(k) for k in S.OrderRow.model_fields}) for r in rows]
+        items = [
+            S.OrderRow.model_validate({k: r.get(k) for k in S.OrderRow.model_fields}) for r in rows
+        ]
         return S.Envelope(
             meta=reader.meta(), data=S.Page(items=items, total=total, limit=limit, offset=offset)
         )
@@ -216,7 +217,7 @@ def build_router(runtime, reader):
         symbol: str | None = None,
         limit: int = Query(100, ge=1, le=1000),
         offset: int = Query(0, ge=0),
-    ):
+    ) -> S.Envelope[S.Page[S.TradeRow]]:
         session = reader.session()
         sid = session["session_id"] if session else None
         where, params = ["session_id = ?"], [sid]
@@ -224,14 +225,14 @@ def build_router(runtime, reader):
             where.append("symbol = ?")
             params.append(symbol.upper())
         clause = " AND ".join(where)
-        total = reader.db.one(f"SELECT COUNT(*) AS n FROM trades WHERE {clause}", tuple(params))[
-            "n"
-        ]
+        total = reader.db.count(f"SELECT COUNT(*) FROM trades WHERE {clause}", tuple(params))
         rows = reader.db.query(
             f"SELECT * FROM trades WHERE {clause} ORDER BY stamp DESC, ABS(notional) DESC LIMIT ? OFFSET ?",
             (*params, limit, offset),
         )
-        items = [S.TradeRow(**{k: r.get(k) for k in S.TradeRow.model_fields}) for r in rows]
+        items = [
+            S.TradeRow.model_validate({k: r.get(k) for k in S.TradeRow.model_fields}) for r in rows
+        ]
         return S.Envelope(
             meta=reader.meta(), data=S.Page(items=items, total=total, limit=limit, offset=offset)
         )

@@ -41,21 +41,21 @@ SIGNAL_COLUMNS = [
 class HourTable:
     """Hourly `[timestamp x symbol]` table grown append-only one hour at a time."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.first = None
         self.columns = {}
         self.data = np.full((0, 0), np.nan)
         self.rows = 0
         self._frame = None
 
-    def _ensure(self, rows, cols):
+    def _ensure(self, rows: int, cols: int) -> None:
         r, c = self.data.shape
         if rows > r or cols > c:
             grown = np.full((max(rows, 2 * r, 64), max(cols, c + 32)), np.nan)
             grown[:r, :c] = self.data
             self.data = grown
 
-    def put(self, stamp, values):
+    def put(self, stamp: pd.Timestamp, values: pd.Series) -> None:
         stamp = not_nat(pd.Timestamp(stamp))
         if self.first is None:
             self.first = stamp
@@ -70,7 +70,7 @@ class HourTable:
         self.rows = max(self.rows, row + 1)
         self._frame = None
 
-    def frame(self):
+    def frame(self) -> pd.DataFrame:
         if self._frame is None:
             names = list(self.columns)
             grid = (
@@ -94,26 +94,26 @@ class StampDecision:
     reason: str
 
 
-def _empty_rows():
+def _empty_rows() -> pd.DataFrame:
     return pd.DataFrame(
         columns=SIGNAL_COLUMNS, index=pd.Index([], dtype=object, name="symbol"), dtype=float
     )
 
 
-def _at(targets, stamp):
+def _at(targets: TargetWeights, stamp: pd.Timestamp) -> pd.Series:
     if not len(targets.weights):
         return pd.Series(dtype=float)
     return targets.weights.xs(stamp, level="timestamp")
 
 
 class SignalEngine:
-    def __init__(self, anchor, start):
+    def __init__(self, anchor: pd.Timestamp, start: pd.Timestamp) -> None:
         self.anchor = not_nat(pd.Timestamp(anchor))
         self.start = not_nat(pd.Timestamp(start))
         self.scores = HourTable()
         self.anchors = HourTable()
 
-    def add_scores(self, stamp, frame):
+    def add_scores(self, stamp: pd.Timestamp, frame: pd.DataFrame) -> None:
         """Record ready model scores and weekly momentum ranks for one hour."""
         stamp = not_nat(pd.Timestamp(stamp))
         if stamp < self.anchor:
@@ -126,11 +126,11 @@ class SignalEngine:
             stamp, pd.Series(frame.return_168h_rank.to_numpy(dtype=float), index=symbols)
         )
 
-    def scored(self, stamp):
+    def scored(self, stamp: pd.Timestamp) -> bool:
         table = self.scores.frame()
         return stamp in table.index and bool(table.loc[stamp].notna().any())
 
-    def decide(self, origin, closes):
+    def decide(self, origin: pd.Timestamp, closes: pd.DataFrame) -> StampDecision:
         """Finalize origin `origin` at `origin + 2h` given perp closes at `origin` and `origin + 1h`."""
         origin = not_nat(pd.Timestamp(origin))
         if not self.scored(origin):
@@ -172,13 +172,13 @@ class SignalEngine:
 class PortfolioEngine:
     """Stores finalized blended signal targets and computes the 12-tranche desired book per bar."""
 
-    def __init__(self, anchor):
+    def __init__(self, anchor: pd.Timestamp) -> None:
         self.anchor = not_nat(pd.Timestamp(anchor))
         self.signals = {}  # origin -> Series of non-zero blended weights
         self.columns = []
         self._targets = None
 
-    def add(self, origin, weights):
+    def add(self, origin: pd.Timestamp, weights: pd.Series) -> None:
         origin = not_nat(pd.Timestamp(origin))
         if origin < self.anchor:
             raise ValueError(f"Target origin {origin} precedes the session anchor {self.anchor}")
@@ -188,7 +188,7 @@ class PortfolioEngine:
             self.columns = sorted(set(self.columns) | set(weights.index))
             self._targets = None
 
-    def targets(self):
+    def targets(self) -> pd.Series:
         if self._targets is None:
             parts = [
                 pd.Series(
@@ -210,7 +210,7 @@ class PortfolioEngine:
             )
         return self._targets
 
-    def target_row(self, row):
+    def target_row(self, row: pd.Timestamp) -> pd.Series:
         """Desired weights for book row `row` (mean of finalized origins `row - 13h .. row - 2h`)."""
         row = not_nat(pd.Timestamp(row))
         if row < self.anchor:

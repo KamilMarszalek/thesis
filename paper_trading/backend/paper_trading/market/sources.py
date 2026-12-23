@@ -13,10 +13,14 @@ tests the data layer itself enforces that nothing later than "now" can be observ
 
 import io
 import zipfile
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
+
+from paper_trading.settings import ArchiveSources
+from quant.nat import not_nat
 
 METRIC_FIELDS = [
     "create_time",
@@ -35,7 +39,7 @@ class FutureReadError(RuntimeError):
 
 
 @lru_cache(maxsize=4096)
-def _read_metric_zip(path):
+def _read_metric_zip(path: str) -> pd.DataFrame:
     with zipfile.ZipFile(io.BytesIO(Path(path).read_bytes())) as archive:
         return pd.read_csv(archive.open(archive.namelist()[0]))
 
@@ -43,37 +47,44 @@ def _read_metric_zip(path):
 class DirectoryMarketData:
     """Archives plus an optional live store, with an optional as-of guard."""
 
-    def __init__(self, archives, live_dir=None, as_of=None):
+    def __init__(
+        self,
+        archives: ArchiveSources,
+        live_dir: Path | str | None = None,
+        as_of: Callable[[], pd.Timestamp] | None = None,
+    ) -> None:
         self.archives = archives
         self.live_dir = Path(live_dir) if live_dir else None
         self.as_of = as_of  # callable returning the latest observable instant, or None
 
-    def _with_live(self, archive_dirs, kind):
+    def _with_live(self, archive_dirs: list[str], kind: str) -> list[Path]:
         dirs = [Path(d) for d in archive_dirs]
         if self.live_dir is not None:
             dirs.append(self.live_dir / kind)
         return dirs
 
-    def guard(self, end):
+    def guard(self, end: pd.Timestamp) -> None:
         if self.as_of is not None and pd.Timestamp(end) > self.as_of():
             raise FutureReadError(f"read until {end} after as-of {self.as_of()}")
 
-    def daily_dirs(self):
+    def daily_dirs(self) -> list[Path]:
         return self._with_live(self.archives.spot_1d, "spot_1d")
 
-    def spot_hourly_dirs(self):
+    def spot_hourly_dirs(self) -> list[Path]:
         return self._with_live(self.archives.spot_1h, "spot_1h")
 
-    def perp_hourly_dirs(self):
+    def perp_hourly_dirs(self) -> list[Path]:
         return self._with_live(self.archives.perp_1h, "perp_1h")
 
-    def funding_dirs(self):
+    def funding_dirs(self) -> list[Path]:
         return self._with_live(self.archives.funding, "funding")
 
-    def metrics_snapshots(self, symbol, start, end):
+    def metrics_snapshots(
+        self, symbol: str, start: pd.Timestamp, end: pd.Timestamp
+    ) -> pd.DataFrame | None:
         """Raw 5-minute Binance metrics snapshots with create_time in [start, end)."""
         self.guard(end)
-        start, end = pd.Timestamp(start), pd.Timestamp(end)
+        start, end = not_nat(pd.Timestamp(start)), not_nat(pd.Timestamp(end))
         parts = []
         covered = set()
         directories = [Path(d) for d in self.archives.metrics]
@@ -95,7 +106,7 @@ class DirectoryMarketData:
         return frame.loc[(stamps >= start) & (stamps < end)].reset_index(drop=True)
 
 
-def metrics_hourly(snapshots):
+def metrics_hourly(snapshots: pd.DataFrame) -> pd.DataFrame:
     """Hourly last-valid projection of 5-minute metrics snapshots (TCN_L24 regime producer).
 
     Hour label h holds, per column, the last non-missing value among snapshots with create_time

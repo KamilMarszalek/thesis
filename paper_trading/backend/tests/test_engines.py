@@ -204,16 +204,16 @@ def test_trend_run_ending_one_month_after_its_start(tmp_path):
 
     world = make_world(tmp_path, start="2026-03-01", hours=24 * 31 + 2, n=30)
     daily = TrendEngine.load(
-        [Path(world.settings.archives.spot_1d[0])], pd.Timestamp("2026-04-01", tz="UTC")
+        [Path(world.settings.archives.spot_1d[0])], not_nat(pd.Timestamp("2026-04-01", tz="UTC"))
     )
     engine = TrendEngine("2025-01-01")
-    start = pd.Timestamp("2026-03-01", tz="UTC")
-    month = engine.run(daily, start, pd.Timestamp("2026-04-01", tz="UTC"))
+    start = not_nat(pd.Timestamp("2026-03-01", tz="UTC"))
+    month = engine.run(daily, start, not_nat(pd.Timestamp("2026-04-01", tz="UTC")))
     assert len(month.daily) == 31 and month.daily.index[-1] == pd.Timestamp("2026-03-31", tz="UTC")
     shorter = engine.run(
         daily.loc[daily.date < pd.Timestamp("2026-03-20", tz="UTC")],
         start,
-        pd.Timestamp("2026-03-20", tz="UTC"),
+        not_nat(pd.Timestamp("2026-03-20", tz="UTC")),
     )
     np.testing.assert_array_equal(
         shorter.daily.net.to_numpy(), month.daily.net.iloc[:19].to_numpy()

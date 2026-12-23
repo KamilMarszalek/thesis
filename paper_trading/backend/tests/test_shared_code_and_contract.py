@@ -6,10 +6,11 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.model.architectures import TorchRankingModel, build
 from paper_trading.model.contract import ModelContractError, check_scores
 from paper_trading.model.package import build_model, load_package
-from paper_trading.settings import Settings
+from paper_trading.settings import ArchiveSources, Settings
 from paper_trading.strategy.config import shared_constants, verify_strategy
 from paper_trading.strategy.features import FeaturePipeline
 
@@ -190,7 +191,9 @@ def test_feature_pipeline_refuses_unknown_features(package_path, tmp_path):
     _edit(path, features=["return_1h_rank", "moon_phase"])
     package = load_package(path)
     with pytest.raises(ModelContractError, match="moon_phase"):
-        FeaturePipeline(market=None, manifest=package.manifest)
+        FeaturePipeline(market=DirectoryMarketData(ArchiveSources()), manifest=package.manifest)
     _edit(path, feature_pipeline__version="2.0")
     with pytest.raises(ModelContractError, match="pipeline"):
-        FeaturePipeline(market=None, manifest=load_package(path).manifest)
+        FeaturePipeline(
+            market=DirectoryMarketData(ArchiveSources()), manifest=load_package(path).manifest
+        )

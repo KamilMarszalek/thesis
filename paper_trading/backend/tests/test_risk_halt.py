@@ -149,9 +149,9 @@ def test_resumed_replay_matches_uninterrupted_halt(world, halted_session, tmp_pa
     assert resumed.portfolio.target_row(stamp).abs().sum() > 0
     assert resumed.portfolio.target_row(stamp + 12 * HOUR).abs().sum() == 0
     assert (
-        resumed.db.one(
-            "SELECT COUNT(*) n FROM signals WHERE stamp>=? AND applied=1", (iso(stamp - HOUR),)
-        )["n"]
+        resumed.db.count(
+            "SELECT COUNT(*) FROM signals WHERE stamp>=? AND applied=1", (iso(stamp - HOUR),)
+        )
         == 0
     )
     for sql in ("SELECT * FROM ledger ORDER BY stamp", "SELECT * FROM trades ORDER BY trade_id"):

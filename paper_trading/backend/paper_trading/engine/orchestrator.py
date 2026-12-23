@@ -19,23 +19,29 @@ in-memory engines from SQLite so memory and storage never diverge.
 
 import json
 import logging
+import sqlite3
 import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
 from paper_trading import shared_code
+from paper_trading.clock import Clock
 from paper_trading.engine.orders import build_book_records, build_pending_records
 from paper_trading.engine.persistence import SESSION_MODEL_FIELDS, SessionStore
+from paper_trading.market.acquisition import DataAcquisition, DatasetReport
 from paper_trading.market.reader import MarketReader
+from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.model.package import build_model, load_package
+from paper_trading.settings import Settings
 from paper_trading.storage.db import Database, iso
 from paper_trading.strategy import allocation
 from paper_trading.strategy.book import PaperBook
 from paper_trading.strategy.config import verify_strategy
-from paper_trading.strategy.features import FeaturePipeline
+from paper_trading.strategy.features import FeatureBatch, FeaturePipeline
 from paper_trading.strategy.prediction import SCORE, PredictionEngine
 from paper_trading.strategy.signals import PortfolioEngine, SignalEngine, StampDecision
 from paper_trading.strategy.trend import TrendEngine
@@ -64,21 +70,21 @@ class SessionInfo:
     initial_capital: float
 
 
-def floor_hour(ts) -> pd.Timestamp:
+def floor_hour(ts: pd.Timestamp | str) -> pd.Timestamp:
     return not_nat(pd.Timestamp(ts)).tz_convert("UTC").floor("h")
 
 
 class Orchestrator:
     def __init__(
         self,
-        settings,
-        clock,
-        market,
-        acquisition=None,
-        db=None,
-        score_override=None,
-        block_features=False,
-    ):
+        settings: Settings,
+        clock: Clock,
+        market: DirectoryMarketData,
+        acquisition: DataAcquisition | None = None,
+        db: Database | None = None,
+        score_override: pd.DataFrame | None = None,
+        block_features: bool = False,
+    ) -> None:
         self.settings = settings
         self.clock = clock
         self.market = market
@@ -102,7 +108,7 @@ class Orchestrator:
         return self.session
 
     # ================================================================== start-up
-    def initialise(self):
+    def initialise(self) -> SessionInfo:
         """Verify code and model package, open database, resume or create a session."""
         self.db.migrate()
         self.code_report = shared_code.report()
@@ -134,7 +140,7 @@ class Orchestrator:
             )
         return session
 
-    def _check_identity(self, row):
+    def _check_identity(self, row: dict[str, Any]) -> None:
         identity = self.package.identity
         mismatch = {k: (row[k], identity[k]) for k in SESSION_MODEL_FIELDS if row[k] != identity[k]}
         if mismatch:
@@ -149,7 +155,7 @@ class Orchestrator:
                 "Start a new session (new var dir or PT_SESSION_ID)."
             )
 
-    def _session_info(self, row) -> SessionInfo:
+    def _session_info(self, row: dict[str, Any]) -> SessionInfo:
         return SessionInfo(
             row["session_id"],
             not_nat(pd.Timestamp(row["start_hour"])),
@@ -209,7 +215,7 @@ class Orchestrator:
             session_id, start, anchor, trend_start, float(self.settings.initial_capital)
         )
 
-    def _restore(self):
+    def _restore(self) -> None:
         """Rebuild in-memory engines from persisted SQLite rows (identical order and arithmetic)."""
         scores, blended, book_state, app_state = self.store.load_restoration(
             self.current.session_id
@@ -217,12 +223,12 @@ class Orchestrator:
         self.signals = SignalEngine(self.current.anchor, self.current.start)
         for stamp, part in scores.groupby("stamp", sort=True):
             self.signals.add_scores(
-                pd.Timestamp(stamp), part[["symbol", SCORE, "return_168h_rank"]]
+                not_nat(pd.Timestamp(str(stamp))), part[["symbol", SCORE, "return_168h_rank"]]
             )
         self.portfolio = PortfolioEngine(self.current.anchor)
         for stamp, part in blended.groupby("stamp", sort=True):
             self.portfolio.add(
-                pd.Timestamp(stamp),
+                not_nat(pd.Timestamp(str(stamp))),
                 pd.Series(part.weight.to_numpy(dtype=float), index=part.symbol.to_numpy()),
             )
         self.book = PaperBook.from_state(book_state) if book_state else PaperBook()
@@ -235,7 +241,7 @@ class Orchestrator:
         )
 
     # ================================================================== state + events
-    def set_state(self, state, reason=None):
+    def set_state(self, state: str, reason: str | None = None) -> None:
         assert state in STATES
         with self.lock:
             changed = state != self.state
@@ -252,7 +258,15 @@ class Orchestrator:
             )
             self._event(level, "STATE", f"{state}: {reason or ''}")
 
-    def _event(self, level, kind, message, data=None, session_id=None, conn=None):
+    def _event(
+        self,
+        level: str,
+        kind: str,
+        message: str,
+        data: dict[str, Any] | None = None,
+        session_id: str | None = None,
+        conn: sqlite3.Connection | None = None,
+    ) -> None:
         sid = session_id or (self.session.session_id if self.session else None)
         now = self.clock.now()
         if conn is not None:
@@ -264,7 +278,7 @@ class Orchestrator:
             "%s %s", kind, message
         )
 
-    def heartbeat(self, next_cycle_at=None):
+    def heartbeat(self, next_cycle_at: pd.Timestamp | None = None) -> None:
         if self.session is None:
             return
         with self.db.transaction() as conn:
@@ -273,7 +287,9 @@ class Orchestrator:
             )
 
     # ================================================================== data
-    def ensure_data(self, stamp, require=True, *, start_stamp=None):
+    def ensure_data(
+        self, stamp: pd.Timestamp, require: bool = True, *, start_stamp: pd.Timestamp | None = None
+    ) -> list[DatasetReport]:
         """Fetch live market data required for cycle `stamp` and record data-quality reports."""
         if self.acquisition is None:
             return []
@@ -301,7 +317,7 @@ class Orchestrator:
         )
         reports.append(
             acq.sync_metrics(
-                pd.Timestamp(self.settings.archives.complete_until).floor("D"),
+                not_nat(pd.Timestamp(self.settings.archives.complete_until)).floor("D"),
                 (stamp - DAY).floor("D"),
             )
         )
@@ -320,21 +336,21 @@ class Orchestrator:
                 raise DataNotReady(f"perp 1h complete for {perp.complete}/{perp.symbols} symbols")
         return reports
 
-    def _daily_symbols(self, acq):
+    def _daily_symbols(self, acq: DataAcquisition) -> set[str]:
         names = set()
         for d in self.settings.archives.spot_1d:
             names |= {p.stem for p in Path(d).glob("*USDT.parquet")}
         listed = acq.exchange_symbols("spot")
         return (names | listed) & listed
 
-    def _held_symbols(self):
+    def _held_symbols(self) -> list[str]:
         return [s for s, q in zip(self.book.symbols, self.book.quantity, strict=True) if abs(q) > 0]
 
-    def _target_symbols(self):
+    def _target_symbols(self) -> list[str]:
         return list(self.portfolio.columns)
 
     # ================================================================== features + warm-up
-    def scores_for(self, hours):
+    def scores_for(self, hours: pd.DatetimeIndex) -> tuple[pd.DataFrame, FeatureBatch | None]:
         """Return `(scored_df, feature_batch)` for `hours` (model inference or parity override)."""
         hours = pd.DatetimeIndex(hours)
         if self.score_override is not None:
@@ -348,7 +364,7 @@ class Orchestrator:
         batch = self._features(hours)
         return self.prediction.score(batch), batch
 
-    def _features(self, hours):
+    def _features(self, hours: pd.DatetimeIndex) -> FeatureBatch:
         if not self.block_features or len(hours) != 1:
             return self.pipeline.build(hours)
         day = hours[0].floor("D")
@@ -364,7 +380,7 @@ class Orchestrator:
         ranks = batch.ranks.loc[batch.ranks.timestamp.isin(hours)]
         return type(batch)(hours, origins, x, ranks, dict(batch.stats, block=str(day.date())))
 
-    def warm_up(self):
+    def warm_up(self) -> None:
         """Score the 73 pre-session hours required to initialize 72-hour signal persistence."""
         start, anchor = self.current.start, self.current.anchor
         if (
@@ -403,7 +419,14 @@ class Orchestrator:
         self._event("INFO", "WARMUP_DONE", f"Warm-up scored {len(hours)} hours from {anchor}")
         self.set_state("READY", "warm-up complete; first decision at the first cycle")
 
-    def _record_scores(self, conn, stamp, scored, batch, origin):
+    def _record_scores(
+        self,
+        conn: sqlite3.Connection,
+        stamp: pd.Timestamp,
+        scored: pd.DataFrame,
+        batch: FeatureBatch | None,
+        origin: str,
+    ) -> None:
         origins_df = (
             batch.origins.loc[batch.origins.timestamp == stamp] if batch is not None else None
         )
@@ -419,16 +442,23 @@ class Orchestrator:
         )
 
     # ================================================================== hourly cycle
-    def next_stamp(self):
+    def next_stamp(self) -> pd.Timestamp:
         return self.current.start if self.book.last_stamp is None else self.book.last_stamp + HOUR
 
-    def due_at(self, stamp):
-        return stamp + HOUR + pd.Timedelta(seconds=self.settings.cycle_grace_seconds)
+    def due_at(self, stamp: pd.Timestamp) -> pd.Timestamp:
+        return not_nat(stamp + HOUR + pd.Timedelta(seconds=self.settings.cycle_grace_seconds))
 
-    def deadline(self, stamp):
-        return stamp + HOUR + pd.Timedelta(minutes=self.settings.execution_deadline_minutes)
+    def deadline(self, stamp: pd.Timestamp) -> pd.Timestamp:
+        return not_nat(
+            stamp + HOUR + pd.Timedelta(minutes=self.settings.execution_deadline_minutes)
+        )
 
-    def run_cycle(self, stamp, kind="LIVE", data_reports=None):
+    def run_cycle(
+        self,
+        stamp: pd.Timestamp,
+        kind: str = "LIVE",
+        data_reports: list[DatasetReport] | None = None,
+    ) -> dict[str, Any]:
         """Execute one hourly cycle atomically; on error, roll back and rebuild engines from SQLite."""
         try:
             return self._run_cycle(stamp, kind, data_reports)
@@ -437,7 +467,9 @@ class Orchestrator:
                 self._restore()
             raise
 
-    def _run_cycle(self, stamp, kind, data_reports):
+    def _run_cycle(
+        self, stamp: pd.Timestamp, kind: str, data_reports: list[DatasetReport] | None
+    ) -> dict[str, Any]:
         stamp = floor_hour(stamp)
         sid = self.current.session_id
         cycle_id = f"{sid}:{iso(stamp)}"
@@ -573,12 +605,12 @@ class Orchestrator:
             "timings": timings,
         }
 
-    def weights_on(self, conn, when):
+    def weights_on(self, conn: sqlite3.Connection, when: pd.Timestamp) -> tuple[float, float]:
         """Return `(w_A, w_B)` in force on the UTC day of `when`."""
         rows = allocation.history(conn, self.current.session_id)
         return allocation.in_force(rows, when, (self.strategy.w_a, self.strategy.w_b))
 
-    def _close_day(self, conn, day):
+    def _close_day(self, conn: sqlite3.Connection, day: pd.Timestamp) -> dict[str, Any]:
         """Close UTC `day`: update TREND sleeve, combine product equity, and check risk halt."""
         sid = self.current.session_id
         b_net = None
@@ -635,5 +667,5 @@ class Orchestrator:
         }
 
 
-def _jsonable(stats):
+def _jsonable(stats: dict[str, Any]) -> dict[str, Any]:
     return json.loads(json.dumps(stats, default=str))

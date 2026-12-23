@@ -10,7 +10,9 @@ models. They must never be presented as trained models.
 
 import json
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import torch
 
@@ -19,16 +21,16 @@ from paper_trading.model.package import file_sha256
 
 
 def create_synthetic_package(
-    root,
+    root: Path | str,
     *,
-    architecture="mlp_ranker",
-    sequence_length=None,
-    features=None,
-    config=None,
-    seed=0,
-    strategy_from=None,
-    model_id=None,
-):
+    architecture: str = "mlp_ranker",
+    sequence_length: int | None = None,
+    features: Sequence[str] | None = None,
+    config: dict[str, Any] | None = None,
+    seed: int = 0,
+    strategy_from: Path | str | None = None,
+    model_id: str | None = None,
+) -> Path:
     from paper_trading.strategy import (
         features as pipeline,  # local import: avoids a cycle at module import
     )

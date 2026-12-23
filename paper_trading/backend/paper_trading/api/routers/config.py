@@ -5,14 +5,16 @@ from typing import Annotated
 from fastapi import APIRouter, Body, HTTPException
 
 from paper_trading.api import schemas as S
+from paper_trading.api.queries import Reader
+from paper_trading.runtime import Runtime
 from paper_trading.storage.db import iso
 from paper_trading.strategy import allocation
 
 
-def build_router(runtime, reader):
+def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
     router = APIRouter()
 
-    def allocation_view():
+    def allocation_view() -> S.AllocationConfig:
         rows = runtime.allocations()
         default = runtime.default_weights()
         now = reader.now()
@@ -54,7 +56,7 @@ def build_router(runtime, reader):
     @router.get(
         "/config/allocation", response_model=S.Envelope[S.AllocationConfig], tags=["configuration"]
     )
-    def get_allocation():
+    def get_allocation() -> S.Envelope[S.AllocationConfig]:
         return S.Envelope(meta=reader.meta(), data=allocation_view())
 
     @router.put(
@@ -68,7 +70,9 @@ def build_router(runtime, reader):
             422: {"description": "share outside [0, 1]"},
         },
     )
-    def put_allocation(update: Annotated[S.AllocationUpdate, Body()]):
+    def put_allocation(
+        update: Annotated[S.AllocationUpdate, Body()],
+    ) -> S.Envelope[S.AllocationConfig]:
         """Set the capital split between the TCN sleeve and the TREND sleeve from the next UTC day.
 
         `tcn_share` in [0, 1]; TREND gets the rest. Setting the split already in force cancels a

@@ -305,7 +305,9 @@ def test_replay_resumes_an_interrupted_database(world, tmp_path):
         once.db.frame(LEDGER).drop(columns="session_id"),
     )
     pd.testing.assert_frame_equal(a, b, check_exact=True)
-    restored = resumed.db.one("SELECT at FROM events WHERE kind = 'SESSION_RESTORED'")["at"]
+    event = resumed.db.one("SELECT at FROM events WHERE kind = 'SESSION_RESTORED'")
+    assert event is not None
+    restored = event["at"]
     assert (
         restored
         == (world.start + pd.Timedelta(hours=20, seconds=90)).strftime("%Y-%m-%dT%H:%M:%S") + "Z"

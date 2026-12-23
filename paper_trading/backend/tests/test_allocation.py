@@ -9,6 +9,7 @@ from paper_trading.clock import ReplayClock
 from paper_trading.runtime import Runtime
 from paper_trading.strategy import allocation
 
+from quant.nat import not_nat
 from tests.conftest import make_orchestrator, run_hours
 from tests.synthetic import make_world
 
@@ -39,9 +40,9 @@ def test_split_validation():
     for bad in (-0.01, 1.01, float("nan")):
         with pytest.raises(ValueError):
             allocation.split(bad)
-    assert allocation.next_day(pd.Timestamp("2026-12-06 23:59:59", tz="UTC")) == pd.Timestamp(
-        "2026-12-07", tz="UTC"
-    )
+    assert allocation.next_day(
+        not_nat(pd.Timestamp("2026-12-06 23:59:59", tz="UTC"))
+    ) == pd.Timestamp("2026-12-07", tz="UTC")
 
 
 def test_change_applies_from_the_next_utc_day(world100, tmp_path):

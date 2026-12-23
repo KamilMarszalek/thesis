@@ -19,11 +19,17 @@ import random
 import threading
 import time
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 import pandas as pd
 import requests
+
+from paper_trading.clock import Clock
+from paper_trading.settings import BinanceSettings
+from quant.nat import not_nat
 
 log = logging.getLogger(__name__)
 
@@ -76,7 +82,13 @@ class CallStats:
 
 
 class BinanceClient:
-    def __init__(self, settings, session=None, clock=None, sleep=time.sleep):
+    def __init__(
+        self,
+        settings: BinanceSettings,
+        session: requests.Session | None = None,
+        clock: Clock | None = None,
+        sleep: Callable[[float], object] = time.sleep,
+    ) -> None:
         self.s = settings
         self.session = session or requests.Session()
         self.session.headers["User-Agent"] = settings.user_agent
@@ -87,10 +99,10 @@ class BinanceClient:
         self._minute = {SPOT: None, PERP: None}
 
     # ------------------------------------------------------------------ transport
-    def _base(self, market):
+    def _base(self, market: str) -> str:
         return self.s.spot_base if market == SPOT else self.s.futures_base
 
-    def _throttle(self, market, weight):
+    def _throttle(self, market: str, weight: int) -> None:
         budget = WEIGHT_LIMIT[market] * self.s.weight_budget_fraction
         now = time.time()
         minute = int(now // 60)
@@ -111,7 +123,14 @@ class BinanceClient:
             self._minute[market] = int(time.time() // 60)
             self.stats.last_weight[market] = 0
 
-    def get(self, market, path, params=None, weight=1, base=None):
+    def get(
+        self,
+        market: str,
+        path: str,
+        params: dict[str, str | int] | None = None,
+        weight: int = 1,
+        base: str | None = None,
+    ) -> requests.Response:
         url = (base or self._base(market)) + path
         attempt = 0
         while True:
@@ -155,11 +174,12 @@ class BinanceClient:
             self.sleep(delay)
 
     # ------------------------------------------------------------------ endpoints
-    def server_time(self, market=SPOT):
+    def server_time(self, market: str = SPOT) -> pd.Timestamp:
         path = "/api/v3/time" if market == SPOT else "/fapi/v1/time"
-        return pd.Timestamp(self.get(market, path).json()["serverTime"], unit="ms", tz="UTC")
+        server_ms = self.get(market, path).json()["serverTime"]
+        return not_nat(pd.Timestamp(server_ms, unit="ms", tz="UTC"))
 
-    def exchange_symbols(self, market):
+    def exchange_symbols(self, market: str) -> list[str]:
         """Symbols currently TRADING with quote USDT (spot) or USDT-margined perpetuals."""
         if market == SPOT:
             data = self.get(SPOT, "/api/v3/exchangeInfo", {"permissions": "SPOT"}, weight=20).json()
@@ -177,7 +197,15 @@ class BinanceClient:
             and s.get("status") == "TRADING"
         )
 
-    def klines(self, market, symbol, interval, start, end, server_now=None):
+    def klines(
+        self,
+        market: str,
+        symbol: str,
+        interval: str,
+        start: pd.Timestamp,
+        end: pd.Timestamp,
+        server_now: pd.Timestamp | None = None,
+    ) -> pd.DataFrame:
         """Closed candles with open_time in [start, end), paginated; index open_time (ms, UTC)."""
         step = INTERVAL_MS[interval]
         path = "/api/v3/klines" if market == SPOT else "/fapi/v1/klines"
@@ -208,7 +236,7 @@ class BinanceClient:
                 break
         return validate_klines(rows, symbol, step, server_now)
 
-    def funding_history(self, symbol, start, end):
+    def funding_history(self, symbol: str, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
         """Settled funding events with calc_time in [start, end): index calc_time; last_funding_rate."""
         cursor = int(pd.Timestamp(start).value // 1_000_000)
         stop = int(pd.Timestamp(end).value // 1_000_000)
@@ -229,7 +257,7 @@ class BinanceClient:
                 break
         return validate_funding(rows, symbol)
 
-    def funding_intervals(self):
+    def funding_intervals(self) -> dict[str, float]:
         """Symbols whose funding interval differs from the default (Binance `fundingInfo`)."""
         data = self.get(PERP, "/fapi/v1/fundingInfo", weight=1).json()
         return {
@@ -238,9 +266,11 @@ class BinanceClient:
             if "fundingIntervalHours" in row
         }
 
-    def vision_metrics(self, symbol, day):
+    def vision_metrics(
+        self, symbol: str, day: pd.Timestamp | str
+    ) -> tuple[bytes, pd.DataFrame] | None:
         """Binance Vision daily 5-minute metrics archive for `day`, or None if not published yet."""
-        day = pd.Timestamp(day)
+        day = not_nat(pd.Timestamp(day))
         url = f"{self.s.vision_base}/data/futures/um/daily/metrics/{symbol}/{symbol}-metrics-{day:%Y-%m-%d}.zip"
         attempt = 0
         while True:
@@ -265,7 +295,9 @@ class BinanceClient:
             self.sleep(self.s.backoff_seconds * 2 ** (attempt - 1))
 
 
-def validate_klines(rows, symbol, step_ms, server_now=None):
+def validate_klines(
+    rows: list[list[Any]], symbol: str, step_ms: int, server_now: pd.Timestamp | None = None
+) -> pd.DataFrame:
     frame = pd.DataFrame(rows, columns=KLINE_FIELDS) if rows else pd.DataFrame(columns=KLINE_FIELDS)
     if frame.empty:
         out = pd.DataFrame(columns=FLOAT_FIELDS, dtype=float)
@@ -294,7 +326,7 @@ def validate_klines(rows, symbol, step_ms, server_now=None):
     return values
 
 
-def validate_funding(rows, symbol):
+def validate_funding(rows: list[dict[str, Any]], symbol: str) -> pd.DataFrame:
     if not rows:
         out = pd.DataFrame(
             {

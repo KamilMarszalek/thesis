@@ -11,8 +11,8 @@ from quant.nat import not_nat
 HOUR = not_nat(pd.Timedelta(hours=1))
 
 
-def utc(value):
-    stamp = pd.Timestamp(value)
+def utc(value: pd.Timestamp | str) -> pd.Timestamp:
+    stamp = not_nat(pd.Timestamp(value))
     return stamp.tz_localize("UTC") if stamp.tzinfo is None else stamp.tz_convert("UTC")
 
 
@@ -29,10 +29,10 @@ class SystemClock:
 
     kind = "system"
 
-    def now(self):
+    def now(self) -> pd.Timestamp:
         return pd.Timestamp.now(tz="UTC")
 
-    def sleep_until(self, when, stop=None):
+    def sleep_until(self, when: pd.Timestamp, stop: threading.Event | None = None) -> bool:
         while True:
             remaining = (utc(when) - self.now()).total_seconds()
             if remaining <= 0:
@@ -49,23 +49,23 @@ class ManualClock:
 
     kind = "manual"
 
-    def __init__(self, start):
+    def __init__(self, start: pd.Timestamp | str) -> None:
         self._now = utc(start)
         self._lock = threading.Lock()
 
-    def now(self):
+    def now(self) -> pd.Timestamp:
         with self._lock:
             return self._now
 
-    def set(self, when):
+    def set(self, when: pd.Timestamp | str) -> None:
         with self._lock:
             self._now = utc(when)
 
-    def advance(self, delta):
+    def advance(self, delta: pd.Timedelta | str) -> None:
         with self._lock:
-            self._now = self._now + pd.Timedelta(delta)
+            self._now = not_nat(self._now + pd.Timedelta(delta))
 
-    def sleep_until(self, when, stop=None):
+    def sleep_until(self, when: pd.Timestamp, stop: threading.Event | None = None) -> bool:
         if stop is not None and stop.is_set():
             return False
         with self._lock:

@@ -11,14 +11,14 @@ import numpy as np
 import pandas as pd
 
 from paper_trading.storage.db import iso
-from paper_trading.strategy.book import EPSILON
+from paper_trading.strategy.book import EPSILON, StepResult
 from quant.nat import not_nat
 from quant.no_trade_band import NO_TRADE_BAND_K, band_gap
 
 HOUR = not_nat(pd.Timedelta(hours=1))
 
 
-def num_or_none(value):
+def num_or_none(value: float | None) -> float | None:
     """Return finite float, or None for None / NaN / inf."""
     if value is None:
         return None
@@ -40,7 +40,9 @@ class BookRecords:
     funding: list[dict[str, Any]]
 
 
-def classify_order_status(tradable, gap, fill, blocked):
+def classify_order_status(
+    tradable: bool | np.bool_, gap: float, fill: float, blocked: float
+) -> str:
     """Derive discretionary order execution status for one symbol."""
     if not tradable:
         return "BLOCKED"
@@ -51,7 +53,15 @@ def classify_order_status(tradable, gap, fill, blocked):
     return "PARTIAL"
 
 
-def build_book_records(session_id, stamp, step, capital, cost_rate, started_at, now):
+def build_book_records(
+    session_id: str,
+    stamp: pd.Timestamp,
+    step: StepResult,
+    capital: float,
+    cost_rate: float,
+    started_at: pd.Timestamp,
+    now: pd.Timestamp,
+) -> BookRecords:
     """Build ledger, position, order, trade, and funding rows for a completed book step."""
     stamp_iso = iso(stamp)
     started_iso = iso(started_at)
@@ -192,16 +202,16 @@ def build_book_records(session_id, stamp, step, capital, cost_rate, started_at, 
 
 
 def build_pending_records(
-    session_id,
-    row_stamp,
-    desired,
-    step,
-    capital,
-    now,
+    session_id: str,
+    row_stamp: pd.Timestamp,
+    desired: pd.Series,
+    step: StepResult,
+    capital: float,
+    now: pd.Timestamp,
     *,
-    vol_multipliers=None,
-    band_k=NO_TRADE_BAND_K,
-):
+    vol_multipliers: pd.Series | None = None,
+    band_k: float = NO_TRADE_BAND_K,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Build next-hour `PENDING` order rows (band-adjusted) and target weight rows at current marks."""
     row_iso = iso(row_stamp)
     now_iso = iso(now)

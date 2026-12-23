@@ -13,6 +13,8 @@ from paper_trading.market.binance import BinanceClient, BinanceError, SchemaErro
 from paper_trading.market.store import LiveStore
 from paper_trading.settings import ArchiveSources, BinanceSettings
 
+from quant.nat import not_nat
+
 H = 3_600_000
 T0 = int(pd.Timestamp("2026-11-01", tz="UTC").value // 1_000_000)
 
@@ -254,7 +256,7 @@ def _bars(start, n, shift=0.0):
 
 def test_store_is_append_only_and_counts_conflicts(tmp_path):
     store = LiveStore(tmp_path)
-    now = pd.Timestamp("2026-11-02", tz="UTC")
+    now = not_nat(pd.Timestamp("2026-11-02", tz="UTC"))
     assert store.append("perp_1h", "AAAUSDT", _bars("2026-11-01", 5), now) == (5, 0)
     assert store.append("perp_1h", "AAAUSDT", _bars("2026-11-01", 5), now) == (
         0,
@@ -268,6 +270,7 @@ def test_store_is_append_only_and_counts_conflicts(tmp_path):
         2,
     )  # 2 new rows; 2 overlapping rows differ: kept as first received
     frame = store.read("perp_1h", "AAAUSDT")
+    assert frame is not None
     assert len(frame) == 7 and frame.close.iloc[3] == 3.0 and frame.index.is_monotonic_increasing
     assert "received_at" in frame and not list(tmp_path.rglob("*.tmp"))
     assert store.last("perp_1h", "AAAUSDT") == pd.Timestamp("2026-11-01 06:00", tz="UTC")
@@ -275,11 +278,11 @@ def test_store_is_append_only_and_counts_conflicts(tmp_path):
 
 # ---------------------------------------------------------------------- acquisition
 def test_daily_receipt_follows_response_across_month_boundary(tmp_path):
-    end = pd.Timestamp("2026-12-01", tz="UTC")
+    end = not_nat(pd.Timestamp("2026-12-01", tz="UTC"))
     clock = ManualClock(end)
 
-    class DelayedDailyClient:
-        def klines(self, market, symbol, interval, start, end, *, server_now):
+    class DelayedDailyClient(BinanceClient):
+        def klines(self, market, symbol, interval, start, end, server_now=None):
             clock.advance("3s")
             return pd.DataFrame(
                 {"close": [2.0], "quote_volume": [1e6]}, index=pd.DatetimeIndex([start])
@@ -287,7 +290,7 @@ def test_daily_receipt_follows_response_across_month_boundary(tmp_path):
 
     store = LiveStore(tmp_path)
     archives = ArchiveSources(complete_until="2026-11-30T00:00:00Z")
-    acq = DataAcquisition(DelayedDailyClient(), store, archives, clock)
+    acq = DataAcquisition(DelayedDailyClient(BinanceSettings()), store, archives, clock)
     report = acq.sync_klines("spot_1d", ["XDOWNUSDT"], end)
     assert report.added_rows == 1
     bars = store.read("spot_1d", "XDOWNUSDT")
@@ -297,7 +300,7 @@ def test_daily_receipt_follows_response_across_month_boundary(tmp_path):
 
 def test_acquisition_incremental_sync_and_quality(tmp_path):
     fake = FakeBinance(hours=48, unknown={"BADUSDT"})
-    clock = ManualClock(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC"))
+    clock = ManualClock(not_nat(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC")))
     archives = ArchiveSources(
         spot_1d=[],
         spot_1h=[],
@@ -314,23 +317,25 @@ def test_acquisition_incremental_sync_and_quality(tmp_path):
     assert again.added_rows == 0 and again.status == "OK"
     bad = acq.sync_klines("perp_1h", ["AAAUSDT", "BADUSDT"], end)
     assert bad.status == "DEGRADED" and bad.missing == ["BADUSDT"] and bad.errors
-    late = acq.sync_klines("perp_1h", ["AAAUSDT"], end + pd.Timedelta(hours=2))
+    late = acq.sync_klines("perp_1h", ["AAAUSDT"], not_nat(end + pd.Timedelta(hours=2)))
     assert late.status == "STALE" and late.missing == ["AAAUSDT"]
     funding = acq.sync_funding(
-        ["AAAUSDT", "BBBUSDT"], clock.now(), floor=pd.Timestamp("2026-11-01", tz="UTC")
+        ["AAAUSDT", "BBBUSDT"], clock.now(), floor=not_nat(pd.Timestamp("2026-11-01", tz="UTC"))
     )
     assert funding.status == "OK" and funding.added_rows == 2 * 7  # settlements at 0, 8, ..., 48 h
     stored = LiveStore(tmp_path).read("funding", "BBBUSDT")
+    default = LiveStore(tmp_path).read("funding", "AAAUSDT")
+    assert stored is not None and default is not None
     assert (stored.funding_interval_hours == 4.0).all()  # from fundingInfo; default 8 h otherwise
-    assert (LiveStore(tmp_path).read("funding", "AAAUSDT").funding_interval_hours == 8.0).all()
+    assert (default.funding_interval_hours == 8.0).all()
     metrics = acq.sync_metrics(
-        pd.Timestamp("2026-11-01", tz="UTC"), pd.Timestamp("2026-11-04", tz="UTC")
+        not_nat(pd.Timestamp("2026-11-01", tz="UTC")), not_nat(pd.Timestamp("2026-11-04", tz="UTC"))
     )
     assert metrics.status == "STALE" or metrics.status == "DEGRADED"
     assert any(m.endswith("2026-11-03") for m in metrics.missing)
-    assert LiveStore(tmp_path).has_metrics("BTCUSDT", pd.Timestamp("2026-11-02"))
+    assert LiveStore(tmp_path).has_metrics("BTCUSDT", not_nat(pd.Timestamp("2026-11-02")))
     assert not LiveStore(tmp_path).has_metrics(
-        "BTCUSDT", pd.Timestamp("2026-11-04")
+        "BTCUSDT", not_nat(pd.Timestamp("2026-11-04"))
     )  # never past an unpublished day
 
 

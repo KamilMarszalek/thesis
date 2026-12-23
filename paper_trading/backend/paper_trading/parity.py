@@ -16,13 +16,17 @@ import json
 import platform
 import sys
 import time
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from types import ModuleType
+from typing import Any, TypedDict
 
 import numpy as np
 import pandas as pd
+from numpy.typing import ArrayLike
 
+from paper_trading.storage.db import Database
 from quant.nat import not_nat
 
 
@@ -76,7 +80,7 @@ LEDGER_COLUMNS = [
 COUNT_COLUMNS = ["longs", "shorts", "forced_exits", "filled_orders", "blocked_orders"]
 
 
-def _reference():
+def _reference() -> ModuleType:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from tests import reference
 
@@ -85,7 +89,7 @@ def _reference():
     return reference
 
 
-def _max(a, b):
+def _max(a: ArrayLike, b: ArrayLike) -> tuple[float, int]:
     a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
     both = np.isfinite(a) & np.isfinite(b)
     nan_mismatch = int((np.isfinite(a) != np.isfinite(b)).sum())
@@ -93,7 +97,7 @@ def _max(a, b):
 
 
 # ---------------------------------------------------------------------- P1 + P2 (sampled days)
-def stage_p1_p2(ref, days=SAMPLE_DAYS):
+def stage_p1_p2(ref: ModuleType, days: Sequence[str] = SAMPLE_DAYS) -> dict[str, dict[str, Any]]:
     from paper_trading.market.sources import DirectoryMarketData
     from paper_trading.model.package import build_model, load_package
     from paper_trading.settings import Settings
@@ -202,7 +206,15 @@ class EngineRun:
     ledger: pd.DataFrame  # index timestamp
 
 
-def run_engines(scored, prices, observations, start, end, *, spot_closes=None):
+def run_engines(
+    scored: pd.DataFrame,
+    prices: pd.DataFrame,
+    observations: Mapping[str, pd.DataFrame],
+    start: pd.Timestamp,
+    end: pd.Timestamp,
+    *,
+    spot_closes: pd.DataFrame | None = None,
+) -> EngineRun:
     """The application's engines driven as the orchestrator drives them, one hour at a time.
 
     Cycle u books row u, adds the scores of u and finalizes origin u - 1 with the closes of
@@ -215,7 +227,7 @@ def run_engines(scored, prices, observations, start, end, *, spot_closes=None):
     from quant.funding import ObservedFunding
     from quant.no_trade_band import spot_vol_multipliers
 
-    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    start, end = not_nat(pd.Timestamp(start)), not_nat(pd.Timestamp(end))
     anchor = start - WARMUP
     signals, portfolio, book = SignalEngine(anchor, start), PortfolioEngine(anchor), PaperBook()
     events = ObservedFunding(observations)
@@ -249,6 +261,7 @@ def run_engines(scored, prices, observations, start, end, *, spot_closes=None):
             names = list(signals.scores.frame().columns)
             decision = signals.decide(origin, prices.reindex(index=[origin, stamp], columns=names))
             portfolio.add(origin, decision.weights)
+            assert decision.rows is not None  # `decide` always returns a (possibly empty) frame
             part = decision.rows.loc[
                 decision.rows.weight.fillna(0.0) != 0, ["tcn_weight", "momentum_weight", "weight"]
             ]
@@ -270,7 +283,7 @@ def run_engines(scored, prices, observations, start, end, *, spot_closes=None):
     return EngineRun(blended, desired_rows, pd.DataFrame(rows).set_index("timestamp"))
 
 
-def compare_blended(mine, theirs):
+def compare_blended(mine: pd.DataFrame, theirs: pd.DataFrame) -> dict[str, Any]:
     """Keys and weight columns of two blended frames over the origins both have finalized."""
     last = min(mine.timestamp.max(), theirs.timestamp.max()) if len(mine) and len(theirs) else None
     if last is not None:
@@ -310,7 +323,9 @@ def compare_blended(mine, theirs):
     )
 
 
-def compare_ledgers(mine, theirs, columns=None):
+def compare_ledgers(
+    mine: pd.DataFrame, theirs: pd.DataFrame, columns: Sequence[str] | None = None
+) -> dict[str, dict[str, Any]]:
     columns = [c for c in (columns or theirs.columns) if c in mine.columns]
     out = {}
     for column in columns:
@@ -326,19 +341,21 @@ def compare_ledgers(mine, theirs, columns=None):
     return out
 
 
-def _passes(columns, tolerance):
+def _passes(columns: dict[str, dict[str, Any]], tolerance: float) -> bool:
     return all(v["max_abs"] <= tolerance and v["nan_mismatch"] == 0 for v in columns.values())
 
 
 # ---------------------------------------------------------------------- P3 + P4 (full period, hour by hour)
-def _session_bounds(start, end):
+def _session_bounds(
+    start: pd.Timestamp, end: pd.Timestamp
+) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
     """Calendar-month sessions covering [start, end); each is replayed as its own growing fold."""
     inner = [t for t in pd.date_range(start, end, freq="MS") if start < t < end]
     edges = [start, *inner, end]
     return list(zip(edges[:-1], edges[1:], strict=True))
 
 
-def _merge_signals(parts):
+def _merge_signals(parts: list[dict[str, Any]]) -> dict[str, Any]:
     columns = {
         c: dict(
             max_abs=max(p["columns"][c]["max_abs"] for p in parts),
@@ -357,7 +374,7 @@ def _merge_signals(parts):
     )
 
 
-def _merge_ledgers(parts):
+def _merge_ledgers(parts: list[dict[str, dict[str, Any]]]) -> dict[str, dict[str, Any]]:
     return {
         c: dict(
             max_abs=max(p[c]["max_abs"] for p in parts),
@@ -369,7 +386,9 @@ def _merge_ledgers(parts):
     }
 
 
-def stage_p3_p4(ref, start=None, end=None):
+def stage_p3_p4(
+    ref: ModuleType, start: pd.Timestamp | None = None, end: pd.Timestamp | None = None
+) -> dict[str, dict[str, Any]]:
     """Every calendar month of [start, end) as its own session, engines hour by hour vs the batch.
 
     A live session recomputes persistence over its whole table every hour (quadratic in the session
@@ -465,7 +484,9 @@ def stage_p3_p4(ref, start=None, end=None):
     }
 
 
-def _versus_v1(ref, engines, start, end):
+def _versus_v1(
+    ref: ModuleType, engines: EngineRun, start: pd.Timestamp, end: pd.Timestamp
+) -> dict[str, Any]:
     """Historical V1 execution-study archive comparison (reported for reference)."""
     blended = ref.v1("blended")
     blended = blended[(blended.timestamp >= start) & (blended.timestamp < end)].rename(
@@ -496,13 +517,13 @@ def _versus_v1(ref, engines, start, end):
 
 
 # ---------------------------------------------------------------------- P5 (application replays)
-def _db(path):
-    from paper_trading.storage.db import Database
-
+def _db(path: Path | str) -> Database:
     return Database(path, readonly=True)
 
 
-def stage_p5(ref, archive_db=None, model_db=None):
+def stage_p5(
+    ref: ModuleType, archive_db: Path | str | None = None, model_db: Path | str | None = None
+) -> dict[str, dict[str, Any]]:
     from tests import batch_reference
 
     out = {}
@@ -511,6 +532,8 @@ def stage_p5(ref, archive_db=None, model_db=None):
             continue
         db = _db(path)
         session = db.one("SELECT * FROM sessions")
+        if session is None:
+            raise RuntimeError(f"No session in {path}")
         start = pd.Timestamp(session["start_hour"])
         ledger = db.frame("SELECT * FROM ledger ORDER BY stamp")
         ledger.index = pd.to_datetime(ledger.stamp, utc=True)
@@ -580,7 +603,7 @@ def stage_p5(ref, archive_db=None, model_db=None):
 
 
 # ---------------------------------------------------------------------- P6 + P7
-def stage_p6_p7(ref):
+def stage_p6_p7(ref: ModuleType) -> dict[str, dict[str, Any]]:
     from paper_trading.settings import Settings
     from paper_trading.strategy.trend import TrendEngine
     from quant import metrics as qmetrics
@@ -623,7 +646,12 @@ def stage_p6_p7(ref):
     }
 
 
-def run(stages, out, archive_db=None, model_db=None):
+def run(
+    stages: Sequence[str],
+    out: Path | str,
+    archive_db: Path | str | None = None,
+    model_db: Path | str | None = None,
+) -> dict[str, Any]:
     from paper_trading import shared_code
 
     ref = _reference()

@@ -5,14 +5,16 @@ import pandas as pd
 from fastapi import APIRouter
 
 from paper_trading.api import schemas as S
+from paper_trading.api.queries import Reader
+from paper_trading.runtime import Runtime
 from quant import metrics as qmetrics
 
 
-def build_router(runtime, reader):
+def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
     router = APIRouter()
 
     @router.get("/performance", response_model=S.Envelope[S.Performance], tags=["performance"])
-    def performance():
+    def performance() -> S.Envelope[S.Performance]:
         session = reader.session()
         sid = session["session_id"] if session else None
         k0, cap_a, cap_b = reader.capital(session)
@@ -73,7 +75,7 @@ def build_router(runtime, reader):
     @router.get(
         "/performance/equity", response_model=S.Envelope[S.EquityCurve], tags=["performance"]
     )
-    def performance_equity():
+    def performance_equity() -> S.Envelope[S.EquityCurve]:
         session = reader.session()
         sid = session["session_id"] if session else None
         daily = [
@@ -118,7 +120,7 @@ def build_router(runtime, reader):
         response_model=S.Envelope[list[S.DrawdownPoint]],
         tags=["performance"],
     )
-    def performance_drawdown():
+    def performance_drawdown() -> S.Envelope[list[S.DrawdownPoint]]:
         session = reader.session()
         sid = session["session_id"] if session else None
         rows = [
@@ -130,7 +132,7 @@ def build_router(runtime, reader):
         return S.Envelope(meta=reader.meta(), data=rows)
 
     @router.get("/performance/costs", response_model=S.Envelope[S.Costs], tags=["performance"])
-    def performance_costs():
+    def performance_costs() -> S.Envelope[S.Costs]:
         session = reader.session()
         sid = session["session_id"] if session else None
         rows = (

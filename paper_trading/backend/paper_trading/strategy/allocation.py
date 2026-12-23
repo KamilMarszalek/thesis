@@ -34,7 +34,7 @@ class Allocation:
     source: str  # "package" (default) or "user"
 
 
-def split(tcn_share):
+def split(tcn_share: float) -> tuple[float, float]:
     """Validated (w_A, w_B) for a TCN share in [0, 1]; the two always sum to one."""
     share = float(tcn_share)
     if not math.isfinite(share) or share < 0.0 or share > 1.0:
@@ -43,12 +43,12 @@ def split(tcn_share):
     return w_a, round(1.0 - w_a, DIGITS)
 
 
-def next_day(now):
+def next_day(now: pd.Timestamp) -> pd.Timestamp:
     """First UTC day a change made at `now` applies to."""
-    return pd.Timestamp(now).tz_convert("UTC").floor("D") + DAY
+    return not_nat(pd.Timestamp(now)).tz_convert("UTC").floor("D") + DAY
 
 
-def history(conn, session_id):
+def history(conn: sqlite3.Connection, session_id: str) -> list[Allocation]:
     """All allocations of a session, oldest first (empty for a database without the table)."""
     try:
         rows = conn.execute(
@@ -60,7 +60,9 @@ def history(conn, session_id):
     return [Allocation(*tuple(r)) for r in rows]
 
 
-def in_force(rows, day, default):
+def in_force(
+    rows: list[Allocation], day: pd.Timestamp | str, default: tuple[float, float]
+) -> tuple[float, float]:
     """(w_A, w_B) for UTC `day`: the latest allocation effective on or before it, else `default`."""
     key = iso(pd.Timestamp(day).floor("D"))
     current = default
@@ -72,7 +74,13 @@ def in_force(rows, day, default):
     return current
 
 
-def ensure_default(conn, session_id, first_day, weights, now):
+def ensure_default(
+    conn: sqlite3.Connection,
+    session_id: str,
+    first_day: pd.Timestamp,
+    weights: tuple[float, float],
+    now: pd.Timestamp,
+) -> bool:
     """Record the package allocation for a session that has none yet (new or migrated database)."""
     if conn.execute(
         "SELECT 1 FROM allocations WHERE session_id = ? LIMIT 1", (session_id,)
@@ -92,7 +100,13 @@ def ensure_default(conn, session_id, first_day, weights, now):
     return True
 
 
-def schedule(conn, session_id, tcn_share, now, default):
+def schedule(
+    conn: sqlite3.Connection,
+    session_id: str,
+    tcn_share: float,
+    now: pd.Timestamp,
+    default: tuple[float, float],
+) -> tuple[str, float, float, bool]:
     """Set the allocation from the next UTC day. Returns (effective_day, w_A, w_B, changed).
 
     Setting the split that is already in force for that day removes a pending change instead of
