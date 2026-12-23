@@ -3,8 +3,8 @@
 Archives (read-only research data) are complete until `archives.complete_until`; the live store
 continues from there. For every dataset the acquirer fetches only what is missing (from the last
 stored row, or from the archive end), drops candles that have not closed, deduplicates, and
-records gaps, conflicts and freshness. Nothing here decides what the strategy does with missing
-data: the strategy chain treats an absent bar exactly as the backtest does.
+records gaps, malformed candles, conflicts and freshness. Nothing here decides what the strategy
+does with missing data: the strategy chain treats an absent bar exactly as the backtest does.
 """
 
 import logging
@@ -111,13 +111,13 @@ class DataAcquisition:
             def fetch():
                 start = self._start(kind, symbol, step, floor)
                 if start >= end:
-                    return 0, 0
-                bars = self.client.klines(
+                    return 0, 0, []
+                bars, rejected = self.client.klines(
                     market, symbol, interval, start, end, server_now=server_now
                 )
                 # The TREND pair clock must not backdate a daily response to request start.
                 received_at = self.clock.now() if kind == "spot_1d" else server_now
-                return self.store.append(kind, symbol, bars, received_at)
+                return *self.store.append(kind, symbol, bars, received_at), rejected
 
             return symbol, fetch
 
@@ -127,6 +127,7 @@ class DataAcquisition:
                 continue
             report.added_rows += result[0]
             report.conflicts += result[1]
+            report.errors += [f"{symbol}: {message}" for message in result[2]]
         expected = end - step
         lasts = []
         for symbol in symbols:
