@@ -8,15 +8,19 @@ inside the hour and its distance from the hour's median are used downstream.
 import numpy as np
 import pandas as pd
 
+from paper_trading.model.architectures import TorchRankingModel
+from paper_trading.model.contract import ModelManifest
+from paper_trading.strategy.features import FeatureBatch
+
 SCORE = "score"
 
 
 class PredictionEngine:
-    def __init__(self, model, manifest):
+    def __init__(self, model: TorchRankingModel, manifest: ModelManifest) -> None:
         self.model = model
         self.manifest = manifest
 
-    def score(self, batch):
+    def score(self, batch: FeatureBatch) -> pd.DataFrame:
         """DataFrame[timestamp, symbol, score, return_168h_rank] for the ready origins of `batch`."""
         ready = batch.ready_keys
         if ready.empty:

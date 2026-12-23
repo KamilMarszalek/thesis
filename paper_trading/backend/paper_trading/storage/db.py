@@ -8,11 +8,13 @@ per (session, stamp), which makes a repeated cycle a no-op instead of a duplicat
 import json
 import sqlite3
 import threading
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any, overload
 
 import pandas as pd
+from pandas.api.typing import NaTType
 
 MIGRATIONS = [
     (
@@ -173,23 +175,27 @@ MIGRATIONS = [
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 
-def iso(value):
+@overload
+def iso(value: None) -> None: ...
+@overload
+def iso(value: pd.Timestamp | NaTType | str) -> str: ...
+def iso(value: pd.Timestamp | NaTType | str | None) -> str | None:
     if value is None:
         return None
     if isinstance(value, str):
         return value
-    stamp = pd.Timestamp(value)
+    stamp = value if isinstance(value, NaTType) else pd.Timestamp(value)
     if stamp.tzinfo is None:
         stamp = stamp.tz_localize("UTC")
     return stamp.tz_convert("UTC").isoformat().replace("+00:00", "Z")
 
 
-def dumps(value):
+def dumps(value: object) -> str:
     return json.dumps(value, default=str, allow_nan=False, separators=(",", ":"))
 
 
 class Database:
-    def __init__(self, path, readonly=False):
+    def __init__(self, path: Path | str, readonly: bool = False) -> None:
         self.path = Path(path)
         self.readonly = readonly
         self._local = threading.local()
@@ -197,7 +203,7 @@ class Database:
         if not readonly:
             self.path.parent.mkdir(parents=True, exist_ok=True)
 
-    def connect(self):
+    def connect(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
         if conn is None:
             if self.readonly:
@@ -212,7 +218,7 @@ class Database:
             self._local.conn = conn
         return conn
 
-    def migrate(self):
+    def migrate(self) -> list[int]:
         conn = self.connect()
         with self.write_lock:
             conn.execute(
@@ -238,7 +244,7 @@ class Database:
                 )
             return applied
 
-    def version(self):
+    def version(self) -> int:
         try:
             row = self.connect().execute("SELECT MAX(version) FROM schema_migrations").fetchone()
         except sqlite3.OperationalError:
@@ -246,7 +252,7 @@ class Database:
         return row[0] or 0
 
     @contextmanager
-    def transaction(self):
+    def transaction(self) -> Generator[sqlite3.Connection]:
         conn = self.connect()
         with self.write_lock:
             conn.execute("BEGIN IMMEDIATE")
@@ -258,18 +264,24 @@ class Database:
             else:
                 conn.execute("COMMIT")
 
-    def query(self, sql, params=()):
+    def query(self, sql: str, params: Sequence[object] = ()) -> list[dict[str, Any]]:
         return [dict(r) for r in self.connect().execute(sql, params).fetchall()]
 
-    def one(self, sql, params=()):
+    def one(self, sql: str, params: Sequence[object] = ()) -> dict[str, Any] | None:
         row = self.connect().execute(sql, params).fetchone()
         return dict(row) if row else None
+
+    def count(self, sql: str, params: Sequence[object] = ()) -> int:
+        """Value of a `SELECT COUNT(...)` query, which always returns exactly one row."""
+        return int(self.connect().execute(sql, params).fetchone()[0])
 
     def frame(self, sql: str, params: Sequence[object] = ()) -> pd.DataFrame:
         return pd.read_sql_query(sql, self.connect(), params=list(params))
 
 
-def insert_many(conn, table, rows, replace=False):
+def insert_many(
+    conn: sqlite3.Connection, table: str, rows: list[dict[str, Any]], replace: bool = False
+) -> int:
     if not rows:
         return 0
     columns = list(rows[0])

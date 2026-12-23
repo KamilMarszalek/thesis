@@ -9,13 +9,18 @@ does with missing data: the strategy chain treats an absent bar exactly as the b
 
 import logging
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
-from paper_trading.market.binance import PERP, SPOT, BinanceError
+from paper_trading.clock import Clock
+from paper_trading.market.binance import PERP, SPOT, BinanceClient, BinanceError
+from paper_trading.market.store import LiveStore
+from paper_trading.settings import ArchiveSources
 from quant.nat import not_nat
 
 log = logging.getLogger(__name__)
@@ -23,6 +28,8 @@ HOUR = not_nat(pd.Timedelta(hours=1))
 DAY = not_nat(pd.Timedelta(days=1))
 DEFAULT_FUNDING_INTERVAL_HOURS = 8.0
 REGIME_SYMBOLS = ("BTCUSDT", "ETHUSDT")
+
+type Fetch[R] = Callable[[], R]
 
 
 @dataclass
@@ -40,20 +47,27 @@ class DatasetReport:
     lag_seconds: float | None = None
     seconds: float = 0.0
 
-    def as_dict(self):
+    def as_dict(self) -> dict[str, Any]:
         return dict(self.__dict__)
 
 
-def _iso(ts):
+def _iso(ts: pd.Timestamp | None) -> str | None:
     return None if ts is None else pd.Timestamp(ts).isoformat()
 
 
 class DataAcquisition:
-    def __init__(self, client, store, archives, clock, workers=4):
+    def __init__(
+        self,
+        client: BinanceClient,
+        store: LiveStore,
+        archives: ArchiveSources,
+        clock: Clock,
+        workers: int = 4,
+    ) -> None:
         self.client = client
         self.store = store
         self.archives = archives
-        self.archive_end = pd.Timestamp(archives.complete_until)
+        self.archive_end = not_nat(pd.Timestamp(archives.complete_until))
         self.clock = clock
         self.workers = workers
         self._exchange = {}
@@ -61,29 +75,32 @@ class DataAcquisition:
         self._intervals_at = None
 
     # ------------------------------------------------------------------ helpers
-    def exchange_symbols(self, market, max_age=None):
-        max_age = pd.Timedelta(hours=6) if max_age is None else max_age
+    def exchange_symbols(self, market: str, max_age: pd.Timedelta | None = None) -> set[str]:
+        max_age = 6 * HOUR if max_age is None else max_age
         cached = self._exchange.get(market)
         now = self.clock.now()
         if cached is None or now - cached[0] > max_age:
             self._exchange[market] = (now, set(self.client.exchange_symbols(market)))
         return self._exchange[market][1]
 
-    def funding_interval(self, symbol):
+    def funding_interval(self, symbol: str) -> float:
         now = self.clock.now()
-        if self._intervals is None or now - self._intervals_at > pd.Timedelta(hours=6):
+        stale = self._intervals_at is None or now - self._intervals_at > 6 * HOUR
+        if self._intervals is None or stale:
             self._intervals = self.client.funding_intervals()
             self._intervals_at = now
         return self._intervals.get(symbol, DEFAULT_FUNDING_INTERVAL_HOURS)
 
-    def _start(self, kind, symbol, step, floor=None):
+    def _start(
+        self, kind: str, symbol: str, step: pd.Timedelta, floor: pd.Timestamp | None = None
+    ) -> pd.Timestamp:
         last = self.store.last(kind, symbol)
         start = self.archive_end if last is None else last + step
         if floor is not None:
-            start = max(start, pd.Timestamp(floor))
+            start = max(start, floor)
         return start
 
-    def _run(self, jobs):
+    def _run[R](self, jobs: list[tuple[str, Fetch[R]]]) -> list[tuple[str, R | None, str | None]]:
         results = []
         if not jobs:
             return results
@@ -97,18 +114,19 @@ class DataAcquisition:
         return results
 
     # ------------------------------------------------------------------ klines
-    def sync_klines(self, kind, symbols, end, floor=None):
+    def sync_klines(
+        self, kind: str, symbols: list[str], end: pd.Timestamp, floor: pd.Timestamp | None = None
+    ) -> DatasetReport:
         """Closed candles with open_time < end for `symbols`; returns a DatasetReport."""
         started = time.monotonic()
         market = SPOT if kind.startswith("spot") else PERP
         interval = "1d" if kind == "spot_1d" else "1h"
         step = DAY if interval == "1d" else HOUR
-        end = pd.Timestamp(end)
         server_now = self.clock.now()
         report = DatasetReport(kind, "OK", symbols=len(symbols), expected_last=_iso(end - step))
 
-        def job(symbol):
-            def fetch():
+        def job(symbol: str) -> tuple[str, Fetch[tuple[int, int, list[str]]]]:
+            def fetch() -> tuple[int, int, list[str]]:
                 start = self._start(kind, symbol, step, floor)
                 if start >= end:
                     return 0, 0, []
@@ -122,8 +140,8 @@ class DataAcquisition:
             return symbol, fetch
 
         for symbol, result, error in self._run([job(s) for s in symbols]):
-            if error:
-                report.errors.append(f"{symbol}: {error[:160]}")
+            if result is None:
+                report.errors.append(f"{symbol}: {str(error)[:160]}")
                 continue
             report.added_rows += result[0]
             report.conflicts += result[1]
@@ -144,7 +162,7 @@ class DataAcquisition:
         return report
 
     @staticmethod
-    def _status(report):
+    def _status(report: DatasetReport) -> str:
         if report.symbols == 0:
             return "OK"
         if report.complete == 0:
@@ -154,18 +172,20 @@ class DataAcquisition:
         return "OK"
 
     # ------------------------------------------------------------------ funding
-    def sync_funding(self, symbols, end, floor):
+    def sync_funding(
+        self, symbols: list[str], end: pd.Timestamp, floor: pd.Timestamp
+    ) -> DatasetReport:
         started = time.monotonic()
         server_now = self.clock.now()
         report = DatasetReport("funding", "OK", symbols=len(symbols), expected_last=_iso(end))
 
-        def job(symbol):
-            def fetch():
+        def job(symbol: str) -> tuple[str, Fetch[tuple[int, int]]]:
+            def fetch() -> tuple[int, int]:
                 last = self.store.last("funding", symbol)
                 start = (
-                    pd.Timestamp(floor)
+                    floor
                     if last is None
-                    else max(last + pd.Timedelta(milliseconds=1), pd.Timestamp(floor))
+                    else max(not_nat(last + pd.Timedelta(milliseconds=1)), floor)
                 )
                 if start >= end:
                     return 0, 0
@@ -181,8 +201,8 @@ class DataAcquisition:
             return symbol, fetch
 
         for symbol, result, error in self._run([job(s) for s in symbols]):
-            if error:
-                report.errors.append(f"{symbol}: {error[:160]}")
+            if result is None:
+                report.errors.append(f"{symbol}: {str(error)[:160]}")
                 continue
             report.added_rows += result[0]
             report.conflicts += result[1]
@@ -196,13 +216,13 @@ class DataAcquisition:
         return report
 
     # ------------------------------------------------------------------ metrics
-    def archive_metrics_day(self, symbol, day):
+    def archive_metrics_day(self, symbol: str, day: pd.Timestamp) -> bool:
         for directory in self.archives.metrics:
             if (Path(directory) / symbol / f"{symbol}-metrics-{day:%Y-%m-%d}.zip").is_file():
                 return True
         return False
 
-    def sync_metrics(self, first_day, last_day):
+    def sync_metrics(self, first_day: pd.Timestamp, last_day: pd.Timestamp) -> DatasetReport:
         """Vision daily metrics archives for days [first_day, last_day] not held yet."""
         started = time.monotonic()
         report = DatasetReport(

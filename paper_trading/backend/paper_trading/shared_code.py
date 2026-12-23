@@ -34,5 +34,5 @@ def module_sha256(name: str) -> str:
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
-def report():
+def report() -> dict[str, str]:
     return {name: module_sha256(name) for name in MODULES}

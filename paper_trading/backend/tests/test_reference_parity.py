@@ -20,6 +20,7 @@ from paper_trading.strategy.features import FeaturePipeline
 from paper_trading.strategy.prediction import SCORE, PredictionEngine
 from paper_trading.strategy.trend import TrendEngine
 
+from quant.nat import not_nat
 from quant.universe import mechanical_exclusion
 from tests import batch_reference
 from tests import reference as ref
@@ -89,7 +90,7 @@ def test_cpu_scores_match_the_archived_scores(pipeline):
     assert len(both) == len(scored) > 0
     assert float(np.abs(both[SCORE] - both.score_TCN_L24).max()) <= 1e-4
     corr = both.groupby("timestamp").apply(lambda g: g[SCORE].rank().corr(g.score_TCN_L24.rank()))
-    assert float(corr.min()) >= 0.9999
+    assert float(corr.to_numpy().min()) >= 0.9999
 
 
 def test_post_exclusion_october_features_and_scores_against_archive(pipeline):
@@ -148,8 +149,8 @@ def test_app_replay_equals_the_quant_batch(tmp_path):
     scored = ref.scored_tcn()
     orch = run_replay(
         Settings(var_dir=str(tmp_path), model_package=ref.MODEL_PACKAGE),
-        start,
-        end,
+        not_nat(start),
+        not_nat(end),
         db_path=tmp_path / "r.sqlite3",
         score_override=scored,
     )
@@ -200,8 +201,8 @@ def test_trend_prefix_equals_the_full_run(pipeline):
     daily = TrendEngine.load([Path(d) for d in settings.archives.spot_1d], ref.END)
     engine = TrendEngine("2025-01-01")
     start, cut = pd.Timestamp("2026-08-01", tz="UTC"), pd.Timestamp("2026-09-15", tz="UTC")
-    full = engine.run(daily, start, ref.END)
-    prefix = engine.run(daily.loc[daily.date < cut], start, cut)
+    full = engine.run(daily, not_nat(start), ref.END)
+    prefix = engine.run(daily.loc[daily.date < cut], not_nat(start), not_nat(cut))
     np.testing.assert_allclose(
         prefix.daily.net.to_numpy(),
         full.daily.net.loc[full.daily.index < cut].to_numpy(),
@@ -217,14 +218,16 @@ def test_as_of_guard_on_the_real_feature_pipeline(pipeline):
     settings, package, _ = pipeline
     hour = pd.Timestamp("2026-10-15 10:00", tz="UTC")
     guarded = FeaturePipeline(
-        DirectoryMarketData(settings.archives, as_of=lambda: hour + pd.Timedelta(hours=1)),
+        DirectoryMarketData(settings.archives, as_of=lambda: not_nat(hour + pd.Timedelta(hours=1))),
         package.manifest,
     )
     plain = FeaturePipeline(DirectoryMarketData(settings.archives), package.manifest)
     a, b = guarded.build(pd.DatetimeIndex([hour])), plain.build(pd.DatetimeIndex([hour]))
     assert np.array_equal(a.x.view(np.uint32), b.x.view(np.uint32))
     early = FeaturePipeline(
-        DirectoryMarketData(settings.archives, as_of=lambda: hour + pd.Timedelta(minutes=59)),
+        DirectoryMarketData(
+            settings.archives, as_of=lambda: not_nat(hour + pd.Timedelta(minutes=59))
+        ),
         package.manifest,
     )
     with pytest.raises(FutureReadError):
@@ -237,10 +240,10 @@ def test_as_of_guard_on_real_spot_vol_multipliers(pipeline):
     from paper_trading.market.sources import FutureReadError
 
     settings, _, _ = pipeline
-    hour = pd.Timestamp("2026-10-15 10:00", tz="UTC")
+    hour = not_nat(pd.Timestamp("2026-10-15 10:00", tz="UTC"))
     symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
     guarded = MarketReader(
-        DirectoryMarketData(settings.archives, as_of=lambda: hour - pd.Timedelta(hours=1))
+        DirectoryMarketData(settings.archives, as_of=lambda: not_nat(hour - pd.Timedelta(hours=1)))
     )
     plain = MarketReader(DirectoryMarketData(settings.archives))
     a = guarded.spot_vol_multipliers(hour, symbols)
@@ -248,7 +251,7 @@ def test_as_of_guard_on_real_spot_vol_multipliers(pipeline):
     assert np.array_equal(a.to_numpy(), b.to_numpy())
     early = MarketReader(
         DirectoryMarketData(
-            settings.archives, as_of=lambda: hour - pd.Timedelta(hours=1, minutes=1)
+            settings.archives, as_of=lambda: not_nat(hour - pd.Timedelta(hours=1, minutes=1))
         )
     )
     with pytest.raises(FutureReadError):

@@ -5,12 +5,18 @@ visible inside `Orchestrator` (one hourly cycle = one atomic transaction).
 """
 
 import json
+import sqlite3
+from typing import Any
 
+import numpy as np
 import pandas as pd
 
-from paper_trading.engine.orders import num_or_none
-from paper_trading.storage.db import dumps, insert_many, iso
+from paper_trading.engine.orders import BookRecords, num_or_none
+from paper_trading.market.acquisition import DatasetReport
+from paper_trading.storage.db import Database, dumps, insert_many, iso
 from paper_trading.strategy.prediction import SCORE
+from paper_trading.strategy.signals import StampDecision
+from paper_trading.strategy.trend import TrendResult
 from quant.nat import not_nat
 
 DAY = not_nat(pd.Timedelta(days=1))
@@ -20,30 +26,30 @@ SESSION_MODEL_FIELDS = ("model_id", "model_version", "checkpoint_sha256", "manif
 class SessionStore:
     """Encapsulates session-scoped SQLite reads and transactional writes."""
 
-    def __init__(self, db):
+    def __init__(self, db: Database) -> None:
         self.db = db
 
     # ------------------------------------------------------------------ session & state
-    def find_session(self, session_id=None):
+    def find_session(self, session_id: str | None = None) -> dict[str, Any] | None:
         if session_id:
             return self.db.one("SELECT * FROM sessions WHERE session_id = ?", (session_id,))
         return self.db.one("SELECT * FROM sessions ORDER BY created_at DESC LIMIT 1")
 
     def insert_session(
         self,
-        conn,
+        conn: sqlite3.Connection,
         *,
-        session_id,
-        created_at,
-        mode,
-        start,
-        anchor,
-        trend_start,
-        initial_capital,
-        identity,
-        strategy_id,
-        config,
-    ):
+        session_id: str,
+        created_at: pd.Timestamp,
+        mode: str,
+        start: pd.Timestamp,
+        anchor: pd.Timestamp,
+        trend_start: pd.Timestamp,
+        initial_capital: float,
+        identity: dict[str, Any],
+        strategy_id: str,
+        config: dict[str, Any],
+    ) -> None:
         conn.execute(
             "INSERT INTO sessions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
@@ -67,7 +73,9 @@ class SessionStore:
             (session_id, "INITIALIZING", "session created", iso(created_at)),
         )
 
-    def load_restoration(self, session_id):
+    def load_restoration(
+        self, session_id: str
+    ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any] | None, dict[str, Any] | None]:
         """Load persisted scores, applied signals, book state, and app state to rebuild engines."""
         scores = self.db.frame(
             "SELECT stamp, symbol, score, return_168h_rank FROM predictions"
@@ -87,27 +95,55 @@ class SessionStore:
         app_state = self.db.one("SELECT * FROM app_state WHERE session_id = ?", (session_id,))
         return scores, blended, book_state, app_state
 
-    def update_state(self, conn, session_id, state, reason, now):
+    def update_state(
+        self,
+        conn: sqlite3.Connection,
+        session_id: str,
+        state: str,
+        reason: str | None,
+        now: pd.Timestamp,
+    ) -> None:
         now_iso = iso(now)
         conn.execute(
             "UPDATE app_state SET state = ?, reason = ?, updated_at = ?, heartbeat_at = ? WHERE session_id = ?",
             (state, reason, now_iso, now_iso, session_id),
         )
 
-    def update_heartbeat(self, conn, session_id, now, next_cycle_at=None):
+    def update_heartbeat(
+        self,
+        conn: sqlite3.Connection,
+        session_id: str,
+        now: pd.Timestamp,
+        next_cycle_at: pd.Timestamp | None = None,
+    ) -> None:
         conn.execute(
             "UPDATE app_state SET heartbeat_at = ?, next_cycle_at = COALESCE(?, next_cycle_at)"
             " WHERE session_id = ?",
             (iso(now), iso(next_cycle_at), session_id),
         )
 
-    def insert_event(self, conn, session_id, at, level, kind, message, data=None):
+    def insert_event(
+        self,
+        conn: sqlite3.Connection,
+        session_id: str | None,
+        at: pd.Timestamp,
+        level: str,
+        kind: str,
+        message: str,
+        data: dict[str, Any] | None = None,
+    ) -> None:
         conn.execute(
             "INSERT INTO events (session_id, at, level, kind, message, data_json) VALUES (?,?,?,?,?,?)",
             (session_id, iso(at), level, kind, message, None if data is None else dumps(data)),
         )
 
-    def save_data_quality(self, conn, session_id, checked_at, reports):
+    def save_data_quality(
+        self,
+        conn: sqlite3.Connection,
+        session_id: str,
+        checked_at: pd.Timestamp,
+        reports: list[DatasetReport],
+    ) -> None:
         now_iso = iso(checked_at)
         rows = [
             dict(
@@ -136,19 +172,27 @@ class SessionStore:
         insert_many(conn, "data_quality", rows)
 
     # ------------------------------------------------------------------ warm-up & cycle records
-    def count_warmup_hours(self, session_id, start):
-        return self.db.one(
-            "SELECT COUNT(DISTINCT stamp) AS n FROM predictions WHERE session_id = ? AND stamp < ?",
+    def count_warmup_hours(self, session_id: str, start: pd.Timestamp) -> int:
+        return self.db.count(
+            "SELECT COUNT(DISTINCT stamp) FROM predictions WHERE session_id = ? AND stamp < ?",
             (session_id, iso(start)),
-        )["n"]
+        )
 
-    def cycle_status(self, cycle_id):
+    def cycle_status(self, cycle_id: str) -> str | None:
         row = self.db.one("SELECT status FROM cycles WHERE cycle_id = ?", (cycle_id,))
         return row["status"] if row else None
 
     def save_warmup_cycle(
-        self, conn, session_id, day, first_stamp, now, n_ready, n_scored, details
-    ):
+        self,
+        conn: sqlite3.Connection,
+        session_id: str,
+        day: pd.Timestamp,
+        first_stamp: pd.Timestamp,
+        now: pd.Timestamp,
+        n_ready: int | None,
+        n_scored: int,
+        details: dict[str, Any],
+    ) -> None:
         now_iso = iso(now)
         conn.execute(
             "INSERT OR IGNORE INTO cycles"
@@ -168,7 +212,16 @@ class SessionStore:
             ),
         )
 
-    def save_scores(self, conn, session_id, stamp, origins_df, scored_df, rank_pct, origin):
+    def save_scores(
+        self,
+        conn: sqlite3.Connection,
+        session_id: str,
+        stamp: pd.Timestamp,
+        origins_df: pd.DataFrame | None,
+        scored_df: pd.DataFrame | None,
+        rank_pct: np.ndarray | None,
+        origin: str,
+    ) -> None:
         stamp_iso = iso(stamp)
         if origins_df is not None:
             insert_many(
@@ -178,15 +231,19 @@ class SessionStore:
                     dict(
                         session_id=session_id,
                         stamp=stamp_iso,
-                        symbol=r.symbol,
-                        reason=r.reason,
-                        ready=int(r.ready),
+                        symbol=symbol,
+                        reason=reason,
+                        ready=int(ready),
                     )
-                    for r in origins_df.itertuples()
+                    for symbol, reason, ready in zip(
+                        origins_df.symbol, origins_df.reason, origins_df.ready, strict=True
+                    )
                 ],
                 replace=True,
             )
         if scored_df is not None and len(scored_df):
+            if rank_pct is None:
+                raise ValueError("Scores need their percentile ranks")
             insert_many(
                 conn,
                 "predictions",
@@ -194,18 +251,31 @@ class SessionStore:
                     dict(
                         session_id=session_id,
                         stamp=stamp_iso,
-                        symbol=r.symbol,
-                        score=float(getattr(r, SCORE)),
-                        return_168h_rank=float(r.return_168h_rank),
+                        symbol=symbol,
+                        score=float(score),
+                        return_168h_rank=float(momentum),
                         rank_pct=float(pct),
                         origin=origin,
                     )
-                    for r, pct in zip(scored_df.itertuples(), rank_pct, strict=True)
+                    for symbol, score, momentum, pct in zip(
+                        scored_df.symbol,
+                        scored_df[SCORE],
+                        scored_df.return_168h_rank,
+                        rank_pct,
+                        strict=True,
+                    )
                 ],
                 replace=True,
             )
 
-    def save_decision(self, conn, session_id, origin, decision, applied):
+    def save_decision(
+        self,
+        conn: sqlite3.Connection,
+        session_id: str,
+        origin: pd.Timestamp,
+        decision: StampDecision,
+        applied: bool,
+    ) -> None:
         if decision.rows is None or not len(decision.rows):
             return
         origin_iso = iso(origin)
@@ -227,7 +297,9 @@ class SessionStore:
         ]
         insert_many(conn, "signals", rows, replace=True)
 
-    def save_book(self, conn, session_id, stamp, records):
+    def save_book(
+        self, conn: sqlite3.Connection, session_id: str, stamp: pd.Timestamp, records: BookRecords
+    ) -> None:
         # Clear previous cycle's PENDING orders for this row before writing executed outcomes.
         conn.execute(
             "DELETE FROM orders WHERE session_id = ? AND row_stamp = ? AND status = 'PENDING'",
@@ -239,32 +311,34 @@ class SessionStore:
         insert_many(conn, "trades", records.trades, replace=True)
         insert_many(conn, "funding_payments", records.funding, replace=True)
 
-    def save_pending(self, conn, orders, targets):
+    def save_pending(
+        self, conn: sqlite3.Connection, orders: list[dict[str, Any]], targets: list[dict[str, Any]]
+    ) -> None:
         insert_many(conn, "orders", orders, replace=True)
         insert_many(conn, "targets", targets, replace=True)
 
     def save_cycle_complete(
         self,
-        conn,
+        conn: sqlite3.Connection,
         *,
-        cycle_id,
-        session_id,
-        stamp,
-        kind,
-        due_at,
-        started_at,
-        finished_at,
-        data_as_of,
-        n_universe,
-        n_ready,
-        n_scored,
-        n_signals,
-        n_orders,
-        reason,
-        details,
-        book_state,
-        next_cycle_at,
-    ):
+        cycle_id: str,
+        session_id: str,
+        stamp: pd.Timestamp,
+        kind: str,
+        due_at: pd.Timestamp,
+        started_at: pd.Timestamp,
+        finished_at: pd.Timestamp,
+        data_as_of: pd.Timestamp,
+        n_universe: int | None,
+        n_ready: int | None,
+        n_scored: int,
+        n_signals: int,
+        n_orders: int,
+        reason: str,
+        details: dict[str, Any],
+        book_state: dict[str, Any],
+        next_cycle_at: pd.Timestamp,
+    ) -> None:
         stamp_iso = iso(stamp)
         finished_iso = iso(finished_at)
         conn.execute(
@@ -300,7 +374,10 @@ class SessionStore:
         )
 
     # ------------------------------------------------------------------ daily close & halt
-    def save_trend_day(self, conn, session_id, day, result):
+    def save_trend_day(
+        self, conn: sqlite3.Connection, session_id: str, day: pd.Timestamp, result: TrendResult
+    ) -> None:
+        daily = result.daily
         insert_many(
             conn,
             "trend_days",
@@ -308,11 +385,17 @@ class SessionStore:
                 dict(
                     session_id=session_id,
                     day=iso(d),
-                    net=float(r.net),
-                    gross=float(r.gross),
-                    turnover=float(r.turnover),
+                    net=float(net),
+                    gross=float(gross),
+                    turnover=float(turnover),
                 )
-                for d, r in result.daily.iterrows()
+                for d, net, gross, turnover in zip(
+                    pd.DatetimeIndex(daily.index),
+                    daily.net,
+                    daily.gross,
+                    daily.turnover,
+                    strict=True,
+                )
             ],
             replace=True,
         )
@@ -333,7 +416,9 @@ class SessionStore:
             replace=True,
         )
 
-    def day_ledger(self, conn, session_id, day):
+    def day_ledger(
+        self, conn: sqlite3.Connection, session_id: str, day: pd.Timestamp
+    ) -> pd.DataFrame:
         rows = conn.execute(
             "SELECT stamp, net_return, funding_complete FROM ledger"
             " WHERE session_id = ? AND stamp >= ? AND stamp < ?",
@@ -341,7 +426,9 @@ class SessionStore:
         ).fetchall()
         return pd.DataFrame(rows, columns=["stamp", "net_return", "funding_complete"])
 
-    def previous_equity(self, conn, session_id, day):
+    def previous_equity(
+        self, conn: sqlite3.Connection, session_id: str, day: pd.Timestamp
+    ) -> tuple[float, float]:
         row = conn.execute(
             "SELECT cumulative, peak FROM equity_daily WHERE session_id = ? AND day < ?"
             " ORDER BY day DESC LIMIT 1",
@@ -351,21 +438,21 @@ class SessionStore:
 
     def save_day_equity(
         self,
-        conn,
+        conn: sqlite3.Connection,
         *,
-        session_id,
-        day,
-        sleeve_a,
-        sleeve_b,
-        product,
-        cumulative,
-        peak,
-        drawdown,
-        equity,
-        a_hours,
-        a_funding_complete_hours,
-        b_available,
-    ):
+        session_id: str,
+        day: pd.Timestamp,
+        sleeve_a: float,
+        sleeve_b: float,
+        product: float,
+        cumulative: float,
+        peak: float,
+        drawdown: float,
+        equity: float,
+        a_hours: int,
+        a_funding_complete_hours: int,
+        b_available: bool,
+    ) -> None:
         conn.execute(
             "INSERT OR REPLACE INTO equity_daily VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
@@ -385,13 +472,13 @@ class SessionStore:
             ),
         )
 
-    def min_drawdown(self, conn, session_id):
+    def min_drawdown(self, conn: sqlite3.Connection, session_id: str) -> float | None:
         row = conn.execute(
             "SELECT MIN(drawdown) FROM equity_daily WHERE session_id = ?", (session_id,)
         ).fetchone()
         return row[0] if row else None
 
-    def is_halted(self, conn, session_id):
+    def is_halted(self, conn: sqlite3.Connection, session_id: str) -> bool:
         row = conn.execute(
             "SELECT halted FROM app_state WHERE session_id = ?", (session_id,)
         ).fetchone()
@@ -399,5 +486,5 @@ class SessionStore:
             raise RuntimeError(f"Missing app state for session {session_id}")
         return bool(row["halted"])
 
-    def mark_halted(self, conn, session_id):
+    def mark_halted(self, conn: sqlite3.Connection, session_id: str) -> None:
         conn.execute("UPDATE app_state SET halted = 1 WHERE session_id = ?", (session_id,))

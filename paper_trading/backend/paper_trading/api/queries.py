@@ -2,16 +2,19 @@
 
 import json
 import math
+from collections.abc import Iterable
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
 from paper_trading.api import schemas as S
+from paper_trading.runtime import Runtime
 from paper_trading.storage.db import iso
 from paper_trading.strategy import allocation
 
 
-def finite(value):
+def finite(value: float | None) -> float | None:
     """Convert to float if finite, otherwise return None."""
     if value is None:
         return None
@@ -22,7 +25,7 @@ def finite(value):
     return value if math.isfinite(value) else None
 
 
-def cycle_info(row):
+def cycle_info(row: dict[str, Any] | None) -> S.CycleInfo | None:
     """Convert a SQLite `cycles` row into `CycleInfo`."""
     if not row:
         return None
@@ -34,32 +37,30 @@ def cycle_info(row):
         duration = (
             pd.Timestamp(row["finished_at"]) - pd.Timestamp(row["started_at"])
         ).total_seconds()
-    return S.CycleInfo(
-        **{k: row.get(k) for k in S.CycleInfo.model_fields if k != "duration_seconds"},
-        duration_seconds=duration,
-    )
+    fields = {k: row.get(k) for k in S.CycleInfo.model_fields}
+    return S.CycleInfo.model_validate({**fields, "duration_seconds": duration})
 
 
 class Reader:
     """Read-only query facade over the paper-trading SQLite database."""
 
-    def __init__(self, runtime):
+    def __init__(self, runtime: Runtime) -> None:
         self.rt = runtime
         self.db = runtime.read_db
 
-    def now(self):
+    def now(self) -> pd.Timestamp:
         return self.rt.clock.now()
 
-    def session(self):
+    def session(self) -> dict[str, Any] | None:
         sid = self.rt.session_id()
         if sid is None:
             return None
         return self.db.one("SELECT * FROM sessions WHERE session_id = ?", (sid,))
 
-    def app_state(self, sid):
+    def app_state(self, sid: str | None) -> dict[str, Any] | None:
         return self.db.one("SELECT * FROM app_state WHERE session_id = ?", (sid,)) if sid else None
 
-    def last_cycle(self, sid):
+    def last_cycle(self, sid: str | None) -> dict[str, Any] | None:
         return (
             self.db.one(
                 "SELECT * FROM cycles WHERE session_id = ? AND kind != 'WARMUP' AND status = 'COMPLETED'"
@@ -70,7 +71,7 @@ class Reader:
             else None
         )
 
-    def latest_decision(self, sid):
+    def latest_decision(self, sid: str | None) -> dict[str, Any] | None:
         """Last completed cycle with `stamp` replaced by the origin it finalized (`cycle stamp - 1h`)."""
         cycle = self.last_cycle(sid)
         if cycle is None:
@@ -78,7 +79,7 @@ class Reader:
         details = json.loads(cycle["details_json"]) if cycle.get("details_json") else {}
         return {**cycle, "stamp": details.get("decision_stamp") or cycle["stamp"]}
 
-    def meta(self, decision=None):
+    def meta(self, decision: dict[str, Any] | None = None) -> S.Meta:
         session = self.session()
         sid = session["session_id"] if session else None
         cycle = self.last_cycle(sid)
@@ -107,7 +108,7 @@ class Reader:
             state=self.rt.state() if state is None else state["state"],
         )
 
-    def capital(self, session):
+    def capital(self, session: dict[str, Any] | None) -> tuple[float, float, float]:
         """Return `(initial_capital, sleeve_a_capital, sleeve_b_capital)` using today's allocation."""
         k0 = (
             float(session["initial_capital"])
@@ -117,7 +118,9 @@ class Reader:
         w_a, w_b = self.rt.weights()
         return k0, k0 * w_a, k0 * w_b
 
-    def daily_capital(self, session, days):
+    def daily_capital(
+        self, session: dict[str, Any] | None, days: Iterable[pd.Timestamp | str]
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Return `(cap_a_array, cap_b_array)` for each UTC day using historical allocations."""
         k0 = (
             float(session["initial_capital"])
@@ -131,7 +134,9 @@ class Reader:
             np.array([k0 * w for _, w in weights], dtype=float),
         )
 
-    def positions_rows(self, sid, session):
+    def positions_rows(
+        self, sid: str | None, session: dict[str, Any] | None
+    ) -> tuple[str | None, list[S.PositionRow]]:
         """Latest open positions across sleeve A (TCN perpetuals) and sleeve B (spot trend)."""
         _, cap_a, cap_b = self.capital(session)
         last = self.db.one("SELECT MAX(stamp) AS s FROM ledger WHERE session_id = ?", (sid,))
@@ -192,14 +197,14 @@ class Reader:
                 )
         return stamp, out
 
-    def equity_rows(self, sid):
+    def equity_rows(self, sid: str | None) -> list[dict[str, Any]]:
         return (
             self.db.query("SELECT * FROM equity_daily WHERE session_id = ? ORDER BY day", (sid,))
             if sid
             else []
         )
 
-    def datasets(self, history=0):
+    def datasets(self, history: int = 0) -> list[S.DatasetStatus]:
         rows = self.db.query(
             "SELECT * FROM data_quality WHERE check_id IN (SELECT MAX(check_id) FROM data_quality GROUP BY dataset)"
             " ORDER BY dataset"

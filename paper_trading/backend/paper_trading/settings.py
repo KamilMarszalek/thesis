@@ -21,7 +21,7 @@ DATA_ROOT = Path(os.environ.get("PT_DATA_ROOT") or REPO_ROOT)
 RAW = DATA_ROOT / "data" / "raw"
 
 
-def _dirs(*parts):
+def _dirs(*parts: str) -> list[str]:
     return [str(RAW / p) for p in parts]
 
 
@@ -106,7 +106,7 @@ class Settings(BaseModel):
     binance: BinanceSettings = Field(default_factory=BinanceSettings)
     run_scheduler: bool = True
 
-    def model_post_init(self, _):
+    def model_post_init(self, _: object) -> None:
         var = Path(self.var_dir)
         if not self.db_path:
             self.db_path = str(var / "paper_trading.sqlite3")
@@ -114,7 +114,7 @@ class Settings(BaseModel):
             self.market_dir = str(var / "market")
 
 
-def _coerce(value, current):
+def _coerce(value: str, current: object) -> str | int | float | list[str]:
     if isinstance(current, list):
         return [part.strip() for part in value.split(",") if part.strip()]
     if isinstance(current, bool):
@@ -126,8 +126,8 @@ def _coerce(value, current):
     return value
 
 
-def load_settings(**overrides):
-    data = {}
+def load_settings(**overrides: object) -> Settings:
+    data: dict[str, object] = {}
     config = os.environ.get("PT_CONFIG")
     if config:
         data.update(json.loads(Path(config).read_text(encoding="utf-8")))
@@ -137,4 +137,4 @@ def load_settings(**overrides):
         if env is not None and not isinstance(getattr(defaults, name), BaseModel):
             data[name] = _coerce(env, getattr(defaults, name))
     data.update({k: v for k, v in overrides.items() if v is not None})
-    return Settings(**data)
+    return Settings.model_validate(data)

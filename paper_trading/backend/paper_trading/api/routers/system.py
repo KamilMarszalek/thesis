@@ -6,14 +6,15 @@ import pandas as pd
 from fastapi import APIRouter, Query
 
 from paper_trading.api import schemas as S
-from paper_trading.api.queries import cycle_info
+from paper_trading.api.queries import Reader, cycle_info
+from paper_trading.runtime import Runtime
 
 
-def build_router(runtime, reader):
+def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
     router = APIRouter()
 
     @router.get("/system/status", response_model=S.Envelope[S.SystemStatus], tags=["system"])
-    def system_status():
+    def system_status() -> S.Envelope[S.SystemStatus]:
         session = reader.session()
         sid = session["session_id"] if session else None
         state = reader.app_state(sid)
@@ -60,13 +61,11 @@ def build_router(runtime, reader):
         limit: int = Query(48, ge=1, le=1000),
         offset: int = Query(0, ge=0),
         include_warmup: bool = False,
-    ):
+    ) -> S.Envelope[S.Page[S.CycleInfo]]:
         session = reader.session()
         sid = session["session_id"] if session else None
         where = "WHERE session_id = ?" + ("" if include_warmup else " AND kind != 'WARMUP'")
-        total = (
-            reader.db.one(f"SELECT COUNT(*) AS n FROM cycles {where}", (sid,))["n"] if sid else 0
-        )
+        total = reader.db.count(f"SELECT COUNT(*) FROM cycles {where}", (sid,)) if sid else 0
         rows = (
             reader.db.query(
                 f"SELECT * FROM cycles {where} ORDER BY stamp DESC, started_at DESC LIMIT ? OFFSET ?",
@@ -89,7 +88,7 @@ def build_router(runtime, reader):
         history: int = Query(
             0, ge=0, le=500, description="Also return this many past checks per dataset"
         ),
-    ):
+    ) -> S.Envelope[list[S.DatasetStatus]]:
         return S.Envelope(meta=reader.meta(), data=reader.datasets(history))
 
     @router.get("/system/events", response_model=S.Envelope[S.Page[S.EventOut]], tags=["system"])
@@ -97,14 +96,14 @@ def build_router(runtime, reader):
         limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
         level: str | None = None,
-    ):
+    ) -> S.Envelope[S.Page[S.EventOut]]:
         session = reader.session()
         sid = session["session_id"] if session else None
         where, params = "WHERE (session_id = ? OR session_id IS NULL)", [sid]
         if level:
             where += " AND level = ?"
             params.append(level.upper())
-        total = reader.db.one(f"SELECT COUNT(*) AS n FROM events {where}", tuple(params))["n"]
+        total = reader.db.count(f"SELECT COUNT(*) FROM events {where}", tuple(params))
         rows = reader.db.query(
             f"SELECT * FROM events {where} ORDER BY event_id DESC LIMIT ? OFFSET ?",
             (*params, limit, offset),
@@ -125,7 +124,7 @@ def build_router(runtime, reader):
         )
 
     @router.get("/model", response_model=S.Envelope[S.ModelInfo], tags=["model"])
-    def model():
+    def model() -> S.Envelope[S.ModelInfo]:
         return S.Envelope(meta=reader.meta(), data=runtime.model_info())
 
     return router

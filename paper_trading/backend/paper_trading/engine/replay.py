@@ -14,6 +14,7 @@ no network) differ. Two feature modes:
 
 import logging
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
@@ -21,23 +22,25 @@ import pandas as pd
 from paper_trading.clock import ReplayClock, utc
 from paper_trading.engine.orchestrator import HOUR, Orchestrator
 from paper_trading.market.sources import DirectoryMarketData
+from paper_trading.settings import Settings
 from paper_trading.storage.db import Database
+from quant.nat import not_nat
 from quant.signals.persistence import HourlySchedule
 
 log = logging.getLogger(__name__)
 
 
 def run_replay(
-    settings,
-    start,
-    end,
+    settings: Settings,
+    start: pd.Timestamp | str,
+    end: pd.Timestamp | str,
     *,
-    db_path,
-    score_override=None,
-    block_features=True,
-    progress=None,
-    mode="replay",
-):
+    db_path: Path | str,
+    score_override: pd.DataFrame | None = None,
+    block_features: bool = True,
+    progress: Callable[[int, int, float], None] | None = None,
+    mode: str = "replay",
+) -> Orchestrator:
     """Replay [start, end) into `db_path`. mode="demo" marks a session built on synthetic data."""
     if mode not in ("replay", "demo"):
         raise ValueError(mode)
@@ -52,9 +55,11 @@ def run_replay(
         )
         if row and row["last"]:
             clock.set(
-                pd.Timestamp(row["last"])
-                + HOUR
-                + pd.Timedelta(seconds=settings.cycle_grace_seconds)
+                not_nat(
+                    pd.Timestamp(row["last"])
+                    + HOUR
+                    + pd.Timedelta(seconds=settings.cycle_grace_seconds)
+                )
             )
     as_of = None if block_features else clock.now
     market = DirectoryMarketData(settings.archives, live_dir=None, as_of=as_of)

@@ -13,6 +13,7 @@ Everything architecture specific (channel-first layouts, output squeezing) lives
 from typing import Literal, Protocol
 
 import numpy as np
+from numpy.typing import ArrayLike
 from pydantic import BaseModel, Field
 
 SUPPORTED_FORMAT_VERSIONS = {"1.0"}
@@ -97,7 +98,7 @@ class ModelManifest(BaseModel):
     provenance: dict = Field(default_factory=dict)
 
 
-def check_scores(scores, batch):
+def check_scores(scores: ArrayLike, batch: int) -> np.ndarray:
     """Shape, dtype and finiteness of a model's output: the part of the contract callers rely on."""
     scores = np.asarray(scores, dtype="float64").reshape(-1)
     if scores.shape != (batch,):

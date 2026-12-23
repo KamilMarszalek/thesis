@@ -11,6 +11,7 @@ from paper_trading.engine.orchestrator import DataNotReady, Orchestrator
 from paper_trading.runtime import Runtime, WriterLock
 from paper_trading.storage.db import MIGRATIONS, Database
 
+from quant.nat import not_nat
 from tests.conftest import make_orchestrator, run_hours
 
 
@@ -21,13 +22,13 @@ def test_clocks_are_utc_and_exchangeable():
     assert clock.now() == pd.Timestamp("2026-11-01 10:00", tz="UTC")
     clock.advance("90s")
     assert clock.now() == pd.Timestamp("2026-11-01 10:01:30", tz="UTC")
-    assert clock.sleep_until(pd.Timestamp("2026-11-01 11:00", tz="UTC")) is True
+    assert clock.sleep_until(not_nat(pd.Timestamp("2026-11-01 11:00", tz="UTC"))) is True
     assert clock.now() == pd.Timestamp("2026-11-01 11:00", tz="UTC")
-    clock.sleep_until(pd.Timestamp("2026-11-01 09:00", tz="UTC"))  # never moves backwards
+    clock.sleep_until(not_nat(pd.Timestamp("2026-11-01 09:00", tz="UTC")))  # never moves backwards
     assert clock.now() == pd.Timestamp("2026-11-01 11:00", tz="UTC")
     stop = threading.Event()
     stop.set()
-    assert clock.sleep_until(pd.Timestamp("2026-11-02", tz="UTC"), stop) is False
+    assert clock.sleep_until(not_nat(pd.Timestamp("2026-11-02", tz="UTC")), stop) is False
     assert ReplayClock("2026-01-01").kind == "replay"
 
 
@@ -53,7 +54,8 @@ def test_migrations_are_idempotent_and_versioned(tmp_path):
         "events",
         "data_quality",
     } <= tables
-    assert db.one("PRAGMA journal_mode")["journal_mode"] == "wal"
+    journal = db.one("PRAGMA journal_mode")
+    assert journal is not None and journal["journal_mode"] == "wal"
 
 
 def test_newer_schema_is_refused(tmp_path):
@@ -74,7 +76,7 @@ def test_transaction_rolls_back_and_readonly_cannot_write(tmp_path):
                 "INSERT INTO events (session_id, at, level, kind, message) VALUES (NULL, 'x', 'INFO', 'T', 'm')"
             )
             _ = 1 / 0
-    assert db.one("SELECT COUNT(*) AS n FROM events")["n"] == 0
+    assert db.count("SELECT COUNT(*) FROM events") == 0
     ro = Database(tmp_path / "a.sqlite3", readonly=True)
     assert ro.version() == db.version()
     with pytest.raises(sqlite3.OperationalError):

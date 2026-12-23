@@ -33,31 +33,31 @@ class StrategyConfig:
     raw: dict[str, Any]  # parsed strategy.json
 
     @property
-    def w_a(self):
+    def w_a(self) -> float:
         return float(self.raw["product"]["w_A"])
 
     @property
-    def w_b(self):
+    def w_b(self) -> float:
         return float(self.raw["product"]["w_B"])
 
     @property
-    def halt_level(self):
+    def halt_level(self) -> float:
         return float(self.raw["product"]["risk_halt_additive_drawdown"])
 
     @property
-    def trend_history_start(self):
+    def trend_history_start(self) -> str:
         return self.raw["sleeve_b"]["history_start"]
 
     @property
-    def cost_one_way(self):
+    def cost_one_way(self) -> float:
         return float(self.raw["sleeve_a"]["cost_one_way"])
 
     @property
-    def decision_frequency_hours(self):
+    def decision_frequency_hours(self) -> int:
         return int(self.raw["decision_frequency_hours"])
 
 
-def _quintile_legs():
+def _quintile_legs() -> tuple[float, float]:
     """Probe `(quantile, leg_gross)` of `size_target` on 20 distinct scores."""
     names = [f"S{i:02d}" for i in range(20)]
     weights = size_target(pd.Series(np.arange(20.0), index=names))
@@ -65,7 +65,7 @@ def _quintile_legs():
     return len(longs) / 20, float(longs.sum())
 
 
-def _tranches():
+def _tranches() -> tuple[int, int, int]:
     """Probe `(entry_offset, exit_offset, sleeves)` of `desired_book` from one unit target."""
     start = not_nat(pd.Timestamp("2026-01-01", tz="UTC"))
     schedule = persistence.HourlySchedule(start, start + 24 * persistence.HOUR)
@@ -78,7 +78,7 @@ def _tranches():
     return int(active[0]) - 1, int(active[-1]), int(round(1 / desired["S"].iloc[active[0]]))
 
 
-def _blend_ratio():
+def _blend_ratio() -> float:
     """Probe TCN share `r` of `blend_weights`: TCN=1 and momentum=3 blend to `r + 3 * (1 - r)`."""
     start = not_nat(pd.Timestamp("2026-01-01", tz="UTC"))
     schedule = persistence.HourlySchedule(start, start + persistence.HOUR)
@@ -90,7 +90,7 @@ def _blend_ratio():
     return (3.0 - float(blended.weights.iloc[0])) / 2.0
 
 
-def _no_trade_band_k():
+def _no_trade_band_k() -> float:
     """Probe half-band multiplier `k` of `band_gap` on a unit target and exit invariance."""
     band, _ = band_gap(
         np.array([0.0, 0.5]),
@@ -103,7 +103,7 @@ def _no_trade_band_k():
     return float(band[0])
 
 
-def shared_constants():
+def shared_constants() -> dict[tuple[str, ...], Any]:
     quantile, leg_gross = _quintile_legs()
     entry, exit_, sleeves = _tranches()
     return {
@@ -130,7 +130,7 @@ def shared_constants():
     }
 
 
-def verify_strategy(raw):
+def verify_strategy(raw: dict[str, Any]) -> StrategyConfig:
     """Return `StrategyConfig`, or raise `ModelContractError` listing every mismatch."""
     problems = []
     if abs(_no_trade_band_k() - NO_TRADE_BAND_K) > 1e-12:

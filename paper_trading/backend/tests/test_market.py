@@ -13,6 +13,8 @@ from paper_trading.market.binance import BinanceClient, BinanceError, SchemaErro
 from paper_trading.market.store import LiveStore
 from paper_trading.settings import ArchiveSources, BinanceSettings
 
+from quant.nat import not_nat
+
 H = 3_600_000
 T0 = int(pd.Timestamp("2026-11-01", tz="UTC").value // 1_000_000)
 
@@ -229,7 +231,7 @@ def test_throttles_near_the_weight_budget():
 def test_malformed_kline_is_skipped_without_losing_its_neighbours(bad, reason):
     rows = [FakeBinance().bar("X", T0 + i * H) for i in range(3)]
     bars, rejected = validate_klines([rows[0], bad(rows[1]), rows[2]], "X", H)
-    assert list(bars.index.asi8) == [T0, T0 + 2 * H]
+    assert list(pd.DatetimeIndex(bars.index).asi8) == [T0, T0 + 2 * H]
     assert len(rejected) == 1 and reason in rejected[0] and "2026-11-01T01:00" in rejected[0]
 
 
@@ -237,11 +239,11 @@ def test_candle_shortened_by_a_trading_halt_is_kept_once_its_hour_is_over():
     """Binance ends the candle at the halt; the Vision archives behind the backtests keep it."""
     row = FakeBinance().bar("X", T0)
     row[6] = T0 + H // 2 - 1
-    during = pd.Timestamp(T0 + H - 1, unit="ms", tz="UTC")
+    during = not_nat(pd.Timestamp(T0 + H - 1, unit="ms", tz="UTC"))
     bars, rejected = validate_klines([row], "X", H, server_now=during)
     assert bars.empty and rejected == []
     bars, rejected = validate_klines(
-        [row], "X", H, server_now=during + pd.Timedelta(milliseconds=1)
+        [row], "X", H, server_now=not_nat(during + pd.Timedelta(milliseconds=1))
     )
     assert bars.close.tolist() == [float(row[4])] and rejected == []
 
@@ -286,7 +288,7 @@ def _bars(start, n, shift=0.0):
 
 def test_store_is_append_only_and_counts_conflicts(tmp_path):
     store = LiveStore(tmp_path)
-    now = pd.Timestamp("2026-11-02", tz="UTC")
+    now = not_nat(pd.Timestamp("2026-11-02", tz="UTC"))
     assert store.append("perp_1h", "AAAUSDT", _bars("2026-11-01", 5), now) == (5, 0)
     assert store.append("perp_1h", "AAAUSDT", _bars("2026-11-01", 5), now) == (
         0,
@@ -300,6 +302,7 @@ def test_store_is_append_only_and_counts_conflicts(tmp_path):
         2,
     )  # 2 new rows; 2 overlapping rows differ: kept as first received
     frame = store.read("perp_1h", "AAAUSDT")
+    assert frame is not None
     assert len(frame) == 7 and frame.close.iloc[3] == 3.0 and frame.index.is_monotonic_increasing
     assert "received_at" in frame and not list(tmp_path.rglob("*.tmp"))
     assert store.last("perp_1h", "AAAUSDT") == pd.Timestamp("2026-11-01 06:00", tz="UTC")
@@ -307,11 +310,11 @@ def test_store_is_append_only_and_counts_conflicts(tmp_path):
 
 # ---------------------------------------------------------------------- acquisition
 def test_daily_receipt_follows_response_across_month_boundary(tmp_path):
-    end = pd.Timestamp("2026-12-01", tz="UTC")
+    end = not_nat(pd.Timestamp("2026-12-01", tz="UTC"))
     clock = ManualClock(end)
 
-    class DelayedDailyClient:
-        def klines(self, market, symbol, interval, start, end, *, server_now):
+    class DelayedDailyClient(BinanceClient):
+        def klines(self, market, symbol, interval, start, end, server_now=None):
             clock.advance("3s")
             bars = pd.DataFrame(
                 {"close": [2.0], "quote_volume": [1e6]}, index=pd.DatetimeIndex([start])
@@ -320,7 +323,7 @@ def test_daily_receipt_follows_response_across_month_boundary(tmp_path):
 
     store = LiveStore(tmp_path)
     archives = ArchiveSources(complete_until="2026-11-30T00:00:00Z")
-    acq = DataAcquisition(DelayedDailyClient(), store, archives, clock)
+    acq = DataAcquisition(DelayedDailyClient(BinanceSettings()), store, archives, clock)
     report = acq.sync_klines("spot_1d", ["XDOWNUSDT"], end)
     assert report.added_rows == 1
     bars = store.read("spot_1d", "XDOWNUSDT")
@@ -330,7 +333,7 @@ def test_daily_receipt_follows_response_across_month_boundary(tmp_path):
 
 def test_acquisition_incremental_sync_and_quality(tmp_path):
     fake = FakeBinance(hours=48, unknown={"BADUSDT"})
-    clock = ManualClock(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC"))
+    clock = ManualClock(not_nat(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC")))
     archives = ArchiveSources(
         spot_1d=[],
         spot_1h=[],
@@ -347,29 +350,31 @@ def test_acquisition_incremental_sync_and_quality(tmp_path):
     assert again.added_rows == 0 and again.status == "OK"
     bad = acq.sync_klines("perp_1h", ["AAAUSDT", "BADUSDT"], end)
     assert bad.status == "DEGRADED" and bad.missing == ["BADUSDT"] and bad.errors
-    late = acq.sync_klines("perp_1h", ["AAAUSDT"], end + pd.Timedelta(hours=2))
+    late = acq.sync_klines("perp_1h", ["AAAUSDT"], not_nat(end + pd.Timedelta(hours=2)))
     assert late.status == "STALE" and late.missing == ["AAAUSDT"]
     funding = acq.sync_funding(
-        ["AAAUSDT", "BBBUSDT"], clock.now(), floor=pd.Timestamp("2026-11-01", tz="UTC")
+        ["AAAUSDT", "BBBUSDT"], clock.now(), floor=not_nat(pd.Timestamp("2026-11-01", tz="UTC"))
     )
     assert funding.status == "OK" and funding.added_rows == 2 * 7  # settlements at 0, 8, ..., 48 h
     stored = LiveStore(tmp_path).read("funding", "BBBUSDT")
+    default = LiveStore(tmp_path).read("funding", "AAAUSDT")
+    assert stored is not None and default is not None
     assert (stored.funding_interval_hours == 4.0).all()  # from fundingInfo; default 8 h otherwise
-    assert (LiveStore(tmp_path).read("funding", "AAAUSDT").funding_interval_hours == 8.0).all()
+    assert (default.funding_interval_hours == 8.0).all()
     metrics = acq.sync_metrics(
-        pd.Timestamp("2026-11-01", tz="UTC"), pd.Timestamp("2026-11-04", tz="UTC")
+        not_nat(pd.Timestamp("2026-11-01", tz="UTC")), not_nat(pd.Timestamp("2026-11-04", tz="UTC"))
     )
     assert metrics.status == "STALE" or metrics.status == "DEGRADED"
     assert any(m.endswith("2026-11-03") for m in metrics.missing)
-    assert LiveStore(tmp_path).has_metrics("BTCUSDT", pd.Timestamp("2026-11-02"))
+    assert LiveStore(tmp_path).has_metrics("BTCUSDT", not_nat(pd.Timestamp("2026-11-02")))
     assert not LiveStore(tmp_path).has_metrics(
-        "BTCUSDT", pd.Timestamp("2026-11-04")
+        "BTCUSDT", not_nat(pd.Timestamp("2026-11-04"))
     )  # never past an unpublished day
 
 
 def test_malformed_candle_does_not_block_its_symbol(tmp_path):
     fake = FakeBinance(hours=5, bad_price={("AAAUSDT", T0 + 2 * H)})
-    clock = ManualClock(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC"))
+    clock = ManualClock(not_nat(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC")))
     archives = ArchiveSources(complete_until="2026-11-01T00:00:00Z")
     store = LiveStore(tmp_path)
     acq = DataAcquisition(client_for(fake), store, archives, clock)
@@ -377,7 +382,7 @@ def test_malformed_candle_does_not_block_its_symbol(tmp_path):
     report = acq.sync_klines("spot_1h", ["AAAUSDT", "BBBUSDT"], end)
     stored = store.read("spot_1h", "AAAUSDT")
     assert stored is not None
-    assert list(stored.index.hour) == [0, 1, 3, 4]
+    assert [pd.Timestamp(t).hour for t in stored.index] == [0, 1, 3, 4]
     assert report.complete == 2 and report.missing == []
     assert report.status == "DEGRADED"
     assert len(report.errors) == 1
@@ -385,7 +390,7 @@ def test_malformed_candle_does_not_block_its_symbol(tmp_path):
     # The next cycle starts after the last stored candle, so the bad one is reported once.
     fake.now_ms += H
     clock.advance("1h")
-    later = acq.sync_klines("spot_1h", ["AAAUSDT", "BBBUSDT"], end + pd.Timedelta(hours=1))
+    later = acq.sync_klines("spot_1h", ["AAAUSDT", "BBBUSDT"], not_nat(end + pd.Timedelta(hours=1)))
     assert later.status == "OK" and later.errors == [] and later.added_rows == 2
 
 

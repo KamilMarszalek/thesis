@@ -5,6 +5,7 @@ from its first trend day at each daily UTC close and stores the latest day's ret
 """
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -24,7 +25,7 @@ class TrendResult:
     members: dict = field(default_factory=dict)  # symbol -> True for last reconstitution top-N
 
 
-def panels(daily, history_start, end):
+def panels(daily: pd.DataFrame, history_start: pd.Timestamp, end: pd.Timestamp) -> trend.DailyBars:
     """Build contiguous `[history_start, end)` close and quote-volume panels."""
     bars = daily.loc[daily.date.ge(history_start) & daily.date.lt(end)]
     grid = pd.date_range(history_start, end, freq="D", inclusive="left")
@@ -48,12 +49,12 @@ def panels(daily, history_start, end):
 class TrendEngine:
     VERSION = "causal-pair-clock-v1"
 
-    def __init__(self, history_start):
+    def __init__(self, history_start: pd.Timestamp | str) -> None:
         self.history_start = not_nat(pd.Timestamp(history_start))
         if self.history_start.tzinfo is None:
             self.history_start = self.history_start.tz_localize("UTC")
 
-    def run(self, daily, start, end):
+    def run(self, daily: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> TrendResult:
         """Simulate days `[start, end)` using bars closed strictly before `end`."""
         start, end = not_nat(pd.Timestamp(start)), not_nat(pd.Timestamp(end))
         if end <= start:
@@ -70,5 +71,5 @@ class TrendEngine:
         return TrendResult(frame, weights, members)
 
     @staticmethod
-    def load(dirs, end):
+    def load(dirs: list[Path], end: pd.Timestamp) -> pd.DataFrame:
         return load_daily(dirs, end)

@@ -13,7 +13,7 @@ from paper_trading.strategy.book import StepResult
 from quant.nat import not_nat
 
 STAMP = not_nat(pd.Timestamp("2026-03-01 10:00", tz="UTC"))
-NOW = pd.Timestamp("2026-03-01 11:01:30", tz="UTC")
+NOW = not_nat(pd.Timestamp("2026-03-01 11:01:30", tz="UTC"))
 
 
 def test_classify_order_status_covers_all_discretionary_outcomes():
@@ -120,7 +120,7 @@ def test_build_pending_records_respects_no_trade_band_and_unbanded_exits():
     vol_mult = pd.Series({"AAAUSDT": 1.0, "BBBUSDT": 5.0, "DDDUSDT": 1.0, "CCCUSDT": 1.0})
     orders, targets = build_pending_records(
         "S1",
-        STAMP + pd.Timedelta(hours=1),
+        not_nat(STAMP + pd.Timedelta(hours=1)),
         desired,
         step,
         10_000.0,

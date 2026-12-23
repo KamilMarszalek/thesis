@@ -8,8 +8,9 @@ funding settlements in `(C_{u-1}, C_u]` via `ObservedFunding`.
 Units: all quantities and notionals are fractions of the sleeve's unit reference capital (1.0).
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 import pandas as pd
@@ -19,7 +20,7 @@ from quant.execution import (
     ONE_WAY_FEE,
     track_hour,
 )
-from quant.funding import COMPLETE
+from quant.funding import COMPLETE, ObservedFunding
 from quant.nat import not_nat
 from quant.no_trade_band import NO_TRADE_BAND_K, band_gap
 
@@ -52,11 +53,11 @@ class PaperBook:
 
     def __init__(
         self,
-        symbols=(),
-        budget=BUDGET,
-        cost_one_way=ONE_WAY_FEE,
-        band_k=NO_TRADE_BAND_K,
-    ):
+        symbols: Iterable[str] = (),
+        budget: float = BUDGET,
+        cost_one_way: float = ONE_WAY_FEE,
+        band_k: float = NO_TRADE_BAND_K,
+    ) -> None:
         if (
             budget != HOURLY_TURNOVER_CAP
             or cost_one_way != ONE_WAY_FEE
@@ -76,7 +77,7 @@ class PaperBook:
         self.last_stamp = None
 
     # ---------------------------------------------------------------- state
-    def register(self, symbols):
+    def register(self, symbols: Iterable[str]) -> None:
         new = [s for s in symbols if s not in self.index]
         for s in new:
             self.index[s] = len(self.symbols)
@@ -85,7 +86,7 @@ class PaperBook:
             self.quantity = np.concatenate([self.quantity, np.zeros(len(new))])
             self.last = np.concatenate([self.last, np.full(len(new), np.nan)])
 
-    def state(self):
+    def state(self) -> dict[str, Any]:
         return {
             "symbols": list(self.symbols),
             "quantity": self.quantity.tolist(),
@@ -98,7 +99,7 @@ class PaperBook:
         }
 
     @classmethod
-    def from_state(cls, state):
+    def from_state(cls, state: dict[str, Any]) -> Self:
         book = cls(
             state["symbols"],
             state["budget"],
@@ -114,7 +115,16 @@ class PaperBook:
         return book
 
     # ---------------------------------------------------------------- one hour
-    def step(self, stamp, desired, prices, events, *, vol_multipliers=None, trade=True):
+    def step(
+        self,
+        stamp: pd.Timestamp,
+        desired: pd.Series,
+        prices: pd.Series,
+        events: ObservedFunding,
+        *,
+        vol_multipliers: pd.Series | None = None,
+        trade: bool = True,
+    ) -> StepResult:
         """Advance the book across candle `stamp` (executes at candle close).
 
         When `trade=False` (catch-up cycle after deadline), priced positions are marked and held
@@ -125,7 +135,7 @@ class PaperBook:
             raise ValueError(f"Book step {stamp} does not follow {self.last_stamp}")
         self.register([s for s in desired.index if s not in self.index])
         symbols = self.symbols
-        desired = desired.reindex(symbols, fill_value=0.0).to_numpy(dtype=float)
+        target = desired.reindex(symbols, fill_value=0.0).to_numpy(dtype=float)
         current = prices.reindex(symbols).to_numpy(dtype=float)
         rel_vol = (
             None
@@ -141,7 +151,7 @@ class PaperBook:
         hour = track_hour(
             self.quantity,
             self.last,
-            desired if trade else held,
+            target if trade else held,
             current,
             rel_vol,
             band_k=self.band_k,
@@ -150,11 +160,11 @@ class PaperBook:
         post = hour.post
         if trade:
             gap = hour.gap
-            blocked = np.where(tradable, 0.0, desired)
+            blocked = np.where(tradable, 0.0, target)
             desired_turnover = hour.desired_turnover
         else:
-            _, gap = band_gap(held, desired, tradable, rel_vol, band_k=self.band_k)
-            blocked = np.where(tradable, gap, desired)
+            _, gap = band_gap(held, target, tradable, rel_vol, band_k=self.band_k)
+            blocked = np.where(tradable, gap, target)
             desired_turnover = float(np.abs(gap).sum())
         traded = hour.turnover
         row: dict[str, Any] = dict(
@@ -173,7 +183,7 @@ class PaperBook:
             longs=int((post > 0).sum()),
             shorts=int((post < 0).sum()),
             largest=hour.largest,
-            tracking_error=float(np.abs(desired - post).sum()),
+            tracking_error=float(np.abs(target - post).sum()),
             stale_gross=float(np.abs(post[~tradable]).sum()),
             filled_orders=int((np.abs(hour.trade) > EPSILON).sum()),
             blocked_orders=int((np.abs(blocked) > EPSILON).sum()),
@@ -193,7 +203,7 @@ class PaperBook:
             stamp,
             row,
             list(symbols),
-            desired,
+            target,
             pre,
             hour.forced,
             gap,

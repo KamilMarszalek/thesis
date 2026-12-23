@@ -11,8 +11,8 @@ import numpy as np
 import pandas as pd
 
 from paper_trading.market.bars import load_daily, read_bars
-from paper_trading.market.sources import metrics_hourly
-from paper_trading.model.contract import ModelContractError
+from paper_trading.market.sources import DirectoryMarketData, metrics_hourly
+from paper_trading.model.contract import ModelContractError, ModelManifest
 from quant import features as qf
 from quant.nat import not_nat
 from quant.universe import membership
@@ -41,12 +41,12 @@ class FeatureBatch:
     stats: dict = field(default_factory=dict)
 
     @property
-    def ready_keys(self):
+    def ready_keys(self) -> pd.DataFrame:
         return self.origins.loc[self.origins.ready, ["timestamp", "symbol"]].reset_index(drop=True)
 
 
 class FeaturePipeline:
-    def __init__(self, market, manifest):
+    def __init__(self, market: DirectoryMarketData, manifest: ModelManifest) -> None:
         if (manifest.feature_pipeline.name, manifest.feature_pipeline.version) != PIPELINE:
             raise ModelContractError(
                 f"Package needs pipeline {manifest.feature_pipeline.name}@{manifest.feature_pipeline.version}, "
@@ -75,7 +75,7 @@ class FeaturePipeline:
         self._daily_cache = {}
 
     # ------------------------------------------------------------------ universe
-    def daily(self, end_day):
+    def daily(self, end_day: pd.Timestamp) -> pd.DataFrame:
         """Daily spot bars (all symbols) with `date < end_day`."""
         end_day = not_nat(pd.Timestamp(end_day)).floor("D")
         if end_day not in self._daily_cache:
@@ -83,7 +83,7 @@ class FeaturePipeline:
             self._daily_cache = {end_day: load_daily(self.market.daily_dirs(), end_day)}
         return self._daily_cache[end_day]
 
-    def membership(self, decision_day):
+    def membership(self, decision_day: pd.Timestamp) -> pd.DataFrame:
         """Point-in-time members for every day through `decision_day` (inclusive), from bars < it."""
         decision_day = not_nat(pd.Timestamp(decision_day)).floor("D")
         if decision_day not in self._membership_cache:
@@ -92,14 +92,14 @@ class FeaturePipeline:
             }
         return self._membership_cache[decision_day]
 
-    def universe(self, decision_day):
+    def universe(self, decision_day: pd.Timestamp) -> pd.DataFrame:
         members = self.membership(decision_day)
         return members.loc[
             members.date == not_nat(pd.Timestamp(decision_day)).floor("D")
         ].reset_index(drop=True)
 
     # ------------------------------------------------------------------ frames
-    def frames(self, hours):
+    def frames(self, hours: pd.DatetimeIndex) -> qf.TCNFrames:
         """Gather point-in-time spot, daily volume, roster, and macro frames for `hours`."""
         span = qf.feature_span(tuple(hours))
         end = hours[-1] + HOUR
@@ -111,7 +111,7 @@ class FeaturePipeline:
         for name in names:
             bars = read_bars(self.market.spot_hourly_dirs(), name, qf.FIELDS, end, start=span.start)
             if not bars.empty:
-                bars.index = bars.index.as_unit("ns")
+                bars.index = pd.DatetimeIndex(bars.index).as_unit("ns")
                 spot[name] = bars
         daily = self.daily(hours[-1].floor("D"))
         daily = daily.loc[daily.symbol.isin(names)]
@@ -140,7 +140,7 @@ class FeaturePipeline:
         )
 
     # ------------------------------------------------------------------ inputs
-    def build(self, hours):
+    def build(self, hours: pd.DatetimeIndex) -> FeatureBatch:
         """Build causal model inputs `[n_ready, L, F]` for decision hours `hours`."""
         hours = pd.DatetimeIndex(hours).tz_convert("UTC").as_unit("ns")
         self.market.guard(hours[-1] + HOUR)

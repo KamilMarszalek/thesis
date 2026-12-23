@@ -7,6 +7,9 @@ the inference pipeline or the strategy branches on the architecture.
   "BCL"/"BFL": the module wants channels first, [B, F, L] (the TCN does).
 """
 
+from collections.abc import Callable
+from typing import Any
+
 import numpy as np
 import torch
 from torch import nn
@@ -14,11 +17,13 @@ from torch import nn
 from paper_trading.model.contract import ModelContractError, check_scores
 from quant.models.tcn import TCNRankNet
 
-REGISTRY = {}
+type Builder = Callable[[dict[str, Any], int, int], tuple[nn.Module, str]]
+
+REGISTRY: dict[str, Builder] = {}
 
 
-def register(name):
-    def wrap(builder):
+def register(name: str) -> Callable[[Builder], Builder]:
+    def wrap(builder: Builder) -> Builder:
         REGISTRY[name] = builder
         return builder
 
@@ -26,7 +31,9 @@ def register(name):
 
 
 @register("tcn_ranknet")
-def build_tcn(config, sequence_length, num_features):
+def build_tcn(
+    config: dict[str, Any], sequence_length: int, num_features: int
+) -> tuple[nn.Module, str]:
     expected = dict(in_channels=num_features, sequence_length=sequence_length)
     for key, value in expected.items():
         if key in config and config[key] != value:
@@ -44,7 +51,7 @@ def build_tcn(config, sequence_length, num_features):
 class MLPRanker(nn.Module):
     """Generic MLP over the flattened sequence. Used for exchangeability tests."""
 
-    def __init__(self, sequence_length, num_features, hidden=32):
+    def __init__(self, sequence_length: int, num_features: int, hidden: int = 32) -> None:
         super().__init__()
         self.net = nn.Sequential(
             nn.Flatten(),
@@ -53,37 +60,48 @@ class MLPRanker(nn.Module):
             nn.Linear(hidden, 1),
         )
 
-    def forward(self, x):  # [B, L, F]
+    def forward(self, x: torch.Tensor) -> torch.Tensor:  # [B, L, F]
         return self.net(x)
 
 
 class GRURanker(nn.Module):
     """Generic GRU encoder, score read from the last time step."""
 
-    def __init__(self, num_features, hidden=16):
+    def __init__(self, num_features: int, hidden: int = 16) -> None:
         super().__init__()
         self.gru = nn.GRU(num_features, hidden, batch_first=True)
         self.head = nn.Linear(hidden, 1)
 
-    def forward(self, x):  # [B, L, F]
+    def forward(self, x: torch.Tensor) -> torch.Tensor:  # [B, L, F]
         out, _ = self.gru(x)
         return self.head(out[:, -1, :])
 
 
 @register("mlp_ranker")
-def build_mlp(config, sequence_length, num_features):
+def build_mlp(
+    config: dict[str, Any], sequence_length: int, num_features: int
+) -> tuple[nn.Module, str]:
     return MLPRanker(sequence_length, num_features, config.get("hidden", 32)), "BLF"
 
 
 @register("gru_ranker")
-def build_gru(config, sequence_length, num_features):
+def build_gru(
+    config: dict[str, Any], sequence_length: int, num_features: int
+) -> tuple[nn.Module, str]:
     return GRURanker(num_features, config.get("hidden", 16)), "BLF"
 
 
 class TorchRankingModel:
     """Contract adapter: [B, L, F] float32 in, [B] float64 finite scores out."""
 
-    def __init__(self, module, layout, sequence_length, num_features, device="cpu"):
+    def __init__(
+        self,
+        module: nn.Module,
+        layout: str,
+        sequence_length: int,
+        num_features: int,
+        device: str = "cpu",
+    ) -> None:
         if layout not in {"BLF", "BFL"}:
             raise ModelContractError(f"Unknown input layout {layout}")
         self.module = module.to(device).eval()
@@ -92,7 +110,7 @@ class TorchRankingModel:
         self.num_features = num_features
         self.device = device
 
-    def score(self, x):
+    def score(self, x: np.ndarray) -> np.ndarray:
         x = np.asarray(x)
         if x.ndim != 3 or x.shape[1:] != (self.sequence_length, self.num_features):
             raise ModelContractError(
@@ -109,7 +127,9 @@ class TorchRankingModel:
         return check_scores(out.reshape(len(x), -1)[:, 0].double().cpu().numpy(), len(x))
 
 
-def build(architecture_type, config, sequence_length, num_features):
+def build(
+    architecture_type: str, config: dict[str, Any], sequence_length: int, num_features: int
+) -> tuple[nn.Module, str]:
     if architecture_type not in REGISTRY:
         raise ModelContractError(
             f"Architecture '{architecture_type}' is not registered ({sorted(REGISTRY)})"

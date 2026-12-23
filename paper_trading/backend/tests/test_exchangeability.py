@@ -9,9 +9,11 @@ import json
 
 import numpy as np
 import pytest
+from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.model.contract import ModelContractError
 from paper_trading.model.package import build_model, load_package
 from paper_trading.model.testing import create_synthetic_package
+from paper_trading.settings import ArchiveSources
 from paper_trading.strategy.features import FEATURES, FeaturePipeline
 
 SYNTHETIC = [
@@ -70,7 +72,9 @@ def test_the_pipeline_serves_a_synthetic_package_of_its_own_layout(tmp_path, pac
         seed=2,
         strategy_from=package_path,
     )
-    FeaturePipeline(market=None, manifest=load_package(path).manifest)
+    FeaturePipeline(
+        market=DirectoryMarketData(ArchiveSources()), manifest=load_package(path).manifest
+    )
     other = create_synthetic_package(
         tmp_path / "other",
         architecture="mlp_ranker",
@@ -80,4 +84,6 @@ def test_the_pipeline_serves_a_synthetic_package_of_its_own_layout(tmp_path, pac
         strategy_from=package_path,
     )
     with pytest.raises(ModelContractError, match="sequence length"):
-        FeaturePipeline(market=None, manifest=load_package(other).manifest)
+        FeaturePipeline(
+            market=DirectoryMarketData(ArchiveSources()), manifest=load_package(other).manifest
+        )

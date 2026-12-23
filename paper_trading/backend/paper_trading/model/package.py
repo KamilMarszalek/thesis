@@ -25,7 +25,7 @@ from paper_trading.model.contract import (
 )
 
 
-def file_sha256(path):
+def file_sha256(path: Path | str) -> str:
     h = hashlib.sha256()
     with Path(path).open("rb") as handle:
         for block in iter(lambda: handle.read(1 << 20), b""):
@@ -41,11 +41,11 @@ class ModelPackage:
     manifest_sha256: str
 
     @property
-    def checkpoint_path(self):
+    def checkpoint_path(self) -> Path:
         return self.root / self.manifest.checkpoint.path
 
     @property
-    def identity(self):
+    def identity(self) -> dict[str, Any]:
         m = self.manifest
         return {
             "model_id": m.model_id,
@@ -60,7 +60,7 @@ class ModelPackage:
         }
 
 
-def load_package(path):
+def load_package(path: Path | str) -> ModelPackage:
     root = Path(path)
     manifest_file = root / "manifest.json"
     if not manifest_file.is_file():
@@ -91,7 +91,9 @@ def load_package(path):
     return ModelPackage(root, manifest, strategy, hashlib.sha256(raw).hexdigest())
 
 
-def build_model(package, device="cpu", threads=1):
+def build_model(
+    package: ModelPackage, device: str = "cpu", threads: int = 1
+) -> architectures.TorchRankingModel:
     """Instantiate the registered architecture and load the verified weights strictly."""
     m = package.manifest
     torch.set_num_threads(max(1, int(threads)))

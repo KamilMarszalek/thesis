@@ -5,13 +5,15 @@ A read is bounded by `end_exclusive` (candle open time), so a caller only sees b
 before the instant it is allowed to observe.
 """
 
+from pathlib import Path
+
 import pandas as pd
 import pyarrow.parquet as pq
 
 DAILY_FIELDS = ["close", "quote_volume"]
 
 
-def splice_bars(parts, end_exclusive):
+def splice_bars(parts: list[pd.DataFrame], end_exclusive: pd.Timestamp) -> pd.DataFrame:
     clipped = [part.loc[part.index < end_exclusive] for part in parts]
     if not clipped:
         return pd.DataFrame()
@@ -19,7 +21,15 @@ def splice_bars(parts, end_exclusive):
     return bars.loc[~bars.index.duplicated(keep="first")].sort_index(kind="stable")
 
 
-def read_bars(sources, symbol, columns, end_exclusive, *, start=None, include_receipt=False):
+def read_bars(
+    sources: list[Path],
+    symbol: str,
+    columns: list[str],
+    end_exclusive: pd.Timestamp,
+    *,
+    start: pd.Timestamp | None = None,
+    include_receipt: bool = False,
+) -> pd.DataFrame:
     paths = [source / f"{symbol}.parquet" for source in sources]
     filters = [("open_time", "<", end_exclusive.to_pydatetime())]
     if start is not None:
@@ -34,7 +44,7 @@ def read_bars(sources, symbol, columns, end_exclusive, *, start=None, include_re
     return splice_bars(parts, end_exclusive)
 
 
-def load_daily(sources, end_exclusive):
+def load_daily(sources: list[Path], end_exclusive: pd.Timestamp) -> pd.DataFrame:
     """Daily USDT bars before the end, retaining live receipt times if supplied."""
     symbols = sorted({path.stem for source in sources for path in source.glob("*USDT.parquet")})
     parts = []

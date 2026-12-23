@@ -14,7 +14,9 @@ same pipeline and package, scores them, and compares with what the live process 
 
 import json
 import time
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -22,16 +24,20 @@ import pandas as pd
 from paper_trading.engine.persistence import SESSION_MODEL_FIELDS
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.model.package import build_model, load_package
+from paper_trading.settings import Settings
 from paper_trading.storage.db import Database
 from paper_trading.strategy.features import FeaturePipeline
 from paper_trading.strategy.prediction import SCORE, PredictionEngine
+from quant.nat import not_nat
 
 
-def _utc(series):
+def _utc(series: pd.Series) -> pd.Series:
     return pd.to_datetime(series, utc=True)
 
 
-def decision_starts(stamps, cycles):
+def decision_starts(
+    stamps: Iterable[pd.Timestamp], cycles: pd.DataFrame
+) -> dict[pd.Timestamp, pd.Timestamp]:
     """When the computation of each scored hour started: its own cycle, or its day's warm-up block."""
     own = cycles[cycles.kind != "WARMUP"].set_index("stamp").started_at
     warm = cycles[cycles.kind == "WARMUP"]
@@ -45,7 +51,7 @@ def decision_starts(stamps, cycles):
     return out
 
 
-def late_rows(market_dir, starts):
+def late_rows(market_dir: Path | str, starts: dict[pd.Timestamp, pd.Timestamp]) -> tuple[int, int]:
     """Live-store spot 1h rows with open_time <= stamp received after that hour's computation started."""
     late = total = 0
     for path in sorted((Path(market_dir) / "spot_1h").glob("*.parquet")):
@@ -64,10 +70,12 @@ def late_rows(market_dir, starts):
     return late, total
 
 
-def run(db_path, out, settings):
+def run(db_path: Path | str, out: Path | str, settings: Settings) -> dict[str, Any]:
     t0 = time.monotonic()
     db = Database(db_path, readonly=True)
     session = db.one("SELECT * FROM sessions ORDER BY created_at DESC LIMIT 1")
+    if session is None:
+        raise RuntimeError(f"No session in {db_path}")
     sid = session["session_id"]
     package = load_package(settings.model_package)
     identity = package.identity
@@ -134,7 +142,7 @@ def run(db_path, out, settings):
                 ),
             )
         )
-    stamps = [pd.Timestamp(s) for s in sorted(stored.stamp.unique())]
+    stamps = [not_nat(pd.Timestamp(s)) for s in sorted(stored.stamp.unique())]
     late, total = late_rows(settings.market_dir, decision_starts(stamps, cycles))
     result = dict(
         generated_at=pd.Timestamp.now(tz="UTC").isoformat(),
