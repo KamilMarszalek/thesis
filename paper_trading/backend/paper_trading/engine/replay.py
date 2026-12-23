@@ -23,6 +23,7 @@ from paper_trading.clock import ReplayClock, utc
 from paper_trading.engine.orchestrator import HOUR, Orchestrator
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.settings import Settings
+from paper_trading.states import SessionMode
 from paper_trading.storage.db import Database
 from quant.nat import not_nat
 from quant.signals.persistence import HourlySchedule
@@ -39,7 +40,7 @@ def run_replay(
     score_override: pd.DataFrame | None = None,
     block_features: bool = True,
     progress: Callable[[int, int, float], None] | None = None,
-    mode: str = "replay",
+    mode: SessionMode = "replay",
 ) -> Orchestrator:
     """Replay [start, end) into `db_path`. mode="demo" marks a session built on synthetic data."""
     if mode not in ("replay", "demo"):

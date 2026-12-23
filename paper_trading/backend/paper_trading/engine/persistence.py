@@ -13,6 +13,7 @@ import pandas as pd
 
 from paper_trading.engine.orders import BookRecords, num_or_none
 from paper_trading.market.acquisition import DatasetReport
+from paper_trading.states import AppState, CycleKind, EventKind, EventLevel, SessionMode
 from paper_trading.storage.db import Database, dumps, insert_many, iso
 from paper_trading.strategy.prediction import SCORE
 from paper_trading.strategy.signals import StampDecision
@@ -41,7 +42,7 @@ class SessionStore:
         *,
         session_id: str,
         created_at: pd.Timestamp,
-        mode: str,
+        mode: SessionMode,
         start: pd.Timestamp,
         anchor: pd.Timestamp,
         trend_start: pd.Timestamp,
@@ -99,7 +100,7 @@ class SessionStore:
         self,
         conn: sqlite3.Connection,
         session_id: str,
-        state: str,
+        state: AppState,
         reason: str | None,
         now: pd.Timestamp,
     ) -> None:
@@ -127,8 +128,8 @@ class SessionStore:
         conn: sqlite3.Connection,
         session_id: str | None,
         at: pd.Timestamp,
-        level: str,
-        kind: str,
+        level: EventLevel,
+        kind: EventKind,
         message: str,
         data: dict[str, Any] | None = None,
     ) -> None:
@@ -324,7 +325,7 @@ class SessionStore:
         cycle_id: str,
         session_id: str,
         stamp: pd.Timestamp,
-        kind: str,
+        kind: CycleKind,
         due_at: pd.Timestamp,
         started_at: pd.Timestamp,
         finished_at: pd.Timestamp,

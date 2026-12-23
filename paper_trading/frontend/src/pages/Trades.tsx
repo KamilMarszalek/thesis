@@ -11,10 +11,11 @@ import { pct, price, usdt, utc } from '@/lib/format'
 
 type Order = Schemas['OrderRow']
 type Trade = Schemas['TradeRow']
+type OrderStatus = Schemas['OrderStatus']
 const oc = createColumnHelper<Features, Order>()
 const tc = createColumnHelper<Features, Trade>()
 
-const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' | 'long' }> = {
+const STATUS: Record<OrderStatus, { label: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' | 'long' }> = {
   PENDING: { label: 'pending', tone: 'long' },
   FILLED: { label: 'filled', tone: 'ok' },
   PARTIAL: { label: 'partly filled', tone: 'warn' },
@@ -22,6 +23,7 @@ const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'danger' | '
   FORCED_EXIT: { label: 'forced exit, no price', tone: 'warn' },
   MISSED: { label: 'missed, data after deadline', tone: 'neutral' },
 }
+const isStatus = (v: string): v is OrderStatus => v in STATUS
 
 const orderColumns = [
   oc.accessor('row_stamp', { header: 'Candle', cell: (i) => utc(i.getValue()) }),
@@ -64,7 +66,7 @@ const tradeColumns = [
 ]
 
 export function Trades() {
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState<OrderStatus>()
   const orders = useApi('/api/v1/orders', { status, limit: 1000 })
   const trades = useApi('/api/v1/trades', { limit: 1000 })
   return (
@@ -85,8 +87,8 @@ export function Trades() {
                       <label className="flex items-center gap-2 text-xs text-muted-foreground">
                         Status
                         <select
-                          value={status}
-                          onChange={(e) => setStatus(e.target.value)}
+                          value={status ?? ''}
+                          onChange={(e) => setStatus(isStatus(e.target.value) ? e.target.value : undefined)}
                           aria-label="Status filter"
                           className="h-7 rounded-sm border border-border bg-background px-1 text-sm text-foreground"
                         >

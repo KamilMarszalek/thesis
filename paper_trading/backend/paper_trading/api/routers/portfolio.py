@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query
 from paper_trading.api import schemas as S
 from paper_trading.api.queries import Reader, finite
 from paper_trading.runtime import Runtime
+from paper_trading.states import OrderStatus
 from paper_trading.storage.db import iso
 
 
@@ -184,7 +185,7 @@ def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
 
     @router.get("/orders", response_model=S.Envelope[S.Page[S.OrderRow]], tags=["trading"])
     def orders(
-        status: str | None = None,
+        status: OrderStatus | None = None,
         symbol: str | None = None,
         limit: int = Query(100, ge=1, le=1000),
         offset: int = Query(0, ge=0),
@@ -194,7 +195,7 @@ def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
         where, params = ["session_id = ?"], [sid]
         if status:
             where.append("status = ?")
-            params.append(status.upper())
+            params.append(status)
         if symbol:
             where.append("symbol = ?")
             params.append(symbol.upper())

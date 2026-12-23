@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from paper_trading.states import AllocationSource
 from paper_trading.storage.db import iso
 from quant.nat import not_nat
 
@@ -31,7 +32,7 @@ class Allocation:
     w_a: float
     w_b: float
     set_at: str
-    source: str  # "package" (default) or "user"
+    source: AllocationSource  # "package" is the default split
 
 
 def split(tcn_share: float) -> tuple[float, float]:

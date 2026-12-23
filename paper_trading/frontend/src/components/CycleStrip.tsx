@@ -32,10 +32,8 @@ export function CycleStrip() {
   }
   if (items.length === 0) return <p className="text-sm text-muted-foreground">No hourly cycles yet.</p>
   const end = Math.max(...items.map((c) => Date.parse(c.stamp)))
-  const cells = Array.from({ length: HOURS }, (_, i) => {
-    const iso = new Date(end - (HOURS - 1 - i) * 3_600_000).toISOString().replace('.000Z', 'Z')
-    return { iso, ...cell(byStamp.get(iso)) }
-  })
+  const isoAt = (i: number) => new Date(end - (HOURS - 1 - i) * 3_600_000).toISOString().replace('.000Z', 'Z')
+  const cells = Array.from({ length: HOURS }, (_, i) => ({ iso: isoAt(i), ...cell(byStamp.get(isoAt(i))) }))
   return (
     <div>
       <ol className="flex items-end gap-px sm:gap-[2px]" aria-label={`Last ${HOURS} hourly cycles`}>
@@ -44,8 +42,8 @@ export function CycleStrip() {
         ))}
       </ol>
       <div className="mt-1 flex justify-between text-xs text-muted-foreground num">
-        <span>{utc(cells[0].iso)}</span>
-        <span>{utc(cells[cells.length - 1].iso)}</span>
+        <span>{utc(isoAt(0))}</span>
+        <span>{utc(isoAt(HOURS - 1))}</span>
       </div>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {LEGEND.map((l) => (

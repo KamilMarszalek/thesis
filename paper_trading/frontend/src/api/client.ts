@@ -9,7 +9,8 @@ type GetOk<P extends GetPath> = paths[P] extends {
 }
   ? R
   : never
-type Query = Record<string, string | number | boolean | undefined | null>
+/** The endpoint's own query parameters; `undefined` for an endpoint that takes none. */
+type GetQuery<P extends GetPath> = paths[P] extends { get: { parameters: { query?: infer Q } } } ? Q : never
 
 export const POLL_MS = 15_000
 
@@ -21,7 +22,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiGet<P extends GetPath>(path: P, query?: Query, signal?: AbortSignal): Promise<GetOk<P>> {
+export async function apiGet<P extends GetPath>(path: P, query?: GetQuery<P>, signal?: AbortSignal): Promise<GetOk<P>> {
   const params = new URLSearchParams()
   for (const [k, v] of Object.entries(query ?? {}))
     if (v !== undefined && v !== null && v !== '') params.set(k, String(v))
@@ -76,7 +77,7 @@ export async function apiPut<P extends PutPath>(path: P, body: PutIo<P>['body'])
 
 export function useApi<P extends GetPath>(
   path: P,
-  query?: Query,
+  query?: GetQuery<P>,
   options?: { poll?: number | false; enabled?: boolean },
 ) {
   return useQuery({

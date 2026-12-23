@@ -12,14 +12,14 @@ import { day, duration, int, utc } from '@/lib/format'
 
 type Ev = Schemas['EventOut']
 
-const KIND: Record<string, string> = {
+const KIND: Record<Schemas['EventKind'], string> = {
   STATE: 'state change',
   SESSION_CREATED: 'session created',
   SESSION_RESTORED: 'session resumed',
   WARMUP_DONE: 'warm-up done',
   RISK_HALT: 'risk halt',
   CYCLE_FAILED: 'cycle failed',
-  DATA: 'data',
+  ALLOCATION: 'allocation change',
 }
 const GROUP: Record<string, string> = { 'cross-sectional rank': 'rank', 'regime (lag 48 h)': 'regime, 48 h lag' }
 

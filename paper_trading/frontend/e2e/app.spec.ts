@@ -96,7 +96,7 @@ test('mobile layout keeps navigation reachable and nothing overflows', async ({ 
     ['/performance', 'Performance'],
     ['/system', 'Model & system'],
     ['/configuration', 'Configuration'],
-  ]) {
+  ] as const) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
     await page.waitForLoadState('networkidle')

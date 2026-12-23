@@ -27,6 +27,7 @@ from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.market.store import LiveStore
 from paper_trading.model.package import ModelPackage, load_package
 from paper_trading.settings import Settings
+from paper_trading.states import AppState, CycleKind
 from paper_trading.storage.db import Database, dumps, iso
 from paper_trading.strategy import allocation
 from quant.features import MACRO_CHANNELS
@@ -91,7 +92,7 @@ class Runtime:
         self.stop_event = threading.Event()
         self.thread = None
         self.orchestrator: Orchestrator | None = None
-        self._state = "INITIALIZING"
+        self._state: AppState = "INITIALIZING"
         self._reason = "starting"
         self.lock = None
         self.package = None
@@ -99,7 +100,7 @@ class Runtime:
         self._reference = None
 
     # ------------------------------------------------------------------ read helpers
-    def state(self) -> str:
+    def state(self) -> AppState:
         if self.orchestrator is not None:
             return self.orchestrator.state
         if not self.live:
@@ -356,7 +357,7 @@ class Runtime:
         return not_nat(self.clock.now() + delay)
 
     def _record_failure(
-        self, orch: Orchestrator, stamp: pd.Timestamp, kind: str, error: Exception
+        self, orch: Orchestrator, stamp: pd.Timestamp, kind: CycleKind, error: Exception
     ) -> None:
         log.exception("Cycle %s failed", stamp)
         try:

@@ -155,6 +155,18 @@ def test_ranking_and_pagination(served):
     assert client.get("/api/v1/trades", params={"limit": 0}).status_code == 422
 
 
+def test_status_filters_accept_only_known_values(served):
+    client, _, _ = served
+    for path, name, field in (
+        ("/api/v1/orders", "status", "status"),
+        ("/api/v1/system/events", "level", "level"),
+    ):
+        known = client.get(path).json()["data"]["items"][0][field]
+        page = client.get(path, params={name: known}).json()["data"]
+        assert page["total"] > 0 and {r[field] for r in page["items"]} == {known}
+        assert client.get(path, params={name: "UNKNOWN"}).status_code == 422
+
+
 def test_portfolio_is_consistent_with_positions(served):
     client, _, _ = served
     summary = client.get("/api/v1/portfolio").json()["data"]
