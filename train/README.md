@@ -8,9 +8,9 @@ Run from the repository root with Python 3.14 and `uv`. This offline training pa
 
 **Without the originals** you can still train your own model with the same method. Add `--allow-changed-metrics` to `download`, `prepare` and `fit`. The flag accepts changed metrics and the resulting input windows. It never replaces cached files, and the row, label and batch checks still apply. Because the window digest also covers spot features, a changed spot archive that leaves the labels intact would go unnoticed. The result is a different model. Its manifest records `original_inputs: false`, the published results do not apply to it, and later downloads can give yet another model.
 
-The following PowerShell commands use the original CUDA build of PyTorch for the fit. Use a fresh output directory for each run.
+The following commands work in PowerShell and Bash. They use the original CUDA build of PyTorch for the fit. Use a fresh output directory for each run.
 
-```powershell
+```shell
 uv sync --locked
 uv run --locked python -m train download
 uv run --locked python -m train prepare
@@ -39,7 +39,7 @@ The fit command's `identical to reference` message compares against the original
 
 Skip the download when the original per-symbol Parquet and metrics directories are available. For example, from the repository root with `$raw` pointing to an existing raw data directory, run
 
-```powershell
+```shell
 uv run --locked python -m train prepare --daily "$raw/xsec0/spot_1d" --hourly "$raw/xsec1/spot_1h" --metrics "$raw/binance_metrics" "$raw/tcn_l24_final_metrics"
 ```
 

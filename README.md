@@ -23,7 +23,7 @@ Engineering thesis repository for a systematic cryptocurrency portfolio prototyp
 
 Requires Python 3.14 and [`uv`](https://docs.astral.sh/uv/):
 
-```powershell
+```shell
 uv sync --locked --dev
 uv run ruff format --check quant train tests paper_trading/backend
 uv run ruff check quant train tests paper_trading/backend
@@ -35,7 +35,7 @@ uv run pytest -v tests
 
 Run the full backend + frontend stack with Docker Compose (see [`paper_trading/README.md`](paper_trading/README.md) for local non-Docker setup, replay mode, and model package options):
 
-```powershell
+```shell
 cd paper_trading
 docker compose up --build
 ```

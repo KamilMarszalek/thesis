@@ -23,8 +23,8 @@ Each package contains four JSON/binary files verified against the model contract
 
 ## Verification
 
-```powershell
-cd paper_trading\backend
+```shell
+cd paper_trading/backend
 uv run python -m paper_trading verify-model ../model_packages/tcn_l24_deterministic_pre2026
 ```
 
