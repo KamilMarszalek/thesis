@@ -2696,9 +2696,15 @@
             "title": "Funding Complete Hours"
           },
           "reference": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Reference"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferencePerformance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the model package has no historical backtest"
           }
         },
         "type": "object",
@@ -3219,6 +3225,110 @@
           "score"
         ],
         "title": "RankingRow"
+      },
+      "ReferencePerformance": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "checkpoint_sha256": {
+            "type": "string",
+            "title": "Checkpoint Sha256"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "reference_capital_usdt": {
+            "type": "number",
+            "title": "Reference Capital Usdt"
+          },
+          "accounting": {
+            "type": "string",
+            "title": "Accounting"
+          },
+          "cost_one_way_bps": {
+            "type": "number",
+            "title": "Cost One Way Bps"
+          },
+          "w_a": {
+            "type": "number",
+            "title": "W A"
+          },
+          "w_b": {
+            "type": "number",
+            "title": "W B"
+          },
+          "product_cumulative": {
+            "type": "number",
+            "title": "Product Cumulative"
+          },
+          "sleeve_a_cumulative": {
+            "type": "number",
+            "title": "Sleeve A Cumulative"
+          },
+          "sleeve_b_cumulative": {
+            "type": "number",
+            "title": "Sleeve B Cumulative"
+          },
+          "product_sharpe": {
+            "type": "number",
+            "title": "Product Sharpe"
+          },
+          "sleeve_a_sharpe": {
+            "type": "number",
+            "title": "Sleeve A Sharpe"
+          },
+          "sleeve_b_sharpe": {
+            "type": "number",
+            "title": "Sleeve B Sharpe"
+          },
+          "product_max_drawdown": {
+            "type": "number",
+            "title": "Product Max Drawdown"
+          },
+          "sleeve_a_max_drawdown": {
+            "type": "number",
+            "title": "Sleeve A Max Drawdown"
+          },
+          "sleeve_b_max_drawdown": {
+            "type": "number",
+            "title": "Sleeve B Max Drawdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "model_id",
+          "checkpoint_sha256",
+          "period",
+          "days",
+          "reference_capital_usdt",
+          "accounting",
+          "cost_one_way_bps",
+          "w_a",
+          "w_b",
+          "product_cumulative",
+          "sleeve_a_cumulative",
+          "sleeve_b_cumulative",
+          "product_sharpe",
+          "sleeve_a_sharpe",
+          "sleeve_b_sharpe",
+          "product_max_drawdown",
+          "sleeve_a_max_drawdown",
+          "sleeve_b_max_drawdown"
+        ],
+        "title": "ReferencePerformance",
+        "description": "Historical backtest of the packaged checkpoint (`reference_performance.json`)."
       },
       "SessionInfoOut": {
         "properties": {

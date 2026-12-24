@@ -58,7 +58,7 @@ describe('Performance', () => {
           turnover: 1.5,
           hours: 72,
           funding_complete_hours: 70,
-          reference: {},
+          reference: null,
         },
       },
       '/api/v1/performance/equity': { meta: META, data: { daily: [], hourly: [] } },
@@ -104,7 +104,6 @@ describe('Performance', () => {
           hours: 24,
           funding_complete_hours: 24,
           reference: {
-            available: true,
             period: '2026-01-01 .. 2026-10-31',
             days: 304,
             cost_one_way_bps: 15,

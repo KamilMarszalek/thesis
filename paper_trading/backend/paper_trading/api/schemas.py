@@ -354,6 +354,30 @@ class Metrics(BaseModel):
     worst_day: float | None
 
 
+class ReferencePerformance(BaseModel):
+    """Historical backtest of the packaged checkpoint (`reference_performance.json`)."""
+
+    label: str
+    model_id: str
+    checkpoint_sha256: str
+    period: str
+    days: int
+    reference_capital_usdt: float
+    accounting: str
+    cost_one_way_bps: float
+    w_a: float
+    w_b: float
+    product_cumulative: float
+    sleeve_a_cumulative: float
+    sleeve_b_cumulative: float
+    product_sharpe: float
+    sleeve_a_sharpe: float
+    sleeve_b_sharpe: float
+    product_max_drawdown: float
+    sleeve_a_max_drawdown: float
+    sleeve_b_max_drawdown: float
+
+
 class Performance(BaseModel):
     product: Metrics
     sleeve_a: Metrics
@@ -363,7 +387,9 @@ class Performance(BaseModel):
     turnover: float
     hours: int
     funding_complete_hours: int
-    reference: dict
+    reference: ReferencePerformance | None = Field(
+        description="null when the model package has no historical backtest"
+    )
 
 
 class EquityPoint(BaseModel):

@@ -981,10 +981,8 @@ export interface components {
             hours: number;
             /** Funding Complete Hours */
             funding_complete_hours: number;
-            /** Reference */
-            reference: {
-                [key: string]: unknown;
-            };
+            /** @description null when the model package has no historical backtest */
+            reference: components["schemas"]["ReferencePerformance"] | null;
         };
         /** PortfolioSummary */
         PortfolioSummary: {
@@ -1114,6 +1112,50 @@ export interface components {
              */
             weight?: number | null;
             side?: components["schemas"]["PositionSide"] | null;
+        };
+        /**
+         * ReferencePerformance
+         * @description Historical backtest of the packaged checkpoint (`reference_performance.json`).
+         */
+        ReferencePerformance: {
+            /** Label */
+            label: string;
+            /** Model Id */
+            model_id: string;
+            /** Checkpoint Sha256 */
+            checkpoint_sha256: string;
+            /** Period */
+            period: string;
+            /** Days */
+            days: number;
+            /** Reference Capital Usdt */
+            reference_capital_usdt: number;
+            /** Accounting */
+            accounting: string;
+            /** Cost One Way Bps */
+            cost_one_way_bps: number;
+            /** W A */
+            w_a: number;
+            /** W B */
+            w_b: number;
+            /** Product Cumulative */
+            product_cumulative: number;
+            /** Sleeve A Cumulative */
+            sleeve_a_cumulative: number;
+            /** Sleeve B Cumulative */
+            sleeve_b_cumulative: number;
+            /** Product Sharpe */
+            product_sharpe: number;
+            /** Sleeve A Sharpe */
+            sleeve_a_sharpe: number;
+            /** Sleeve B Sharpe */
+            sleeve_b_sharpe: number;
+            /** Product Max Drawdown */
+            product_max_drawdown: number;
+            /** Sleeve A Max Drawdown */
+            sleeve_a_max_drawdown: number;
+            /** Sleeve B Max Drawdown */
+            sleeve_b_max_drawdown: number;
         };
         /** SessionInfoOut */
         SessionInfoOut: {

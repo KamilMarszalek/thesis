@@ -11,13 +11,14 @@ import logging
 import os
 import threading
 import traceback
+from functools import cached_property
 from pathlib import Path
-from typing import Any, Self
+from typing import Self
 
 import pandas as pd
 
 from paper_trading import shared_code
-from paper_trading.api.schemas import ModelInfo
+from paper_trading.api.schemas import ModelInfo, ReferencePerformance
 from paper_trading.clock import Clock, SystemClock
 from paper_trading.engine.orchestrator import DataNotReady, Orchestrator
 from paper_trading.engine.persistence import SESSION_MODEL_FIELDS, SessionStore
@@ -97,7 +98,6 @@ class Runtime:
         self.lock = None
         self.package = None
         self.client = client
-        self._reference = None
 
     # ------------------------------------------------------------------ read helpers
     def state(self) -> AppState:
@@ -228,14 +228,14 @@ class Runtime:
             },
         )
 
-    def reference_summary(self) -> dict[str, Any]:
-        if self._reference is None:
-            path = self._package().root / "reference_performance.json"
-            if path.is_file():
-                self._reference = json.loads(path.read_text(encoding="utf-8"))
-            else:
-                self._reference = {"available": False}
-        return self._reference
+    @cached_property
+    def reference_performance(self) -> ReferencePerformance | None:
+        """Backtest stored in the package; None without the file or with `"available": false`."""
+        path = self._package().root / "reference_performance.json"
+        if not path.is_file():
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return ReferencePerformance.model_validate(data) if data["available"] else None
 
     # ------------------------------------------------------------------ live loop
     def start(self) -> None:
