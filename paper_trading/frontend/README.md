@@ -19,8 +19,8 @@ React 19 + TypeScript + Vite + Tailwind CSS + ECharts dashboard for observing th
 
 ## Commands
 
-```powershell
-cd paper_trading\frontend
+```shell
+cd paper_trading/frontend
 npm ci
 npm run dev          # Vite dev server
 npm run format:check # oxfmt check

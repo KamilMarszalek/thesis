@@ -15,11 +15,13 @@ Live and historical-replay paper trading application for the `TCN_L24` cross-sec
 
 ## Running
 
+Commands work in both PowerShell and Bash unless labelled for one of them. Each block that starts with `cd` assumes the repository root.
+
 A live session needs price history before it can start. Read [Market history](#market-history) first.
 
 ### Docker Compose
 
-```powershell
+```shell
 cd paper_trading
 docker compose up --build
 ```
@@ -30,15 +32,29 @@ Dashboard: <http://127.0.0.1:8080>, OpenAPI docs: <http://127.0.0.1:8000/docs> (
 
 Requires Python 3.14 + `uv` and Node.js 22+:
 
-```powershell
-cd paper_trading\backend
+```shell
+cd paper_trading/backend
 uv sync --locked --dev
-$env:PT_VAR_DIR = "..\var\live-v2-1"
+```
+
+In the same terminal, choose the session directory and start the backend. In PowerShell:
+
+```powershell
+$env:PT_VAR_DIR = "../var/live-v2-1"
 uv run python -m paper_trading serve --port 8000
 ```
 
-```powershell
-cd paper_trading\frontend
+In Bash:
+
+```bash
+export PT_VAR_DIR="../var/live-v2-1"
+uv run python -m paper_trading serve --port 8000
+```
+
+Build and serve the dashboard in a second terminal:
+
+```shell
+cd paper_trading/frontend
 npm ci
 npm run build
 npx vite preview --host 127.0.0.1 --port 4173
@@ -61,7 +77,11 @@ The universe needs 90 daily bars per pair and the trend sleeve needs 180. The ba
 Then set the path before `serve`, and again whenever you resume the session:
 
 ```powershell
-$env:PT_CONFIG = "..\var\settings.json"
+$env:PT_CONFIG = "../var/settings.json"   # PowerShell
+```
+
+```bash
+export PT_CONFIG="../var/settings.json"   # Bash
 ```
 
 The first start then downloads about eight months of data and took about seven minutes in a test on 2026-12-24. This covers local runs only, because Docker Compose does not pass `PT_CONFIG`.
@@ -71,9 +91,16 @@ The first start then downloads about eight months of data and took about seven m
 Replay runs the live engine on the archives, without network access, and writes a separate database. It always needs the archives.
 
 ```powershell
-cd paper_trading\backend
-$env:PT_DATA_ROOT = "C:\path\to\checkout-with-data"
-uv run python -m paper_trading replay --start 2026-10-01 --end 2026-10-02 --db ..\var\replay\october.sqlite3
+$env:PT_DATA_ROOT = "C:/path/to/checkout-with-data"   # PowerShell
+```
+
+```bash
+export PT_DATA_ROOT="/path/to/checkout-with-data"   # Bash
+```
+
+```shell
+cd paper_trading/backend
+uv run python -m paper_trading replay --start 2026-10-01 --end 2026-10-02 --db ../var/replay/october.sqlite3
 ```
 
 The end is exclusive. Add `--resume` to continue an interrupted replay. The first progress line appears after a few minutes, because the warm-up scores 73 hours first.
@@ -103,14 +130,14 @@ Docker Compose passes only `PT_DATA_ROOT`, `PT_MODEL_PACKAGE`, `PT_SESSION_START
 
 ## Testing
 
-```powershell
-cd paper_trading\backend
+```shell
+cd paper_trading/backend
 uv run ty check paper_trading tests
 uv run pytest -q
 ```
 
-```powershell
-cd paper_trading\frontend
+```shell
+cd paper_trading/frontend
 npm run format:check
 npm run lint
 npm run typecheck

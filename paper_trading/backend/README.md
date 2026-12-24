@@ -15,8 +15,8 @@ Python backend service powering live hourly paper trading, historical replay, SQ
 
 ## Common Commands
 
-```powershell
-cd paper_trading\backend
+```shell
+cd paper_trading/backend
 uv sync --locked --dev
 uv run python -m paper_trading --help
 uv run python -m paper_trading shared-code

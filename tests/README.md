@@ -21,7 +21,7 @@ Fast, offline unit, invariant, and causality regression test suite for [`quant/`
 
 ## Running
 
-```powershell
+```shell
 uv run pytest -v tests
 ```
 

@@ -32,8 +32,8 @@ Unit, integration, causality, exchangeability, and parity test suite for the pap
 
 ## Running
 
-```powershell
-cd paper_trading\backend
+```shell
+cd paper_trading/backend
 uv run pytest -v
 ```
 

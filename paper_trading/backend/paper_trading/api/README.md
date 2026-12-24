@@ -17,10 +17,10 @@ HTTP API layer serving session state from SQLite to the React dashboard. All end
 
 After modifying `schemas.py` or router signatures, regenerate the schema and TypeScript client types:
 
-```powershell
-cd paper_trading\backend
-uv run python -m paper_trading openapi --out ..\frontend\openapi.json
-cd ..\frontend
+```shell
+cd paper_trading/backend
+uv run python -m paper_trading openapi --out ../frontend/openapi.json
+cd ../frontend
 npm run gen:api
 ```
 
