@@ -10,7 +10,7 @@ Python backend service powering live hourly paper trading, historical replay, SQ
 |---|---|
 | [`paper_trading/`](paper_trading/README.md) | Application package: CLI, scheduler runtime, orchestrator, market acquisition, model loader, strategy adapters, SQLite storage, and REST API. |
 | [`tests/`](tests/README.md) | Offline unit/integration tests, synthetic market fixtures, Playwright E2E stub server, and optional real-archive parity tests. |
-| [`pyproject.toml`](pyproject.toml) | Backend dependencies, editable link to root `quant`, and `ty`/`pytest` configuration. |
+| [`pyproject.toml`](pyproject.toml) | Backend dependencies and `ty`/`pytest` configuration. `quant` is not a dependency: it is imported in place from the repository root. |
 | [`Dockerfile`](Dockerfile) | Container image definition used by [`../docker-compose.yml`](../docker-compose.yml). |
 
 ## Common Commands

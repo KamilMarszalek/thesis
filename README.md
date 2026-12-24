@@ -42,3 +42,5 @@ docker compose up --build
 
 - Dashboard UI: <http://127.0.0.1:8080>
 - FastAPI OpenAPI docs: <http://127.0.0.1:8000/docs>
+
+A live session needs local market archives that are not in this repository. [Market history](paper_trading/README.md#market-history) describes them and how to start without them.

@@ -6,6 +6,7 @@ verify-model     load a model package, check its contract and run a smoke infere
 shared-code      SHA-256 of the production `quant` modules the strategy imports
 openapi          write the OpenAPI schema (used to generate the frontend types)
 parity           live/batch parity stages P1-P7: app vs quant batch, and vs archived backtest outputs
+live-check       recompute a live session's features and scores from its stored data
 """
 
 import argparse

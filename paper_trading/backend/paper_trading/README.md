@@ -22,6 +22,7 @@ Main Python package for the paper trading backend. Domain responsibilities are s
 | [`__main__.py`](__main__.py) | CLI entrypoint (`serve`, `replay`, `verify-model`, `shared-code`, `openapi`, `parity`, `live-check`). |
 | [`runtime.py`](runtime.py) | Owns the orchestrator, background scheduler thread, writer lock lifecycle, and read-side access for the API. |
 | [`settings.py`](settings.py) | Operational configuration loaded from `PT_*` environment variables (paths, ports, capital, model package). |
+| [`states.py`](states.py) | Closed status types shared by the scheduler, database, and API. |
 | [`clock.py`](clock.py) | Exchangeable clock abstractions (`SystemClock`, `ReplayClock`) so domain code never reads wall time directly. |
 | [`shared_code.py`](shared_code.py) | Computes SHA-256 fingerprints of imported `quant` modules for session provenance and drift checks. |
 | [`parity.py`](parity.py) | Live-vs-batch and archive parity verification runner (stages P1–P7). |
