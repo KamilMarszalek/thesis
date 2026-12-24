@@ -31,6 +31,8 @@ npm run e2e          # Playwright end-to-end tests
 npm run build        # Production bundle
 ```
 
+The dev server and `vite preview` forward API calls to `http://127.0.0.1:8000`. Set `PT_BACKEND_URL` to use another backend. The end-to-end tests need Google Chrome and the backend environment (`uv sync --locked --dev` in `paper_trading/backend`).
+
 ## See Also
 
 - Backend REST API & OpenAPI generator: [`../backend/paper_trading/api/`](../backend/paper_trading/api/README.md)

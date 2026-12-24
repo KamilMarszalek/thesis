@@ -2,10 +2,11 @@
 
 > [Root](README.md) / **ARCHITECTURE**
 
-The repository is split into two strictly separated layers:
+The system is split into two strictly separated layers, plus an offline training package:
 
 1. **[`quant/`](quant/README.md)** — pure, stateless quantitative library. It has zero dependency on FastAPI, SQLite, Binance HTTP clients, or live scheduling, so identical code runs both in batch backtests and inside the live/replay application.
 2. **[`paper_trading/`](paper_trading/README.md)** — stateful live and historical-replay paper trading application (FastAPI + SQLite + public Binance REST client + React dashboard) that imports and wraps `quant/`.
+3. **[`train/`](train/README.md)** — offline command-line package that rebuilds the pre-2026 training set with `quant/`, fits `TCNRankNet` and exports a model package for `paper_trading/`. The running application never imports it.
 
 *(Historical W9 / C00–C17 verification artifacts are preserved in Git history under tag `archive/w9-verification`.)*
 
@@ -51,7 +52,7 @@ flowchart LR
 
 ### 2. Core Tests — [`tests/`](tests/README.md)
 
-One focused test module per quantitative domain (`test_universe.py`, `test_features.py`, `test_tcn_model.py`, `test_signals.py`, `test_trend.py`, `test_trend_causality.py`, `test_execution.py`, `test_funding.py`, `test_metrics.py`).
+One focused test module per quantitative domain, plus `test_train.py` for `train/` (`test_universe.py`, `test_features.py`, `test_tcn_model.py`, `test_signals.py`, `test_trend.py`, `test_trend_causality.py`, `test_execution.py`, `test_funding.py`, `test_metrics.py`).
 
 ### 3. Paper Trading Application — [`paper_trading/`](paper_trading/README.md)
 
@@ -66,6 +67,16 @@ One focused test module per quantitative domain (`test_universe.py`, `test_featu
 | [`backend/paper_trading/`](paper_trading/backend/paper_trading/README.md) | CLI entrypoint, runtime scheduler, operational settings, exchangeable clocks, shared-code hashing, and parity tooling |
 | [`model_packages/`](paper_trading/model_packages/README.md) | Frozen, SHA-256-verified model packages with the deterministic `v2.1.0` fit as the default. Older packages support existing sessions and archive parity. |
 | [`frontend/`](paper_trading/frontend/README.md) | React + TypeScript + Vite + ECharts dashboard (7 pages, OpenAPI-generated client types, Vitest + Playwright tests) |
+
+### 4. Training — [`train/`](train/README.md)
+
+| Module | Responsibility |
+|---|---|
+| [`train/archives.py`](train/archives.py) | Binance Vision download, archive inventory, and metrics digest check |
+| [`train/dataset.py`](train/dataset.py) | Input windows from `quant.features`, delivery-weighted labels, and winsorization |
+| [`train/recipe.py`](train/recipe.py) | Frozen seeds, batch plan, and digests that verify the training sample |
+| [`train/fit.py`](train/fit.py) | Deterministic RankNet fit and model package export |
+| [`train/__main__.py`](train/__main__.py) | CLI (`download`, `prepare`, `fit`) |
 
 ---
 

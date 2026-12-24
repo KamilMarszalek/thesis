@@ -2,7 +2,7 @@
 
 > [Root](../README.md) / **tests**
 
-Fast, offline unit, invariant, and causality regression test suite for [`quant/`](../quant/README.md). Each file covers a single quantitative domain without requiring network access or external market archives.
+Fast, offline unit, invariant, and causality regression test suite for [`quant/`](../quant/README.md) and [`train/`](../train/README.md). Each file covers a single domain without requiring network access or external market archives.
 
 ## Test Modules
 
@@ -17,6 +17,7 @@ Fast, offline unit, invariant, and causality regression test suite for [`quant/`
 | [`test_execution.py`](test_execution.py) | Volatility-scaled no-trade band, turnover cap scaling, fees, forced exits, and batch `replay_book`. |
 | [`test_funding.py`](test_funding.py) | Observed funding settlement intervals and funding completeness states. |
 | [`test_metrics.py`](test_metrics.py) | Fixed-capital additive equity curve, drawdown, risk halt, Sharpe, and Sortino calculations. |
+| [`test_train.py`](test_train.py) | Training pipeline: archive inventory and parsing, metrics digest check, labels, sample verification, RankNet loss, and package export. |
 
 ## Running
 
@@ -26,5 +27,5 @@ uv run pytest -v tests
 
 ## See Also
 
-- Code under test: [`quant/`](../quant/README.md)
+- Code under test: [`quant/`](../quant/README.md), [`train/`](../train/README.md)
 - Backend integration & parity tests: [`paper_trading/backend/tests/`](../paper_trading/backend/tests/README.md)
