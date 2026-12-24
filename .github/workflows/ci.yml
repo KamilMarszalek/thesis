@@ -191,3 +191,33 @@ jobs:
           path: paper_trading/frontend/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  paper-trading-docker:
+    name: Paper Trading Docker Stack
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: paper_trading
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Start the stack
+        run: docker compose up --detach --wait --wait-timeout 120
+
+      # /health also answers when start-up failed. A session exists only after the backend has
+      # loaded the model package and written its database, and it needs no market data.
+      - name: Check the dashboard and the session behind it
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://localhost:8080/
+          timeout 60 bash -c 'until curl --silent http://localhost:8080/api/v1/system/status \
+            | jq --exit-status .data.session; do sleep 3; done'
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs
