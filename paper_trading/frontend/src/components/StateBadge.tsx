@@ -1,6 +1,10 @@
+import type { Schemas } from '@/api/client'
 import { Badge } from '@/components/ui/badge'
 
-const STATE_LABEL: Record<string, string> = {
+type AppState = Schemas['AppState']
+type DataStatus = Schemas['DataStatus']
+
+const STATE_LABEL: Record<AppState, string> = {
   INITIALIZING: 'Starting',
   WARMING_UP: 'Warming up',
   READY: 'Ready',
@@ -10,7 +14,8 @@ const STATE_LABEL: Record<string, string> = {
   ERROR: 'Error',
 }
 
-const TONE: Record<string, 'ok' | 'warn' | 'danger' | 'neutral' | 'long'> = {
+const TONE: Record<AppState, 'ok' | 'warn' | 'danger' | 'neutral' | 'long'> = {
+  INITIALIZING: 'neutral',
   RUNNING: 'ok',
   READY: 'long',
   WARMING_UP: 'long',
@@ -19,7 +24,7 @@ const TONE: Record<string, 'ok' | 'warn' | 'danger' | 'neutral' | 'long'> = {
   ERROR: 'danger',
 }
 
-export function StateBadge({ state, reason }: { state: string | null | undefined; reason?: string | null }) {
+export function StateBadge({ state, reason }: { state: AppState | null | undefined; reason?: string | null }) {
   const s = state ?? 'INITIALIZING'
   return (
     <Badge tone={TONE[s] ?? 'neutral'} data-testid="app-state" title={reason ?? s}>
@@ -29,14 +34,19 @@ export function StateBadge({ state, reason }: { state: string | null | undefined
   )
 }
 
-const DATA_TONE: Record<string, 'ok' | 'warn' | 'danger' | 'neutral'> = {
+const DATA_TONE: Record<DataStatus, 'ok' | 'warn' | 'danger' | 'neutral'> = {
   OK: 'ok',
   DEGRADED: 'warn',
   STALE: 'warn',
   ERROR: 'danger',
 }
-const DATA_LABEL: Record<string, string> = { OK: 'up to date', DEGRADED: 'incomplete', STALE: 'stale', ERROR: 'error' }
+const DATA_LABEL: Record<DataStatus, string> = {
+  OK: 'up to date',
+  DEGRADED: 'incomplete',
+  STALE: 'stale',
+  ERROR: 'error',
+}
 
-export function DataBadge({ status }: { status: string }) {
+export function DataBadge({ status }: { status: DataStatus }) {
   return <Badge tone={DATA_TONE[status] ?? 'neutral'}>{DATA_LABEL[status] ?? status}</Badge>
 }

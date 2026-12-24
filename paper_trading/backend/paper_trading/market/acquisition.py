@@ -21,6 +21,7 @@ from paper_trading.clock import Clock
 from paper_trading.market.binance import PERP, SPOT, BinanceClient, BinanceError
 from paper_trading.market.store import LiveStore
 from paper_trading.settings import ArchiveSources
+from paper_trading.states import DataStatus
 from quant.nat import not_nat
 
 log = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ type Fetch[R] = Callable[[], R]
 @dataclass
 class DatasetReport:
     dataset: str
-    status: str  # OK | DEGRADED | STALE | ERROR
+    status: DataStatus
     symbols: int = 0
     expected_last: str | None = None
     complete: int = 0
@@ -162,7 +163,7 @@ class DataAcquisition:
         return report
 
     @staticmethod
-    def _status(report: DatasetReport) -> str:
+    def _status(report: DatasetReport) -> DataStatus:
         if report.symbols == 0:
             return "OK"
         if report.complete == 0:

@@ -216,7 +216,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "$ref": "#/components/schemas/EventLevel"
                 },
                 {
                   "type": "null"
@@ -561,7 +561,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "$ref": "#/components/schemas/OrderStatus"
                 },
                 {
                   "type": "null"
@@ -869,8 +869,7 @@
             "title": "Set At"
           },
           "source": {
-            "type": "string",
-            "title": "Source",
+            "$ref": "#/components/schemas/AllocationSource",
             "description": "package (default split of the model package) or user"
           }
         },
@@ -938,6 +937,13 @@
         ],
         "title": "AllocationConfig"
       },
+      "AllocationSource": {
+        "type": "string",
+        "enum": [
+          "package",
+          "user"
+        ]
+      },
       "AllocationSplit": {
         "properties": {
           "tcn": {
@@ -985,6 +991,18 @@
           "tcn_share"
         ],
         "title": "AllocationUpdate"
+      },
+      "AppState": {
+        "type": "string",
+        "enum": [
+          "INITIALIZING",
+          "WARMING_UP",
+          "READY",
+          "RUNNING",
+          "DEGRADED",
+          "PAUSED",
+          "ERROR"
+        ]
       },
       "CostPoint": {
         "properties": {
@@ -1066,12 +1084,10 @@
             "title": "Stamp"
           },
           "kind": {
-            "type": "string",
-            "title": "Kind"
+            "$ref": "#/components/schemas/CycleKind"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/CycleStatus"
           },
           "started_at": {
             "anyOf": [
@@ -1183,6 +1199,31 @@
         ],
         "title": "CycleInfo"
       },
+      "CycleKind": {
+        "type": "string",
+        "enum": [
+          "LIVE",
+          "CATCH_UP",
+          "WARMUP",
+          "REPLAY"
+        ]
+      },
+      "CycleStatus": {
+        "type": "string",
+        "enum": [
+          "COMPLETED",
+          "FAILED"
+        ]
+      },
+      "DataStatus": {
+        "type": "string",
+        "enum": [
+          "OK",
+          "DEGRADED",
+          "STALE",
+          "ERROR"
+        ]
+      },
       "DatasetStatus": {
         "properties": {
           "dataset": {
@@ -1190,8 +1231,7 @@
             "title": "Dataset"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/DataStatus"
           },
           "checked_at": {
             "type": "string",
@@ -1749,6 +1789,26 @@
         ],
         "title": "EquityPoint"
       },
+      "EventKind": {
+        "type": "string",
+        "enum": [
+          "SESSION_CREATED",
+          "SESSION_RESTORED",
+          "STATE",
+          "WARMUP_DONE",
+          "RISK_HALT",
+          "CYCLE_FAILED",
+          "ALLOCATION"
+        ]
+      },
+      "EventLevel": {
+        "type": "string",
+        "enum": [
+          "INFO",
+          "WARNING",
+          "ERROR"
+        ]
+      },
       "EventOut": {
         "properties": {
           "event_id": {
@@ -1760,12 +1820,10 @@
             "title": "At"
           },
           "level": {
-            "type": "string",
-            "title": "Level"
+            "$ref": "#/components/schemas/EventLevel"
           },
           "kind": {
-            "type": "string",
-            "title": "Kind"
+            "$ref": "#/components/schemas/EventKind"
           },
           "message": {
             "type": "string",
@@ -2057,13 +2115,12 @@
           "state": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/AppState"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "State"
+            ]
           },
           "units": {
             "$ref": "#/components/schemas/Units"
@@ -2351,12 +2408,10 @@
             "title": "Symbol"
           },
           "side": {
-            "type": "string",
-            "title": "Side"
+            "$ref": "#/components/schemas/OrderSide"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/OrderStatus"
           },
           "target_weight": {
             "anyOf": [
@@ -2435,6 +2490,24 @@
           "status"
         ],
         "title": "OrderRow"
+      },
+      "OrderSide": {
+        "type": "string",
+        "enum": [
+          "BUY",
+          "SELL"
+        ]
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "FILLED",
+          "PARTIAL",
+          "BLOCKED",
+          "FORCED_EXIT",
+          "MISSED"
+        ]
       },
       "Page_CycleInfo_": {
         "properties": {
@@ -2623,9 +2696,15 @@
             "title": "Funding Complete Hours"
           },
           "reference": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Reference"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferencePerformance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the model package has no historical backtest"
           }
         },
         "type": "object",
@@ -2818,8 +2897,7 @@
       "PositionRow": {
         "properties": {
           "sleeve": {
-            "type": "string",
-            "title": "Sleeve"
+            "$ref": "#/components/schemas/Sleeve"
           },
           "symbol": {
             "type": "string",
@@ -2898,6 +2976,13 @@
           "notional_usdt"
         ],
         "title": "PositionRow"
+      },
+      "PositionSide": {
+        "type": "string",
+        "enum": [
+          "LONG",
+          "SHORT"
+        ]
       },
       "Ranking": {
         "properties": {
@@ -3125,13 +3210,12 @@
           "side": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/PositionSide"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Side"
+            ]
           }
         },
         "type": "object",
@@ -3142,6 +3226,110 @@
         ],
         "title": "RankingRow"
       },
+      "ReferencePerformance": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "checkpoint_sha256": {
+            "type": "string",
+            "title": "Checkpoint Sha256"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "reference_capital_usdt": {
+            "type": "number",
+            "title": "Reference Capital Usdt"
+          },
+          "accounting": {
+            "type": "string",
+            "title": "Accounting"
+          },
+          "cost_one_way_bps": {
+            "type": "number",
+            "title": "Cost One Way Bps"
+          },
+          "w_a": {
+            "type": "number",
+            "title": "W A"
+          },
+          "w_b": {
+            "type": "number",
+            "title": "W B"
+          },
+          "product_cumulative": {
+            "type": "number",
+            "title": "Product Cumulative"
+          },
+          "sleeve_a_cumulative": {
+            "type": "number",
+            "title": "Sleeve A Cumulative"
+          },
+          "sleeve_b_cumulative": {
+            "type": "number",
+            "title": "Sleeve B Cumulative"
+          },
+          "product_sharpe": {
+            "type": "number",
+            "title": "Product Sharpe"
+          },
+          "sleeve_a_sharpe": {
+            "type": "number",
+            "title": "Sleeve A Sharpe"
+          },
+          "sleeve_b_sharpe": {
+            "type": "number",
+            "title": "Sleeve B Sharpe"
+          },
+          "product_max_drawdown": {
+            "type": "number",
+            "title": "Product Max Drawdown"
+          },
+          "sleeve_a_max_drawdown": {
+            "type": "number",
+            "title": "Sleeve A Max Drawdown"
+          },
+          "sleeve_b_max_drawdown": {
+            "type": "number",
+            "title": "Sleeve B Max Drawdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "model_id",
+          "checkpoint_sha256",
+          "period",
+          "days",
+          "reference_capital_usdt",
+          "accounting",
+          "cost_one_way_bps",
+          "w_a",
+          "w_b",
+          "product_cumulative",
+          "sleeve_a_cumulative",
+          "sleeve_b_cumulative",
+          "product_sharpe",
+          "sleeve_a_sharpe",
+          "sleeve_b_sharpe",
+          "product_max_drawdown",
+          "sleeve_a_max_drawdown",
+          "sleeve_b_max_drawdown"
+        ],
+        "title": "ReferencePerformance",
+        "description": "Historical backtest of the packaged checkpoint (`reference_performance.json`)."
+      },
       "SessionInfoOut": {
         "properties": {
           "session_id": {
@@ -3149,8 +3337,7 @@
             "title": "Session Id"
           },
           "mode": {
-            "type": "string",
-            "title": "Mode"
+            "$ref": "#/components/schemas/SessionMode"
           },
           "created_at": {
             "type": "string",
@@ -3189,6 +3376,14 @@
           "strategy_id"
         ],
         "title": "SessionInfoOut"
+      },
+      "SessionMode": {
+        "type": "string",
+        "enum": [
+          "live",
+          "replay",
+          "demo"
+        ]
       },
       "SignalRow": {
         "properties": {
@@ -3335,11 +3530,17 @@
         ],
         "title": "Signals"
       },
+      "Sleeve": {
+        "type": "string",
+        "enum": [
+          "A",
+          "B"
+        ]
+      },
       "SystemStatus": {
         "properties": {
           "state": {
-            "type": "string",
-            "title": "State"
+            "$ref": "#/components/schemas/AppState"
           },
           "reason": {
             "anyOf": [
@@ -3552,8 +3753,7 @@
             "title": "Symbol"
           },
           "side": {
-            "type": "string",
-            "title": "Side"
+            "$ref": "#/components/schemas/OrderSide"
           },
           "notional": {
             "type": "number",

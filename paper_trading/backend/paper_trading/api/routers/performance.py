@@ -68,7 +68,7 @@ def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
             turnover=float((totals or {}).get("traded") or 0.0),
             hours=int((totals or {}).get("n") or 0),
             funding_complete_hours=int((totals or {}).get("fc") or 0),
-            reference=runtime.reference_summary(),
+            reference=runtime.reference_performance,
         )
         return S.Envelope(meta=reader.meta(), data=data)
 

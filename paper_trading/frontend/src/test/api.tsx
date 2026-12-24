@@ -12,7 +12,7 @@ export function mockApi(routes: Record<string, Reply>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const url = String(input)
     calls.push(url)
-    const path = url.split('?')[0]
+    const path = url.split('?')[0] ?? url
     const reply = routes[path]
     if (reply === undefined) return new Response('{"detail":"Not Found"}', { status: 404 })
     if (reply && typeof reply === 'object' && 'status' in (reply as object)) {

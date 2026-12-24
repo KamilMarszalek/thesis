@@ -6,6 +6,21 @@ returns are fractions (0.01 = 1 %); a metric that is not defined yet is null, ne
 
 from pydantic import BaseModel, Field
 
+from paper_trading.states import (
+    AllocationSource,
+    AppState,
+    CycleKind,
+    CycleStatus,
+    DataStatus,
+    EventKind,
+    EventLevel,
+    OrderSide,
+    OrderStatus,
+    PositionSide,
+    SessionMode,
+    Sleeve,
+)
+
 
 class Units(BaseModel):
     money: str = "USDT"
@@ -30,7 +45,7 @@ class Meta(BaseModel):
     freshness_seconds: float | None = None
     model_id: str | None = None
     model_version: str | None = None
-    state: str | None = None
+    state: AppState | None = None
     units: Units = Field(default_factory=Units)
 
 
@@ -50,8 +65,8 @@ class Page[T](BaseModel):
 class CycleInfo(BaseModel):
     cycle_id: str
     stamp: str
-    kind: str
-    status: str
+    kind: CycleKind
+    status: CycleStatus
     started_at: str | None = None
     finished_at: str | None = None
     n_universe: int | None = None
@@ -67,7 +82,7 @@ class CycleInfo(BaseModel):
 
 class DatasetStatus(BaseModel):
     dataset: str
-    status: str
+    status: DataStatus
     checked_at: str
     symbols: int | None = None
     complete: int | None = None
@@ -83,7 +98,7 @@ class DatasetStatus(BaseModel):
 
 class SessionInfoOut(BaseModel):
     session_id: str
-    mode: str
+    mode: SessionMode
     created_at: str
     start_hour: str
     chain_anchor: str
@@ -93,7 +108,7 @@ class SessionInfoOut(BaseModel):
 
 
 class SystemStatus(BaseModel):
-    state: str
+    state: AppState
     reason: str | None = None
     updated_at: str | None = None
     heartbeat_at: str | None = None
@@ -118,8 +133,8 @@ class SystemStatus(BaseModel):
 class EventOut(BaseModel):
     event_id: int
     at: str
-    level: str
-    kind: str
+    level: EventLevel
+    kind: EventKind
     message: str
     data: dict | list | None = None
 
@@ -172,7 +187,7 @@ class RankingRow(BaseModel):
     weight: float | None = Field(
         None, description="Blended decision weight (0.5 TCN + 0.5 weekly momentum)"
     )
-    side: str | None = None
+    side: PositionSide | None = None
 
 
 class Ranking(BaseModel):
@@ -230,7 +245,7 @@ class Signals(BaseModel):
 
 # ------------------------------------------------------------------ portfolio
 class PositionRow(BaseModel):
-    sleeve: str
+    sleeve: Sleeve
     symbol: str
     weight: float = Field(description="Signed fraction of the sleeve's reference capital")
     notional_usdt: float
@@ -298,8 +313,8 @@ class OrderRow(BaseModel):
     row_stamp: str
     created_at: str
     symbol: str
-    side: str
-    status: str
+    side: OrderSide
+    status: OrderStatus
     target_weight: float | None = None
     requested_notional: float | None = None
     filled_notional: float | None = None
@@ -313,7 +328,7 @@ class TradeRow(BaseModel):
     stamp: str
     executed_at: str
     symbol: str
-    side: str
+    side: OrderSide
     notional: float
     quantity: float
     price: float
@@ -339,6 +354,30 @@ class Metrics(BaseModel):
     worst_day: float | None
 
 
+class ReferencePerformance(BaseModel):
+    """Historical backtest of the packaged checkpoint (`reference_performance.json`)."""
+
+    label: str
+    model_id: str
+    checkpoint_sha256: str
+    period: str
+    days: int
+    reference_capital_usdt: float
+    accounting: str
+    cost_one_way_bps: float
+    w_a: float
+    w_b: float
+    product_cumulative: float
+    sleeve_a_cumulative: float
+    sleeve_b_cumulative: float
+    product_sharpe: float
+    sleeve_a_sharpe: float
+    sleeve_b_sharpe: float
+    product_max_drawdown: float
+    sleeve_a_max_drawdown: float
+    sleeve_b_max_drawdown: float
+
+
 class Performance(BaseModel):
     product: Metrics
     sleeve_a: Metrics
@@ -348,7 +387,9 @@ class Performance(BaseModel):
     turnover: float
     hours: int
     funding_complete_hours: int
-    reference: dict
+    reference: ReferencePerformance | None = Field(
+        description="null when the model package has no historical backtest"
+    )
 
 
 class EquityPoint(BaseModel):
@@ -409,7 +450,9 @@ class AllocationChange(BaseModel):
     tcn: float
     trend: float
     set_at: str
-    source: str = Field(description="package (default split of the model package) or user")
+    source: AllocationSource = Field(
+        description="package (default split of the model package) or user"
+    )
 
 
 class AllocationConfig(BaseModel):

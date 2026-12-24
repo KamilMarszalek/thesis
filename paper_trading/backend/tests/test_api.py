@@ -1,12 +1,17 @@
 """Read-only REST API over a database written by the orchestrator (synthetic market)."""
 
+import json
+from pathlib import Path
+
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from paper_trading.api.app import build_app
+from paper_trading.api.schemas import ReferencePerformance
 from paper_trading.clock import ReplayClock
 from paper_trading.engine.replay import run_replay
 from paper_trading.runtime import Runtime
+from paper_trading.settings import Settings
 from paper_trading.storage.db import iso
 
 from tests.synthetic import make_world
@@ -98,16 +103,15 @@ def test_undefined_metrics_are_null_not_zero(served):
     ref = perf["reference"]
     model = client.get("/api/v1/model").json()["data"]
     assert (
-        ref["available"] is True
+        ref is not None
         and ref["days"] == 304
         and ref["checkpoint_sha256"] == model["checkpoint_sha256"]
         and "variant" not in ref
     )
 
 
-def test_reference_summary_reports_unavailable_when_package_has_no_reference(tmp_path):
+def test_reference_is_null_when_the_package_has_no_backtest(tmp_path):
     from paper_trading.model.testing import create_synthetic_package
-    from paper_trading.settings import Settings
 
     default_pkg = Settings().model_package
     pkg = create_synthetic_package(
@@ -124,7 +128,20 @@ def test_reference_summary_reports_unavailable_when_package_has_no_reference(tmp
         model_package=str(pkg),
         run_scheduler=False,
     )
-    assert Runtime(settings).reference_summary() == {"available": False}
+    assert Runtime(settings).reference_performance is None
+    # `train` writes this stub next to a new checkpoint
+    stub = {"available": False, "checkpoint_sha256": "0" * 64}
+    (pkg / "reference_performance.json").write_text(json.dumps(stub), encoding="utf-8")
+    assert Runtime(settings).reference_performance is None
+
+
+def test_every_packaged_backtest_matches_the_schema():
+    files = sorted(Path(Settings().model_package).parent.glob("*/reference_performance.json"))
+    assert files
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert data.pop("available") is True
+        assert ReferencePerformance.model_validate(data).model_dump() == data, path
 
 
 def test_ranking_and_pagination(served):
@@ -153,6 +170,18 @@ def test_ranking_and_pagination(served):
         {t["trade_id"] for t in page2["items"]}
     )
     assert client.get("/api/v1/trades", params={"limit": 0}).status_code == 422
+
+
+def test_status_filters_accept_only_known_values(served):
+    client, _, _ = served
+    for path, name, field in (
+        ("/api/v1/orders", "status", "status"),
+        ("/api/v1/system/events", "level", "level"),
+    ):
+        known = client.get(path).json()["data"]["items"][0][field]
+        page = client.get(path, params={name: known}).json()["data"]
+        assert page["total"] > 0 and {r[field] for r in page["items"]} == {known}
+        assert client.get(path, params={name: "UNKNOWN"}).status_code == 422
 
 
 def test_portfolio_is_consistent_with_positions(served):

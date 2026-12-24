@@ -9,11 +9,11 @@ Precedence: defaults < JSON file named by PT_CONFIG < environment variables PT_<
 import json
 import os
 from pathlib import Path
-from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from paper_trading import APP_ROOT, REPO_ROOT
+from paper_trading.states import SessionMode
 
 # Checkout that holds the research archives (data/raw) and artefacts; another worktree can point
 # at the main checkout with PT_DATA_ROOT instead of copying the data.
@@ -81,7 +81,7 @@ class BinanceSettings(BaseModel):
 
 
 class Settings(BaseModel):
-    mode: Literal["live", "replay", "demo"] = "live"
+    mode: SessionMode = "live"
     var_dir: str = str(APP_ROOT / "var")
     db_path: str = ""
     market_dir: str = ""

@@ -399,11 +399,8 @@ export interface components {
             trend: number;
             /** Set At */
             set_at: string;
-            /**
-             * Source
-             * @description package (default split of the model package) or user
-             */
-            source: string;
+            /** @description package (default split of the model package) or user */
+            source: components["schemas"]["AllocationSource"];
         };
         /** AllocationConfig */
         AllocationConfig: {
@@ -428,6 +425,8 @@ export interface components {
             /** History */
             history: components["schemas"]["AllocationChange"][];
         };
+        /** @enum {string} */
+        AllocationSource: "package" | "user";
         /** AllocationSplit */
         AllocationSplit: {
             /**
@@ -454,6 +453,8 @@ export interface components {
              */
             tcn_share: number;
         };
+        /** @enum {string} */
+        AppState: "INITIALIZING" | "WARMING_UP" | "READY" | "RUNNING" | "DEGRADED" | "PAUSED" | "ERROR";
         /** CostPoint */
         CostPoint: {
             /** Day */
@@ -486,10 +487,8 @@ export interface components {
             cycle_id: string;
             /** Stamp */
             stamp: string;
-            /** Kind */
-            kind: string;
-            /** Status */
-            status: string;
+            kind: components["schemas"]["CycleKind"];
+            status: components["schemas"]["CycleStatus"];
             /** Started At */
             started_at?: string | null;
             /** Finished At */
@@ -512,12 +511,17 @@ export interface components {
              */
             duration_seconds?: number | null;
         };
+        /** @enum {string} */
+        CycleKind: "LIVE" | "CATCH_UP" | "WARMUP" | "REPLAY";
+        /** @enum {string} */
+        CycleStatus: "COMPLETED" | "FAILED";
+        /** @enum {string} */
+        DataStatus: "OK" | "DEGRADED" | "STALE" | "ERROR";
         /** DatasetStatus */
         DatasetStatus: {
             /** Dataset */
             dataset: string;
-            /** Status */
-            status: string;
+            status: components["schemas"]["DataStatus"];
             /** Checked At */
             checked_at: string;
             /** Symbols */
@@ -687,16 +691,18 @@ export interface components {
             /** Final */
             final: boolean;
         };
+        /** @enum {string} */
+        EventKind: "SESSION_CREATED" | "SESSION_RESTORED" | "STATE" | "WARMUP_DONE" | "RISK_HALT" | "CYCLE_FAILED" | "ALLOCATION";
+        /** @enum {string} */
+        EventLevel: "INFO" | "WARNING" | "ERROR";
         /** EventOut */
         EventOut: {
             /** Event Id */
             event_id: number;
             /** At */
             at: string;
-            /** Level */
-            level: string;
-            /** Kind */
-            kind: string;
+            level: components["schemas"]["EventLevel"];
+            kind: components["schemas"]["EventKind"];
             /** Message */
             message: string;
             /** Data */
@@ -786,8 +792,7 @@ export interface components {
             model_id?: string | null;
             /** Model Version */
             model_version?: string | null;
-            /** State */
-            state?: string | null;
+            state?: components["schemas"]["AppState"] | null;
             units?: components["schemas"]["Units"];
         };
         /** Metrics */
@@ -887,10 +892,8 @@ export interface components {
             created_at: string;
             /** Symbol */
             symbol: string;
-            /** Side */
-            side: string;
-            /** Status */
-            status: string;
+            side: components["schemas"]["OrderSide"];
+            status: components["schemas"]["OrderStatus"];
             /** Target Weight */
             target_weight?: number | null;
             /** Requested Notional */
@@ -904,6 +907,10 @@ export interface components {
             /** Cost */
             cost?: number | null;
         };
+        /** @enum {string} */
+        OrderSide: "BUY" | "SELL";
+        /** @enum {string} */
+        OrderStatus: "PENDING" | "FILLED" | "PARTIAL" | "BLOCKED" | "FORCED_EXIT" | "MISSED";
         /** Page[CycleInfo] */
         Page_CycleInfo_: {
             /** Items */
@@ -974,10 +981,8 @@ export interface components {
             hours: number;
             /** Funding Complete Hours */
             funding_complete_hours: number;
-            /** Reference */
-            reference: {
-                [key: string]: unknown;
-            };
+            /** @description null when the model package has no historical backtest */
+            reference: components["schemas"]["ReferencePerformance"] | null;
         };
         /** PortfolioSummary */
         PortfolioSummary: {
@@ -1022,8 +1027,7 @@ export interface components {
         };
         /** PositionRow */
         PositionRow: {
-            /** Sleeve */
-            sleeve: string;
+            sleeve: components["schemas"]["Sleeve"];
             /** Symbol */
             symbol: string;
             /**
@@ -1044,6 +1048,8 @@ export interface components {
             /** Unrealized Pnl Usdt */
             unrealized_pnl_usdt?: number | null;
         };
+        /** @enum {string} */
+        PositionSide: "LONG" | "SHORT";
         /** Ranking */
         Ranking: {
             /** Stamp */
@@ -1105,15 +1111,57 @@ export interface components {
              * @description Blended decision weight (0.5 TCN + 0.5 weekly momentum)
              */
             weight?: number | null;
-            /** Side */
-            side?: string | null;
+            side?: components["schemas"]["PositionSide"] | null;
+        };
+        /**
+         * ReferencePerformance
+         * @description Historical backtest of the packaged checkpoint (`reference_performance.json`).
+         */
+        ReferencePerformance: {
+            /** Label */
+            label: string;
+            /** Model Id */
+            model_id: string;
+            /** Checkpoint Sha256 */
+            checkpoint_sha256: string;
+            /** Period */
+            period: string;
+            /** Days */
+            days: number;
+            /** Reference Capital Usdt */
+            reference_capital_usdt: number;
+            /** Accounting */
+            accounting: string;
+            /** Cost One Way Bps */
+            cost_one_way_bps: number;
+            /** W A */
+            w_a: number;
+            /** W B */
+            w_b: number;
+            /** Product Cumulative */
+            product_cumulative: number;
+            /** Sleeve A Cumulative */
+            sleeve_a_cumulative: number;
+            /** Sleeve B Cumulative */
+            sleeve_b_cumulative: number;
+            /** Product Sharpe */
+            product_sharpe: number;
+            /** Sleeve A Sharpe */
+            sleeve_a_sharpe: number;
+            /** Sleeve B Sharpe */
+            sleeve_b_sharpe: number;
+            /** Product Max Drawdown */
+            product_max_drawdown: number;
+            /** Sleeve A Max Drawdown */
+            sleeve_a_max_drawdown: number;
+            /** Sleeve B Max Drawdown */
+            sleeve_b_max_drawdown: number;
         };
         /** SessionInfoOut */
         SessionInfoOut: {
             /** Session Id */
             session_id: string;
-            /** Mode */
-            mode: string;
+            mode: components["schemas"]["SessionMode"];
             /** Created At */
             created_at: string;
             /** Start Hour */
@@ -1127,6 +1175,8 @@ export interface components {
             /** Strategy Id */
             strategy_id: string;
         };
+        /** @enum {string} */
+        SessionMode: "live" | "replay" | "demo";
         /** SignalRow */
         SignalRow: {
             /** Symbol */
@@ -1161,10 +1211,11 @@ export interface components {
             /** Rows */
             rows: components["schemas"]["SignalRow"][];
         };
+        /** @enum {string} */
+        Sleeve: "A" | "B";
         /** SystemStatus */
         SystemStatus: {
-            /** State */
-            state: string;
+            state: components["schemas"]["AppState"];
             /** Reason */
             reason?: string | null;
             /** Updated At */
@@ -1235,8 +1286,7 @@ export interface components {
             executed_at: string;
             /** Symbol */
             symbol: string;
-            /** Side */
-            side: string;
+            side: components["schemas"]["OrderSide"];
             /** Notional */
             notional: number;
             /** Quantity */
@@ -1449,7 +1499,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
-                level?: string | null;
+                level?: components["schemas"]["EventLevel"] | null;
             };
             header?: never;
             path?: never;
@@ -1686,7 +1736,7 @@ export interface operations {
     orders_api_v1_orders_get: {
         parameters: {
             query?: {
-                status?: string | null;
+                status?: components["schemas"]["OrderStatus"] | null;
                 symbol?: string | null;
                 limit?: number;
                 offset?: number;

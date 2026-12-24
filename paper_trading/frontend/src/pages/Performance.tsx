@@ -52,9 +52,9 @@ export function Performance() {
                         {[p.product, p.sleeve_a, p.sleeve_b].map((m, i) => (
                           <td
                             key={i}
-                            className={`h-8 text-right ${r.key === 'cumulative_return' || r.key === 'pnl' ? signClass(m[r.key] as number, r.key === 'pnl' ? undefined : 2) : ''}`}
+                            className={`h-8 text-right ${r.key === 'cumulative_return' || r.key === 'pnl' ? signClass(m[r.key], r.key === 'pnl' ? undefined : 2) : ''}`}
                           >
-                            {r.fmt(m[r.key] as number | null)}
+                            {r.fmt(m[r.key])}
                           </td>
                         ))}
                       </tr>
@@ -65,17 +65,13 @@ export function Performance() {
                   TCN sleeve: trading costs {usdt(p.costs_usdt)}, funding {usdt(p.funding_usdt)}, turnover{' '}
                   {pct(p.turnover, 0, false)}.
                 </p>
-                {typeof p.reference.product_cumulative === 'number' ? (
+                {p.reference ? (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Historical strategy backtest ({String(p.reference.period)}, {String(p.reference.days)} days, single
-                    checkpoint, {String(p.reference.cost_one_way_bps ?? 15)} bps one-way, fixed reference capital):
-                    total {pct(p.reference.product_cumulative as number)}
-                    {typeof p.reference.product_sharpe === 'number' &&
-                    typeof p.reference.product_max_drawdown === 'number'
-                      ? ` (Sharpe ${num(p.reference.product_sharpe as number)}, MDD ${pct(p.reference.product_max_drawdown as number)})`
-                      : ''}
-                    , TCN {pct(p.reference.sleeve_a_cumulative as number)}, trend{' '}
-                    {pct(p.reference.sleeve_b_cumulative as number)}.
+                    Historical strategy backtest ({p.reference.period}, {p.reference.days} days, single checkpoint,{' '}
+                    {p.reference.cost_one_way_bps} bps one-way, fixed reference capital): total{' '}
+                    {pct(p.reference.product_cumulative)} (Sharpe {num(p.reference.product_sharpe)}, MDD{' '}
+                    {pct(p.reference.product_max_drawdown)}), TCN {pct(p.reference.sleeve_a_cumulative)}, trend{' '}
+                    {pct(p.reference.sleeve_b_cumulative)}.
                   </p>
                 ) : (
                   <p className="mt-2 text-xs text-muted-foreground">

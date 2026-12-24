@@ -24,7 +24,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pandas as pd
 
@@ -37,6 +37,7 @@ from paper_trading.market.reader import MarketReader
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.model.package import build_model, load_package
 from paper_trading.settings import Settings
+from paper_trading.states import AppState, CycleKind, EventKind, EventLevel
 from paper_trading.storage.db import Database, iso
 from paper_trading.strategy import allocation
 from paper_trading.strategy.book import PaperBook
@@ -54,7 +55,7 @@ HOUR = not_nat(pd.Timedelta(hours=1))
 DAY = not_nat(pd.Timedelta(days=1))
 CHAIN_WARMUP_HOURS = WINDOW_HOURS + 1  # anchor = start - 73 h: origin `start` has 72 h of scores
 
-STATES = ("INITIALIZING", "WARMING_UP", "READY", "RUNNING", "DEGRADED", "PAUSED", "ERROR")
+STATES: tuple[AppState, ...] = get_args(AppState.__value__)
 
 
 class DataNotReady(RuntimeError):
@@ -94,7 +95,7 @@ class Orchestrator:
         self.score_override = score_override  # replay/parity only: archived scores instead of model
         self.block_features = block_features  # replay only: precompute features per UTC day
         self.lock = threading.RLock()
-        self.state = "INITIALIZING"
+        self.state: AppState = "INITIALIZING"
         self.reason = None
         self.session: SessionInfo | None = None
         self._feature_block = {}
@@ -241,7 +242,7 @@ class Orchestrator:
         )
 
     # ================================================================== state + events
-    def set_state(self, state: str, reason: str | None = None) -> None:
+    def set_state(self, state: AppState, reason: str | None = None) -> None:
         assert state in STATES
         with self.lock:
             changed = state != self.state
@@ -260,8 +261,8 @@ class Orchestrator:
 
     def _event(
         self,
-        level: str,
-        kind: str,
+        level: EventLevel,
+        kind: EventKind,
         message: str,
         data: dict[str, Any] | None = None,
         session_id: str | None = None,
@@ -456,7 +457,7 @@ class Orchestrator:
     def run_cycle(
         self,
         stamp: pd.Timestamp,
-        kind: str = "LIVE",
+        kind: CycleKind = "LIVE",
         data_reports: list[DatasetReport] | None = None,
     ) -> dict[str, Any]:
         """Execute one hourly cycle atomically; on error, roll back and rebuild engines from SQLite."""
@@ -468,7 +469,7 @@ class Orchestrator:
             raise
 
     def _run_cycle(
-        self, stamp: pd.Timestamp, kind: str, data_reports: list[DatasetReport] | None
+        self, stamp: pd.Timestamp, kind: CycleKind, data_reports: list[DatasetReport] | None
     ) -> dict[str, Any]:
         stamp = floor_hour(stamp)
         sid = self.current.session_id

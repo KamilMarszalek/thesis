@@ -105,7 +105,7 @@ describe('StateBadge', () => {
     ['PAUSED', 'Paused'],
     ['ERROR', 'Error'],
     [undefined, 'Starting'],
-  ])('%s -> %s', (state, label) => {
+  ] as const)('%s -> %s', (state, label) => {
     renderWithApi(<StateBadge state={state} />)
     expect(screen.getByTestId('app-state')).toHaveTextContent(label)
   })
@@ -147,9 +147,9 @@ describe('DataTable', () => {
     await user.type(screen.getByLabelText('Filter…'), 'S07')
     const body = within(table).getAllByRole('row').slice(1)
     expect(body).toHaveLength(1)
-    await user.click(body[0])
+    await user.click(body[0]!)
     expect(clicked).toHaveBeenCalledWith('S07USDT')
-    body[0].focus()
+    body[0]!.focus()
     await user.keyboard('{Enter}')
     expect(clicked).toHaveBeenCalledTimes(2)
   })
@@ -163,14 +163,14 @@ describe('DataTable', () => {
     const values = within(screen.getByRole('table'))
       .getAllByRole('row')
       .slice(1)
-      .map((r) => within(r).getAllByRole('cell')[0].textContent)
+      .map((r) => within(r).getAllByRole('cell')[0]!.textContent)
     expect(values).toHaveLength(5)
     expect(values.slice(-2).sort()).toEqual(['S00USDT', 'S04USDT']) // no weight: always last
     await user.click(screen.getByRole('button', { name: /Weight/ }))
     const again = within(screen.getByRole('table'))
       .getAllByRole('row')
       .slice(1)
-      .map((r) => within(r).getAllByRole('cell')[0].textContent)
+      .map((r) => within(r).getAllByRole('cell')[0]!.textContent)
     expect(again.slice(-2).sort()).toEqual(['S00USDT', 'S04USDT'])
     expect(again.slice(0, 3)).toEqual([...values.slice(0, 3)].reverse())
   })

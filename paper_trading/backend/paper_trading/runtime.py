@@ -11,13 +11,14 @@ import logging
 import os
 import threading
 import traceback
+from functools import cached_property
 from pathlib import Path
-from typing import Any, Self
+from typing import Self
 
 import pandas as pd
 
 from paper_trading import shared_code
-from paper_trading.api.schemas import ModelInfo
+from paper_trading.api.schemas import ModelInfo, ReferencePerformance
 from paper_trading.clock import Clock, SystemClock
 from paper_trading.engine.orchestrator import DataNotReady, Orchestrator
 from paper_trading.engine.persistence import SESSION_MODEL_FIELDS, SessionStore
@@ -27,6 +28,7 @@ from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.market.store import LiveStore
 from paper_trading.model.package import ModelPackage, load_package
 from paper_trading.settings import Settings
+from paper_trading.states import AppState, CycleKind
 from paper_trading.storage.db import Database, dumps, iso
 from paper_trading.strategy import allocation
 from quant.features import MACRO_CHANNELS
@@ -91,15 +93,14 @@ class Runtime:
         self.stop_event = threading.Event()
         self.thread = None
         self.orchestrator: Orchestrator | None = None
-        self._state = "INITIALIZING"
+        self._state: AppState = "INITIALIZING"
         self._reason = "starting"
         self.lock = None
         self.package = None
         self.client = client
-        self._reference = None
 
     # ------------------------------------------------------------------ read helpers
-    def state(self) -> str:
+    def state(self) -> AppState:
         if self.orchestrator is not None:
             return self.orchestrator.state
         if not self.live:
@@ -227,14 +228,14 @@ class Runtime:
             },
         )
 
-    def reference_summary(self) -> dict[str, Any]:
-        if self._reference is None:
-            path = self._package().root / "reference_performance.json"
-            if path.is_file():
-                self._reference = json.loads(path.read_text(encoding="utf-8"))
-            else:
-                self._reference = {"available": False}
-        return self._reference
+    @cached_property
+    def reference_performance(self) -> ReferencePerformance | None:
+        """Backtest stored in the package; None without the file or with `"available": false`."""
+        path = self._package().root / "reference_performance.json"
+        if not path.is_file():
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return ReferencePerformance.model_validate(data) if data["available"] else None
 
     # ------------------------------------------------------------------ live loop
     def start(self) -> None:
@@ -356,7 +357,7 @@ class Runtime:
         return not_nat(self.clock.now() + delay)
 
     def _record_failure(
-        self, orch: Orchestrator, stamp: pd.Timestamp, kind: str, error: Exception
+        self, orch: Orchestrator, stamp: pd.Timestamp, kind: CycleKind, error: Exception
     ) -> None:
         log.exception("Cycle %s failed", stamp)
         try:

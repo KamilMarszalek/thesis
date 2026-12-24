@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from paper_trading.states import OrderStatus
 from paper_trading.storage.db import iso
 from paper_trading.strategy.book import EPSILON, StepResult
 from quant.nat import not_nat
@@ -42,7 +43,7 @@ class BookRecords:
 
 def classify_order_status(
     tradable: bool | np.bool_, gap: float, fill: float, blocked: float
-) -> str:
+) -> OrderStatus:
     """Derive discretionary order execution status for one symbol."""
     if not tradable:
         return "BLOCKED"

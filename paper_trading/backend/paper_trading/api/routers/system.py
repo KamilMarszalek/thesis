@@ -8,6 +8,7 @@ from fastapi import APIRouter, Query
 from paper_trading.api import schemas as S
 from paper_trading.api.queries import Reader, cycle_info
 from paper_trading.runtime import Runtime
+from paper_trading.states import EventLevel
 
 
 def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
@@ -95,14 +96,14 @@ def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
     def events(
         limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
-        level: str | None = None,
+        level: EventLevel | None = None,
     ) -> S.Envelope[S.Page[S.EventOut]]:
         session = reader.session()
         sid = session["session_id"] if session else None
         where, params = "WHERE (session_id = ? OR session_id IS NULL)", [sid]
         if level:
             where += " AND level = ?"
-            params.append(level.upper())
+            params.append(level)
         total = reader.db.count(f"SELECT COUNT(*) FROM events {where}", tuple(params))
         rows = reader.db.query(
             f"SELECT * FROM events {where} ORDER BY event_id DESC LIMIT ? OFFSET ?",
