@@ -417,6 +417,14 @@ class SessionStore:
             replace=True,
         )
 
+    def trend_holdings(self, session_id: str, day: pd.Timestamp) -> set[str]:
+        """Symbols the trend sleeve holds after the close of `day`."""
+        rows = self.db.query(
+            "SELECT symbol FROM trend_positions WHERE session_id = ? AND day = ? AND weight != 0",
+            (session_id, iso(day)),
+        )
+        return {row["symbol"] for row in rows}
+
     def day_ledger(
         self, conn: sqlite3.Connection, session_id: str, day: pd.Timestamp
     ) -> pd.DataFrame:

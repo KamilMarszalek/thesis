@@ -42,6 +42,7 @@ def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
             else 0
         )
         cumulative = eq["cumulative"] if eq else 0.0
+        equity_cum = cumulative
         today = None
         provisional = False
         if session and led:
@@ -57,17 +58,8 @@ def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
             if part and part["n"]:
                 today = float(part["r"] or 0.0)
                 provisional = True
-        w_a, _ = runtime.weights()
-        equity_cum = cumulative + (w_a * today if today is not None else 0.0)
-        trend = (
-            reader.db.query(
-                "SELECT weight FROM trend_positions WHERE session_id = ?"
-                " AND day = (SELECT MAX(day) FROM trend_positions WHERE session_id = ?)",
-                (sid, sid),
-            )
-            if sid
-            else []
-        )
+                equity_cum += runtime.weights(iso(since))[0] * today
+        trend_day, trend = reader.trend_positions(sid)
         state = reader.app_state(sid)
         data = S.PortfolioSummary(
             as_of=iso(pd.Timestamp(led["stamp"]) + pd.Timedelta(hours=1)) if led else None,
@@ -83,8 +75,8 @@ def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
             sleeve_a_cash=finite(led["cash"]) if led else None,
             longs=led["longs"] if led else None,
             shorts=led["shorts"] if led else None,
-            sleeve_b_gross=float(sum(r["weight"] for r in trend)) if trend else None,
-            sleeve_b_positions=sum(1 for r in trend if r["weight"]),
+            sleeve_b_gross=float(sum(r["weight"] for r in trend)) if trend_day else None,
+            sleeve_b_positions=len(trend),
             last_hour_return=finite(led["net_return"]) if led else None,
             today_sleeve_a_return=today,
             funding_complete_last_hour=bool(led["funding_complete"]) if led else None,
@@ -106,12 +98,7 @@ def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
         session = reader.session()
         sid = session["session_id"] if session else None
         _, cap_a, _ = reader.capital(session)
-        last = (
-            reader.db.one("SELECT MAX(stamp) AS s FROM targets WHERE session_id = ?", (sid,))
-            if sid
-            else None
-        )
-        row_stamp = last["s"] if last else None
+        row_stamp = None
         current = {}
         lastled = (
             reader.db.one("SELECT MAX(stamp) AS s FROM ledger WHERE session_id = ?", (sid,))
@@ -119,6 +106,8 @@ def build_router(runtime: Runtime, reader: Reader) -> APIRouter:
             else None
         )
         if lastled and lastled["s"]:
+            # Zero targets are not stored, so the planned hour follows from the last booked one.
+            row_stamp = iso(pd.Timestamp(lastled["s"]) + pd.Timedelta(hours=1))
             current = {
                 r["symbol"]: r["notional"]
                 for r in reader.db.query(

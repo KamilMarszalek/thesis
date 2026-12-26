@@ -572,3 +572,39 @@ def test_spot_vol_multipliers_archive_to_live_transition_matches_batch_and_is_ca
         df.to_parquet(p)
     after = reader.spot_vol_multipliers(probe, target)
     pd.testing.assert_series_equal(after, before, check_exact=True)
+
+
+def test_failed_requests_are_reported_apart_from_missing_candles(tmp_path):
+    fake = FakeBinance(hours=5, unknown={"BADUSDT"})
+    clock = ManualClock(not_nat(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC")))
+    archives = ArchiveSources(complete_until="2026-11-01T00:00:00Z")
+    acq = DataAcquisition(client_for(fake), LiveStore(tmp_path), archives, clock)
+    end = not_nat(clock.now().floor("h") + pd.Timedelta(hours=1))
+    report = acq.sync_klines("perp_1h", ["AAAUSDT", "BADUSDT"], end)
+    assert report.missing == ["AAAUSDT", "BADUSDT"]  # AAAUSDT answered, its candle is still open
+    assert report.failed == ["BADUSDT"]
+
+
+@pytest.mark.parametrize(
+    "payload", [[[]], [["x", *["1"] * 11]], [None]], ids=["empty-row", "text-time", "null-row"]
+)
+def test_unreadable_payload_fails_only_its_own_symbol(tmp_path, payload):
+    fake = FakeBinance(hours=5, script=[Response(200, payload)])
+    clock = ManualClock(not_nat(pd.Timestamp(fake.now_ms, unit="ms", tz="UTC")))
+    archives = ArchiveSources(complete_until="2026-11-01T00:00:00Z")
+    acq = DataAcquisition(client_for(fake), LiveStore(tmp_path), archives, clock, workers=1)
+    report = acq.sync_klines("spot_1h", ["AAAUSDT", "BBBUSDT"], clock.now().floor("h"))
+    assert report.failed == ["AAAUSDT"] and report.complete == 1
+
+
+def test_corrupt_metrics_archive_is_reported_and_requested_again(tmp_path):
+    fake = FakeBinance(script=[Response(200, content=b"not a zip")])
+    clock = ManualClock(not_nat(pd.Timestamp("2026-11-03", tz="UTC")))
+    archives = ArchiveSources(complete_until="2026-11-01T00:00:00Z", metrics=[])
+    store = LiveStore(tmp_path)
+    acq = DataAcquisition(client_for(fake), store, archives, clock)
+    day = not_nat(pd.Timestamp("2026-11-01", tz="UTC"))
+    report = acq.sync_metrics(day, day)
+    assert report.status == "DEGRADED" and "BTCUSDT 2026-11-01" in report.errors[0]
+    assert not store.has_metrics("BTCUSDT", day)
+    assert acq.sync_metrics(day, day).status == "OK" and store.has_metrics("BTCUSDT", day)

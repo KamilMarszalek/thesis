@@ -2,8 +2,9 @@
 
 One process owns the database as writer (a lock file prevents a second writer). The scheduler
 thread wakes for each hourly cycle at close + grace, fetches what the cycle needs, retries
-while data is late, and after the deadline runs the cycle as CATCH_UP (no fills). Cycles never
-overlap: they run one at a time on this single thread.
+while data is late, and after the deadline runs the cycle as CATCH_UP (no fills). A failed
+download of needed prices blocks the cycle even then, because the book closes positions without a
+price. Cycles never overlap: they run one at a time on this single thread.
 """
 
 import json
@@ -31,6 +32,7 @@ from paper_trading.settings import Settings
 from paper_trading.states import AppState, CycleKind
 from paper_trading.storage.db import Database, dumps, iso
 from paper_trading.strategy import allocation
+from paper_trading.strategy.features import MetricsNotAvailable
 from quant.features import MACRO_CHANNELS
 from quant.nat import not_nat
 
@@ -251,6 +253,11 @@ class Runtime:
         self.stop_event.set()
         if self.thread:
             self.thread.join(timeout)
+            if self.thread.is_alive():  # still writing: the lock is released with the process
+                log.warning(
+                    "The scheduler did not stop within %s s; keeping the writer lock", timeout
+                )
+                return
         if self.lock:
             self.lock.release()
 
@@ -263,6 +270,18 @@ class Runtime:
         return Orchestrator(settings, self.clock, market, acquisition=acquisition, db=self.db)
 
     def _run(self) -> None:
+        try:
+            self._schedule()
+        except Exception as error:  # a dead scheduler must never look like a running one
+            self._state, self._reason = (
+                "ERROR",
+                f"scheduler stopped: {type(error).__name__}: {error}",
+            )
+            log.exception("Scheduler stopped")
+            if self.orchestrator is not None:
+                self.orchestrator.state, self.orchestrator.reason = self._state, self._reason
+
+    def _schedule(self) -> None:
         try:
             self.orchestrator = self.build_orchestrator()
             self.orchestrator.initialise()
@@ -279,7 +298,7 @@ class Runtime:
             try:
                 orch.warm_up()
                 break
-            except (DataNotReady, BinanceError, OSError) as error:
+            except (DataNotReady, MetricsNotAvailable, BinanceError, OSError) as error:
                 orch.set_state("WARMING_UP", f"waiting for history: {error}")
                 self.clock.sleep_until(
                     self._retry_at(),
@@ -309,8 +328,12 @@ class Runtime:
             kind = "CATCH_UP" if late else "LIVE"
             try:
                 reports = orch.ensure_data(stamp, require=not late)
-            except (DataNotReady, BinanceError, OSError) as error:
-                orch.set_state("DEGRADED", f"data for {iso(stamp)} not ready: {error}")
+            except Exception as error:
+                detail = str(error)
+                if not isinstance(error, (DataNotReady, BinanceError, OSError)):
+                    detail = f"{type(error).__name__}: {error}"
+                    log.exception("Fetching data for %s failed", stamp)
+                orch.set_state("DEGRADED", f"data for {iso(stamp)} not ready: {detail}")
                 self.clock.sleep_until(
                     self._retry_at(),
                     self.stop_event,
