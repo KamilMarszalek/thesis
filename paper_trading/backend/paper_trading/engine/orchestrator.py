@@ -150,10 +150,29 @@ class Orchestrator:
                 "Start a new session (new var dir or PT_SESSION_ID) to use another model."
             )
 
-        if json.loads(row["config_json"]).get("trend_version") != TrendEngine.VERSION:
+        config = json.loads(row["config_json"])
+        if config.get("trend_version") != TrendEngine.VERSION:
             raise RuntimeError(
                 f"Session {row['session_id']} uses incompatible TREND rules. "
                 "Start a new session (new var dir or PT_SESSION_ID)."
+            )
+        for name, stored, current in (
+            ("mode", row["mode"], self.settings.mode),
+            ("strategy", config.get("strategy"), self.package.strategy),
+        ):
+            if stored != current:
+                raise RuntimeError(
+                    f"Session {row['session_id']} was started with a different {name}. "
+                    "Start a new session (new var dir or PT_SESSION_ID)."
+                )
+        stored_code = config.get("shared_code", {})
+        changed = [m for m, digest in self.code_report.items() if stored_code.get(m) != digest]
+        if changed:  # not refused: the digest also changes with a comment
+            self._event(
+                "WARNING",
+                "SESSION_RESTORED",
+                f"Strategy code changed since the session started: {', '.join(changed)}",
+                session_id=row["session_id"],
             )
 
     def _session_info(self, row: dict[str, Any]) -> SessionInfo:

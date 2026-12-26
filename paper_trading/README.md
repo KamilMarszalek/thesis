@@ -124,7 +124,7 @@ Docker Compose passes only `PT_DATA_ROOT`, `PT_MODEL_PACKAGE`, `PT_SESSION_START
 ## Model Package & Session Compatibility
 
 - New sessions use the [deterministic fit](model_packages/tcn_l24_deterministic_pre2026/) of `TCN_L24_REPAIRED_FINAL_PRE2026` (`v2.1.0`) unless overridden by configuration or `PT_MODEL_PACKAGE`.
-- Resuming a session requires its original model package and a compatible `trend_version`. For a new session, use a separate `PT_VAR_DIR` or Compose project (`docker compose -p paper-trading-v2-1 up --build`). Check for explicit database and model overrides and use free ports if running in parallel.
+- Resuming a session requires its original model package, strategy and mode, and a compatible `trend_version`. For a new session, use a separate `PT_VAR_DIR` or Compose project (`docker compose -p paper-trading-v2-1 up --build`). Check for explicit database and model overrides and use free ports if running in parallel.
 - To resume `v2.0.0`, keep its original database and set `PT_MODEL_PACKAGE` to the absolute path of `model_packages/tcn_l24_repaired_final_pre2026_v2` (`/repo/paper_trading/model_packages/tcn_l24_repaired_final_pre2026_v2` inside Docker).
 - To select `v1.0.0` explicitly, point `PT_MODEL_PACKAGE` to `model_packages/tcn_l24_repaired_final_pre2026` (`/repo/paper_trading/model_packages/tcn_l24_repaired_final_pre2026` inside Docker). Commands using `--scores archive` and legacy archive parity checks target `v1.0.0`.
 

@@ -12,6 +12,7 @@ no network) differ. Two feature modes:
   off in this mode because the block itself reads to the end of the day.
 """
 
+import json
 import logging
 import time
 from collections.abc import Callable
@@ -103,6 +104,13 @@ def run_replay(
         orchestrator.state, orchestrator.reason = saved["state"], saved["reason"]
         log.info("Replay already complete for [%s, %s)", start, end)
         return orchestrator
+
+    stored = orchestrator.store.find_session(session.session_id)
+    supplied = score_override is not None
+    if stored is None or json.loads(stored["config_json"])["score_override"] != supplied:
+        raise RuntimeError(
+            f"{db_path} was started with another score source (model or supplied scores)"
+        )
 
     orchestrator.warm_up()
     if orchestrator.state != "PAUSED":
