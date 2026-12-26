@@ -2,7 +2,7 @@
 
 serve            API + live scheduler (default live mode; PT_RUN_SCHEDULER=false serves a database read-only)
 replay           replay the live engine on archived data into a separate database
-verify-model     load a model package, check its contract and run a smoke inference
+verify-model     load a model package, check its inputs and strategy, and run a smoke inference
 shared-code      SHA-256 of the production `quant` modules the strategy imports
 openapi          write the OpenAPI schema (used to generate the frontend types)
 parity           live/batch parity stages P1-P7: app vs quant batch, and vs archived backtest outputs
@@ -70,8 +70,12 @@ def cmd_replay(args: argparse.Namespace) -> None:
 
 def cmd_verify_model(args: argparse.Namespace) -> None:
     from paper_trading.model.package import build_model, load_package
+    from paper_trading.strategy.config import verify_strategy
+    from paper_trading.strategy.features import verify_inputs
 
     package = load_package(args.package)
+    verify_inputs(package.manifest)
+    verify_strategy(package.strategy)
     model = build_model(package)
     print(
         json.dumps(

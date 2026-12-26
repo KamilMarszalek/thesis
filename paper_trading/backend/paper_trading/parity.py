@@ -92,7 +92,7 @@ def _reference() -> ModuleType:
 def _max(a: ArrayLike, b: ArrayLike) -> tuple[float, int]:
     a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
     both = np.isfinite(a) & np.isfinite(b)
-    nan_mismatch = int((np.isfinite(a) != np.isfinite(b)).sum())
+    nan_mismatch = int((~both & ~(np.isnan(a) & np.isnan(b))).sum())  # infinity never matches
     return (float(np.abs(a[both] - b[both]).max()) if both.any() else 0.0), nan_mismatch
 
 
@@ -326,7 +326,12 @@ def compare_blended(mine: pd.DataFrame, theirs: pd.DataFrame) -> dict[str, Any]:
 def compare_ledgers(
     mine: pd.DataFrame, theirs: pd.DataFrame, columns: Sequence[str] | None = None
 ) -> dict[str, dict[str, Any]]:
-    columns = [c for c in (columns or theirs.columns) if c in mine.columns]
+    if not mine.index.equals(theirs.index):
+        raise ValueError("The compared ledgers do not cover the same hours")
+    columns = list(columns or theirs.columns)
+    missing = [c for c in columns if c not in mine.columns or c not in theirs.columns]
+    if missing:
+        raise ValueError(f"Columns missing from a compared ledger: {', '.join(missing)}")
     out = {}
     for column in columns:
         a, b = mine[column].to_numpy(dtype=float), theirs[column].to_numpy(dtype=float)
@@ -342,7 +347,9 @@ def compare_ledgers(
 
 
 def _passes(columns: dict[str, dict[str, Any]], tolerance: float) -> bool:
-    return all(v["max_abs"] <= tolerance and v["nan_mismatch"] == 0 for v in columns.values())
+    return bool(columns) and all(
+        v["max_abs"] <= tolerance and v["nan_mismatch"] == 0 for v in columns.values()
+    )
 
 
 # ---------------------------------------------------------------------- P3 + P4 (full period, hour by hour)
@@ -531,9 +538,10 @@ def stage_p5(
         if not path:
             continue
         db = _db(path)
-        session = db.one("SELECT * FROM sessions")
-        if session is None:
-            raise RuntimeError(f"No session in {path}")
+        found = db.query("SELECT * FROM sessions")
+        if len(found) != 1:
+            raise RuntimeError(f"Expected one session in {path}, found {len(found)}")
+        session = found[0]
         start = pd.Timestamp(session["start_hour"])
         ledger = db.frame("SELECT * FROM ledger ORDER BY stamp")
         ledger.index = pd.to_datetime(ledger.stamp, utc=True)
@@ -668,6 +676,10 @@ def run(
     timings = {}
     if out.is_file():  # re-running some stages updates them in an existing report
         previous = json.loads(out.read_text(encoding="utf-8"))
+        if previous.get("shared_code") != report["shared_code"]:
+            raise SystemExit(
+                f"{out} was written by another version of the strategy code; use a new --out"
+            )
         report["stages"], timings = previous.get("stages", {}), previous.get("seconds", {})
         report["history"] = previous.get("history", []) + [
             {"generated_at": previous.get("generated_at"), "stages_rerun_now": list(stages)}

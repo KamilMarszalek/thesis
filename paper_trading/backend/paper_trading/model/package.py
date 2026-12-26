@@ -4,6 +4,7 @@ A package is a directory:
   manifest.json   ModelManifest (identity, architecture, checkpoint digest, features, ...)
   <checkpoint>    torch state_dict, verified against its SHA-256 before loading
   strategy.json   the approved strategy configuration the model is deployed with
+  reference_performance.json   optional backtest, which must be of the same checkpoint
 
 Loading refuses (ModelContractError) instead of adapting anything that does not fit.
 """
@@ -88,6 +89,11 @@ def load_package(path: Path | str) -> ModelPackage:
     if not strategy_file.is_file():
         raise ModelContractError(f"Strategy file {strategy_file} missing")
     strategy = json.loads(strategy_file.read_text(encoding="utf-8"))
+    reference_file = root / "reference_performance.json"
+    if reference_file.is_file():
+        reference = json.loads(reference_file.read_text(encoding="utf-8"))
+        if reference["available"] and reference["checkpoint_sha256"] != digest:
+            raise ModelContractError(f"{reference_file} is a backtest of another checkpoint")
     return ModelPackage(root, manifest, strategy, hashlib.sha256(raw).hexdigest())
 
 

@@ -45,28 +45,33 @@ class FeatureBatch:
         return self.origins.loc[self.origins.ready, ["timestamp", "symbol"]].reset_index(drop=True)
 
 
+def verify_inputs(manifest: ModelManifest) -> None:
+    """Raise `ModelContractError` unless this pipeline provides exactly the inputs of the model."""
+    if (manifest.feature_pipeline.name, manifest.feature_pipeline.version) != PIPELINE:
+        raise ModelContractError(
+            f"Package needs pipeline {manifest.feature_pipeline.name}@{manifest.feature_pipeline.version}, "
+            f"this application provides {PIPELINE[0]}@{PIPELINE[1]}"
+        )
+    if list(manifest.features) != FEATURES:
+        unknown = [f for f in manifest.features if f not in FEATURES]
+        missing = [f for f in FEATURES if f not in manifest.features]
+        raise ModelContractError(
+            f"Package features must be the pipeline's {len(FEATURES)} features in order "
+            f"(unknown: {unknown or 'none'}; missing: {missing or 'none'})"
+        )
+    if manifest.sequence_length != SEQUENCE_LENGTH:
+        raise ModelContractError(
+            f"Package sequence length {manifest.sequence_length} != pipeline {SEQUENCE_LENGTH}"
+        )
+    if manifest.preprocessing.regime_lag_hours != MACRO_LAG_HOURS:
+        raise ModelContractError(
+            f"Package regime lag {manifest.preprocessing.regime_lag_hours} h != pipeline {MACRO_LAG_HOURS} h"
+        )
+
+
 class FeaturePipeline:
     def __init__(self, market: DirectoryMarketData, manifest: ModelManifest) -> None:
-        if (manifest.feature_pipeline.name, manifest.feature_pipeline.version) != PIPELINE:
-            raise ModelContractError(
-                f"Package needs pipeline {manifest.feature_pipeline.name}@{manifest.feature_pipeline.version}, "
-                f"this application provides {PIPELINE[0]}@{PIPELINE[1]}"
-            )
-        if list(manifest.features) != FEATURES:
-            unknown = [f for f in manifest.features if f not in FEATURES]
-            missing = [f for f in FEATURES if f not in manifest.features]
-            raise ModelContractError(
-                f"Package features must be the pipeline's {len(FEATURES)} features in order "
-                f"(unknown: {unknown or 'none'}; missing: {missing or 'none'})"
-            )
-        if manifest.sequence_length != SEQUENCE_LENGTH:
-            raise ModelContractError(
-                f"Package sequence length {manifest.sequence_length} != pipeline {SEQUENCE_LENGTH}"
-            )
-        if manifest.preprocessing.regime_lag_hours != MACRO_LAG_HOURS:
-            raise ModelContractError(
-                f"Package regime lag {manifest.preprocessing.regime_lag_hours} h != pipeline {MACRO_LAG_HOURS} h"
-            )
+        verify_inputs(manifest)
         self.market = market
         self.features = FEATURES
         self.length = SEQUENCE_LENGTH

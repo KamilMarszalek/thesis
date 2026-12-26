@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from paper_trading.__main__ import main
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.model.architectures import TorchRankingModel, build
 from paper_trading.model.contract import ModelContractError, check_scores
@@ -197,3 +198,31 @@ def test_feature_pipeline_refuses_unknown_features(package_path, tmp_path):
         FeaturePipeline(
             market=DirectoryMarketData(ArchiveSources()), manifest=load_package(path).manifest
         )
+
+
+def test_verify_model_checks_the_inputs_and_the_strategy(package_path, tmp_path, capsys):
+    main(["verify-model", str(package_path)])
+    assert json.loads(capsys.readouterr().out)["status"] == "OK"
+    path = _copy(package_path, tmp_path)
+    features = json.loads((path / "manifest.json").read_text())["features"]
+    _edit(path, features=[features[1], features[0], *features[2:]])
+    with pytest.raises(ModelContractError, match="in order"):
+        main(["verify-model", str(path)])
+    _edit(path, features=features)
+    strategy = json.loads((path / "strategy.json").read_text())
+    strategy["sleeve_a"]["cost_one_way"] = 0.0
+    (path / "strategy.json").write_text(json.dumps(strategy))
+    with pytest.raises(ModelContractError, match="cost_one_way"):
+        main(["verify-model", str(path)])
+
+
+def test_backtest_of_another_checkpoint_is_refused(package_path, tmp_path):
+    path = _copy(package_path, tmp_path)
+    file = path / "reference_performance.json"
+    reference = json.loads(file.read_text(encoding="utf-8"))
+    file.write_text(json.dumps(dict(reference, checkpoint_sha256="0" * 64)), encoding="utf-8")
+    with pytest.raises(ModelContractError, match="another checkpoint"):
+        load_package(path)
+    # `train` writes a stub until the new checkpoint has a backtest
+    file.write_text(json.dumps({"available": False, "checkpoint_sha256": "0" * 64}))
+    load_package(path)
