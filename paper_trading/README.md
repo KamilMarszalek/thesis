@@ -103,7 +103,7 @@ cd paper_trading/backend
 uv run python -m paper_trading replay --start 2026-10-01 --end 2026-10-02 --db ../var/replay/october.sqlite3
 ```
 
-The end is exclusive. Add `--resume` to continue an interrupted replay. The first progress line appears after a few minutes, because the warm-up scores 73 hours first.
+The end is exclusive and cannot be after `archives.complete_until`. Add `--resume` to continue an interrupted replay. The first progress line appears after a few minutes, because the warm-up scores 73 hours first.
 
 ### Settings
 

@@ -10,6 +10,7 @@ from paper_trading.clock import ManualClock, ReplayClock, SystemClock
 from paper_trading.engine.orchestrator import DataNotReady, Orchestrator
 from paper_trading.runtime import Runtime, WriterLock
 from paper_trading.storage.db import MIGRATIONS, Database
+from paper_trading.strategy.features import MetricsNotAvailable
 
 from quant.nat import not_nat
 from tests.conftest import make_orchestrator, run_hours
@@ -151,9 +152,13 @@ class FakeOrchestrator:
         return self.session
 
     def warm_up(self):
+        if self.plan.pop("warm-up", None):
+            raise MetricsNotAvailable("BTCUSDT metrics end before the last origin")
         self.set_state("READY", "warm")
 
     def set_state(self, state, reason=None):
+        if self.plan.get("broken database"):
+            raise sqlite3.OperationalError("disk I/O error")
         self.state, self.reason = state, reason
         self.states.append((state, reason))
 
@@ -184,6 +189,9 @@ class FakeOrchestrator:
             and self.clock.now() < stamp + pd.Timedelta(hours=1, minutes=5)
         ):
             raise DataNotReady("not yet")
+        if mode == "malformed once":
+            self.plan[stamp] = "ok"
+            raise ValueError("invalid literal for int() with base 10: 'x'")
         return [_Report("DEGRADED" if mode == "degraded" else "OK")]
 
     def run_cycle(self, stamp, kind="LIVE", data_reports=None):
@@ -269,3 +277,38 @@ def test_runtime_reports_error_for_an_incompatible_package(world, tmp_path):
     )[0]
     runtime._run()
     assert runtime.state() == "ERROR" and runtime.reason()
+
+
+def test_scheduler_survives_an_unexpected_data_error(world, tmp_path):
+    runtime, fake, s = _runtime(world, tmp_path, {pd.Timestamp(world.start): "malformed once"})
+    runtime._run()
+    assert fake.cycles[0] == (s, "LIVE")
+    assert any(st == "DEGRADED" and "ValueError" in r for st, r in fake.states)
+
+
+def test_warm_up_waits_for_metrics_that_are_not_published_yet(world, tmp_path):
+    runtime, fake, s = _runtime(world, tmp_path, {"warm-up": "no metrics"})
+    runtime._run()
+    assert fake.states[0][0] == "WARMING_UP" and "metrics" in fake.states[0][1]
+    assert fake.cycles[0] == (s, "LIVE")
+
+
+def test_scheduler_that_stops_unexpectedly_is_not_ready(world, tmp_path):
+    runtime, _, _ = _runtime(world, tmp_path, {"broken database": True})
+    runtime._run()
+    assert runtime.state() == "ERROR" and "disk I/O error" in (runtime.reason() or "")
+
+
+def test_writer_lock_is_kept_while_the_scheduler_still_runs(world, tmp_path, monkeypatch):
+    runtime, _, _ = _runtime(world, tmp_path, {})
+    finish = threading.Event()
+    monkeypatch.setattr(runtime, "_run", finish.wait)
+    runtime.start()
+    try:
+        runtime.stop(timeout=0.01)
+        with pytest.raises(RuntimeError, match="already writing"):
+            WriterLock(runtime.settings.db_path).acquire()
+    finally:
+        finish.set()
+    runtime.stop()
+    WriterLock(runtime.settings.db_path).acquire().release()

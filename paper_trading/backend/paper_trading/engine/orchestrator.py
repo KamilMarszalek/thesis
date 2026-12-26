@@ -303,9 +303,12 @@ class Orchestrator:
         # full spot market panel used in backtesting and promoted members have full warmup.
         spot_symbols = sorted(acq.exchange_symbols("spot"))
         reports.append(acq.sync_klines("spot_1h", spot_symbols, end, floor=span.start))
+        # At 00:00 the 23:00 decision and the open targets still need names that left the universe.
+        candidates = set(members.loc[members.date >= (stamp - HOUR).floor("D"), "symbol"])
+        targets = self.portfolio.target_row(stamp)
+        candidates |= set(targets.index[targets != 0])
         perp_listed = acq.exchange_symbols("perp")
-        today = set(members.loc[members.date == stamp.floor("D"), "symbol"])
-        perp_symbols = sorted((today & perp_listed) | set(self._held_symbols()))
+        perp_symbols = sorted((candidates & perp_listed) | set(self._held_symbols()))
         reports.append(
             acq.sync_klines("perp_1h", perp_symbols, end, floor=self.current.start - 3 * DAY)
         )
@@ -324,18 +327,52 @@ class Orchestrator:
         )
         with self.db.transaction() as conn:
             self.store.save_data_quality(conn, self.current.session_id, self.clock.now(), reports)
+        daily, spot, perp = reports[:3]
+        self._await_missing(stamp, acq, daily, spot, perp, require)
         if require:
-            spot = reports[1]
             min_spot = max(
                 self.package.manifest.preprocessing.min_cross_section,
                 int(spot.symbols * 0.8),
             )
             if spot.complete < min_spot:
                 raise DataNotReady(f"spot 1h complete for {spot.complete}/{spot.symbols} symbols")
-            perp = reports[2]
             if perp.symbols and perp.complete < perp.symbols * 0.8:
                 raise DataNotReady(f"perp 1h complete for {perp.complete}/{perp.symbols} symbols")
         return reports
+
+    def _await_missing(
+        self,
+        stamp: pd.Timestamp,
+        acq: DataAcquisition,
+        daily: DatasetReport,
+        spot: DatasetReport,
+        perp: DatasetReport,
+        require: bool,
+    ) -> None:
+        """Raise `DataNotReady` while a retry can still bring the candles this cycle needs.
+
+        The strategy handles a candle the exchange does not have, as in the backtest. A failed
+        request says nothing about the market, so it blocks the cycle even after the deadline.
+        """
+        for report in (daily, spot, perp):
+            if len(report.failed) > report.symbols * 0.2:
+                raise DataNotReady(
+                    f"{report.dataset} requests failed for {len(report.failed)}/{report.symbols} symbols"
+                )
+        held = set(self._held_symbols()) & set(perp.missing)
+        if held:  # a contract delisted since the list was cached has no candle to wait for
+            held &= acq.exchange_symbols("perp", max_age=0 * HOUR)
+        trend = set()
+        if (stamp + HOUR).hour == 0:  # the day close books the return of these holdings
+            day_before = stamp.floor("D") - DAY
+            trend = self.store.trend_holdings(self.current.session_id, day_before)
+            trend &= set(daily.missing)
+        for report, names in ((perp, held), (daily, trend)):
+            waiting = names if require else names & set(report.failed)
+            if waiting:
+                raise DataNotReady(
+                    f"{report.dataset} candle missing for held {', '.join(sorted(waiting))}"
+                )
 
     def _daily_symbols(self, acq: DataAcquisition) -> set[str]:
         names = set()
@@ -488,6 +525,8 @@ class Orchestrator:
         prices = (
             self.reader.perp_closes(symbols, [stamp]).iloc[0] if symbols else pd.Series(dtype=float)
         )
+        if symbols and not (prices > 0).any():  # a source that ended, not a mass delisting
+            raise DataNotReady(f"no perpetual price at {iso(stamp)} for any symbol")
         vol_multipliers = (
             self.reader.spot_vol_multipliers(stamp, symbols) if symbols else pd.Series(dtype=float)
         )

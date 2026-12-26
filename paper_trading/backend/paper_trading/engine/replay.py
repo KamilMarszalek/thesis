@@ -24,7 +24,7 @@ from paper_trading.engine.orchestrator import HOUR, Orchestrator
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.settings import Settings
 from paper_trading.states import SessionMode
-from paper_trading.storage.db import Database
+from paper_trading.storage.db import Database, iso
 from quant.nat import not_nat
 from quant.signals.persistence import HourlySchedule
 
@@ -47,6 +47,15 @@ def run_replay(
         raise ValueError(mode)
     schedule = HourlySchedule(utc(start), utc(end))
     start, end = schedule.start, schedule.end_exclusive
+    archive_end = utc(settings.archives.complete_until)
+    if end > archive_end:
+        raise ValueError(
+            f"Replay end {end} is after the end of the archives (complete_until = {archive_end})"
+        )
+    if score_override is not None and score_override.index.max() < end - HOUR:
+        raise ValueError(
+            f"The supplied scores end at {iso(score_override.index.max())}, before {end}"
+        )
     clock = ReplayClock(start)
     if Path(db_path).is_file():  # resuming: the replay clock continues where the session stopped
         row = (

@@ -15,6 +15,7 @@ Unit, integration, causality, exchangeability, and parity test suite for the pap
 | [`test_engines.py`](test_engines.py) | Hour-by-hour application strategy adapters match `quant` batch calculations on a synthetic market. |
 | [`test_orders.py`](test_orders.py) | Fast unit tests for pure order, trade, funding, and pending-row builders (no disk I/O). |
 | [`test_orchestrator.py`](test_orchestrator.py) | End-to-end synthetic orchestration: warm-up, hourly cycles, idempotency, restart, catch-up, and risk halt. |
+| [`test_missing_data.py`](test_missing_data.py) | Failed downloads, late candles, a network outage and the end of the archives never close positions. |
 | [`test_replay_bounds.py`](test_replay_bounds.py) | Replay interval validation, resuming, extending, and idempotent completed replays. |
 | [`test_risk_halt.py`](test_risk_halt.py) | A risk halt survives scheduler retries, restarts, and resumed replays. |
 | [`test_allocation.py`](test_allocation.py) | Default capital split, scheduled next-day changes, API updates, and database migrations. |

@@ -41,6 +41,7 @@ class DatasetReport:
     expected_last: str | None = None
     complete: int = 0
     missing: list = field(default_factory=list)
+    failed: list = field(default_factory=list)  # symbols whose request failed
     added_rows: int = 0
     conflicts: int = 0
     errors: list = field(default_factory=list)
@@ -112,6 +113,9 @@ class DataAcquisition:
                     results.append((symbol, future.result(), None))
                 except BinanceError as error:
                     results.append((symbol, None, str(error)))
+                except Exception as error:  # e.g. an unreadable payload: only this symbol fails
+                    log.exception("Fetching %s failed", symbol)
+                    results.append((symbol, None, f"{type(error).__name__}: {error}"))
         return results
 
     # ------------------------------------------------------------------ klines
@@ -142,6 +146,7 @@ class DataAcquisition:
 
         for symbol, result, error in self._run([job(s) for s in symbols]):
             if result is None:
+                report.failed.append(symbol)
                 report.errors.append(f"{symbol}: {str(error)[:160]}")
                 continue
             report.added_rows += result[0]
@@ -203,6 +208,7 @@ class DataAcquisition:
 
         for symbol, result, error in self._run([job(s) for s in symbols]):
             if result is None:
+                report.failed.append(symbol)
                 report.errors.append(f"{symbol}: {str(error)[:160]}")
                 continue
             report.added_rows += result[0]
@@ -240,8 +246,9 @@ class DataAcquisition:
                     continue
                 try:
                     result = self.client.vision_metrics(symbol, day)
-                except BinanceError as error:
-                    report.errors.append(f"{symbol} {day.date()}: {error}")
+                except Exception as error:  # including a corrupt archive: requested again later
+                    log.warning("Metrics of %s for %s failed: %s", symbol, day.date(), error)
+                    report.errors.append(f"{symbol} {day.date()}: {type(error).__name__}: {error}")
                     break
                 if result is None:
                     report.missing.append(f"{symbol}:{day.date()}")

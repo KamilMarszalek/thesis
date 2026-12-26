@@ -9,7 +9,7 @@ Read-only Binance market data integration and unified Parquet data access layer.
 | File | Responsibility |
 |---|---|
 | [`binance.py`](binance.py) | Unauthenticated, read-only Binance REST client for Spot klines, USD-M Futures klines, funding rate history, and market metrics. |
-| [`acquisition.py`](acquisition.py) | Incremental sync bringing the live Parquet store up to a target decision instant, recording post-response `received_at` timestamps on daily spot bars, and reporting data-coverage quality. |
+| [`acquisition.py`](acquisition.py) | Incremental sync bringing the live Parquet store up to a target decision instant, recording post-response `received_at` timestamps on daily spot bars, and reporting data-coverage quality, with failed requests apart from candles the exchange does not have. |
 | [`store.py`](store.py) | Manages per-symbol Parquet files under the application's `var/` directory in the same layout as historical archives. |
 | [`sources.py`](sources.py) | Directory discovery and descriptor helpers for Parquet kline folders and daily Binance metrics archives. |
 | [`bars.py`](bars.py) | Loads and merges per-symbol OHLCV bars from an ordered list of source directories (archives overlaid with live store) while preserving `received_at` metadata. |

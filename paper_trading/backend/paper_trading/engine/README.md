@@ -8,10 +8,10 @@ Core execution loop driving each hourly paper trading cycle (and daily spot tren
 
 | File | Responsibility |
 |---|---|
-| [`orchestrator.py`](orchestrator.py) | `Orchestrator`: manages session bootstrap/warm-up, resume compatibility checks (`model_package` and `trend_version`), hourly normal/catch-up cycles, daily trend updates, and drawdown risk-halt transitions. |
+| [`orchestrator.py`](orchestrator.py) | `Orchestrator`: manages session bootstrap/warm-up, resume compatibility checks (`model_package` and `trend_version`), hourly normal/catch-up cycles that wait for failed downloads, daily trend updates, and drawdown risk-halt transitions. |
 | [`orders.py`](orders.py) | Pure, side-effect-free builders converting a `PaperBook` step into ledger, position, order, trade, and funding database rows. |
 | [`persistence.py`](persistence.py) | Atomic SQLite write helpers used by `Orchestrator` to commit cycle outputs and rebuild state on restart. |
-| [`replay.py`](replay.py) | Runs the exact live `Orchestrator` against historical Parquet archives under a deterministic `ReplayClock` into a standalone SQLite database. |
+| [`replay.py`](replay.py) | Runs the exact live `Orchestrator` against historical Parquet archives under a deterministic `ReplayClock` into a standalone SQLite database. Refuses an end after `archives.complete_until`. |
 
 ## See Also
 
