@@ -181,21 +181,26 @@ class Reader:
                         unrealized_pnl_usdt=finite(upnl),
                     )
                 )
-        day = self.db.one("SELECT MAX(day) AS d FROM trend_positions WHERE session_id = ?", (sid,))
-        if day and day["d"]:
-            for r in self.db.query(
-                "SELECT * FROM trend_positions WHERE session_id = ? AND day = ? AND weight != 0 ORDER BY weight DESC",
-                (sid, day["d"]),
-            ):
-                out.append(
-                    S.PositionRow(
-                        sleeve="B",
-                        symbol=r["symbol"],
-                        weight=r["weight"],
-                        notional_usdt=r["weight"] * cap_b,
-                    )
+        for r in self.trend_positions(sid)[1]:
+            out.append(
+                S.PositionRow(
+                    sleeve="B",
+                    symbol=r["symbol"],
+                    weight=r["weight"],
+                    notional_usdt=r["weight"] * cap_b,
                 )
+            )
         return stamp, out
+
+    def trend_positions(self, sid: str | None) -> tuple[str | None, list[dict[str, Any]]]:
+        """Last closed trend day and its open positions (none after the basket was emptied)."""
+        last = self.db.one("SELECT MAX(day) AS d FROM trend_days WHERE session_id = ?", (sid,))
+        day = last["d"] if last else None
+        return day, self.db.query(
+            "SELECT * FROM trend_positions WHERE session_id = ? AND day = ? AND weight != 0"
+            " ORDER BY weight DESC",
+            (sid, day),
+        )
 
     def equity_rows(self, sid: str | None) -> list[dict[str, Any]]:
         return (
@@ -206,15 +211,10 @@ class Reader:
 
     def datasets(self, history: int = 0) -> list[S.DatasetStatus]:
         rows = self.db.query(
-            "SELECT * FROM data_quality WHERE check_id IN (SELECT MAX(check_id) FROM data_quality GROUP BY dataset)"
-            " ORDER BY dataset"
+            "SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY dataset ORDER BY check_id DESC) AS rn"
+            " FROM data_quality WHERE session_id = ?) WHERE rn <= ? ORDER BY dataset, check_id DESC",
+            (self.rt.session_id(), max(history, 1)),
         )
-        if history:
-            rows = self.db.query(
-                "SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY dataset ORDER BY check_id DESC) AS rn"
-                " FROM data_quality) WHERE rn <= ? ORDER BY dataset, check_id DESC",
-                (history,),
-            )
         out = []
         for r in rows:
             d = json.loads(r["details_json"] or "{}")

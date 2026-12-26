@@ -21,6 +21,7 @@ Unit, integration, causality, exchangeability, and parity test suite for the pap
 | [`test_risk_halt.py`](test_risk_halt.py) | A risk halt survives scheduler retries, restarts, and resumed replays. |
 | [`test_allocation.py`](test_allocation.py) | Default capital split, scheduled next-day changes, API updates, and database migrations. |
 | [`test_api.py`](test_api.py) | FastAPI endpoints queried over a session database written by the orchestrator. |
+| [`test_api_session_state.py`](test_api_session_state.py) | API views after targets expire, the trend basket empties, the split changes, or with two sessions in one database. |
 | [`test_parity_report.py`](test_parity_report.py) | Parity reports refuse ledgers with other hours, columns, sessions or strategy code. |
 | [`test_trend_causality.py`](test_trend_causality.py) | End-to-end causal TREND replay through Parquet loading, `received_at` clocks, and session resume rejection for legacy configs. |
 | [`test_reference_parity.py`](test_reference_parity.py) | Live-vs-batch and archive parity on real historical data (skipped when the reference files are missing). |
