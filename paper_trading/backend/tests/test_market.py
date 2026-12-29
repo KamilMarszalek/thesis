@@ -10,6 +10,7 @@ import requests
 from paper_trading.clock import ManualClock
 from paper_trading.market.acquisition import DataAcquisition
 from paper_trading.market.binance import BinanceClient, BinanceError, SchemaError, validate_klines
+from paper_trading.market.sources import METRIC_FIELDS
 from paper_trading.market.store import LiveStore
 from paper_trading.settings import ArchiveSources, BinanceSettings
 
@@ -17,6 +18,9 @@ from quant.nat import not_nat
 
 H = 3_600_000
 T0 = int(pd.Timestamp("2026-11-01", tz="UTC").value // 1_000_000)
+
+
+METRICS_HEADER = ",".join(METRIC_FIELDS) + "\n"
 
 
 class Response:
@@ -122,9 +126,7 @@ class FakeBinance:
                 return Response(404)
             buffer = io.BytesIO()
             with zipfile.ZipFile(buffer, "w") as z:
-                z.writestr(
-                    "m.csv", "create_time,symbol,sum_open_interest\n2026-11-01 00:05:00,BTCUSDT,1\n"
-                )
+                z.writestr("m.csv", METRICS_HEADER + "2026-11-01 00:05:00,BTCUSDT,1,1,1,1,1,1\n")
             return Response(200, content=buffer.getvalue())
         return Response(404)
 
@@ -597,8 +599,20 @@ def test_unreadable_payload_fails_only_its_own_symbol(tmp_path, payload):
     assert report.failed == ["AAAUSDT"] and report.complete == 1
 
 
-def test_corrupt_metrics_archive_is_reported_and_requested_again(tmp_path):
-    fake = FakeBinance(script=[Response(200, content=b"not a zip")])
+def _zipped(text):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as z:
+        z.writestr("m.csv", text)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"not a zip", _zipped("no_timestamp,wrong_name\n1,2\n"), _zipped(METRICS_HEADER)],
+    ids=["not-a-zip", "other-columns", "no-rows"],
+)
+def test_corrupt_metrics_archive_is_reported_and_requested_again(tmp_path, content):
+    fake = FakeBinance(script=[Response(200, content=content)])
     clock = ManualClock(not_nat(pd.Timestamp("2026-11-03", tz="UTC")))
     archives = ArchiveSources(complete_until="2026-11-01T00:00:00Z", metrics=[])
     store = LiveStore(tmp_path)

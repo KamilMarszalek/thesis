@@ -207,7 +207,7 @@ class Database:
         conn = getattr(self._local, "conn", None)
         if conn is None:
             if self.readonly:
-                uri = f"file:{self.path.as_posix()}?mode=ro"
+                uri = f"{self.path.resolve().as_uri()}?mode=ro"  # escapes # and % in the path
                 conn = sqlite3.connect(uri, uri=True, timeout=30, check_same_thread=False)
             else:
                 conn = sqlite3.connect(self.path, timeout=30, check_same_thread=False)

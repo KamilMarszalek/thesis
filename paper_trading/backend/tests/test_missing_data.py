@@ -28,8 +28,9 @@ HOUR = not_nat(pd.Timedelta(hours=1))
 class FakeAcquisition:
     """Reports of a sync in which the named symbols failed or have no candle yet."""
 
-    def __init__(self, listed, failed=None, absent=None, delisted=()):
+    def __init__(self, listed, failed=None, absent=None, delisted=(), added=None):
         self.listed = set(listed)
+        self.added = added or {}
         self.failed = failed or {}
         self.absent = absent or {}
         self.delisted = set(delisted)
@@ -52,6 +53,7 @@ class FakeAcquisition:
             complete=len(symbols) - len(missing),
             missing=missing,
             failed=failed,
+            added_rows=self.added.get(kind, 0),
         )
 
     def sync_funding(self, symbols, end, floor):
@@ -129,6 +131,24 @@ def test_day_closes_only_with_the_daily_candles_of_trend_holdings(tmp_path):
     orch.acquisition = FakeAcquisition(world.symbols, failed={"spot_1d": [held]})
     with pytest.raises(DataNotReady, match=held):
         orch.ensure_data(closing, require=False)
+
+
+def test_late_daily_candles_refresh_the_universe_without_a_restart(world, running):
+    orch, _ = running
+    stamp = orch.next_stamp()
+    day = stamp.floor("D")
+    late = world.symbols[0]
+    file = Path(world.settings.archives.spot_1d[0]) / f"{late}.parquet"
+    complete = pd.read_parquet(file)
+    complete[complete.index < day - 96 * HOUR].to_parquet(file)
+    orch.acquisition = FakeAcquisition(world.symbols)
+    orch.ensure_data(stamp)
+    assert late not in set(orch.pipeline.universe(day).symbol)
+
+    complete.to_parquet(file)  # the next attempt downloads the missing candles
+    orch.acquisition = FakeAcquisition(world.symbols, added={"spot_1d": 4})
+    orch.ensure_data(stamp)
+    assert set(orch.pipeline.universe(day).symbol) == set(world.symbols)
 
 
 def test_prices_are_requested_for_yesterdays_universe_and_open_targets(world, running, monkeypatch):
@@ -241,11 +261,36 @@ def test_replay_beyond_the_archives_is_refused_before_writing(world, tmp_path):
     assert not path.exists()
 
 
-def test_replay_beyond_the_supplied_scores_is_refused_before_writing(world, tmp_path):
+@pytest.mark.parametrize(
+    ("first", "last"),
+    [(5, 5), (0, 0), (-73, -1), (-73, 5)],
+    ids=["last-hour", "first-hour", "warm-up", "all"],
+)
+def test_replay_with_missing_supplied_scores_is_refused_before_writing(
+    world, tmp_path, first, last
+):
     path = tmp_path / "scores.sqlite3"
-    scores = world.scores[world.scores.index < world.start + 5 * HOUR]
-    with pytest.raises(ValueError, match=iso(world.start + 4 * HOUR)):
+    hours = world.scores.index
+    gap = (hours >= world.start + first * HOUR) & (hours <= world.start + last * HOUR)
+    with pytest.raises(ValueError, match=iso(world.start + first * HOUR)):
         run_replay(
-            world.settings, world.start, world.start + 6 * HOUR, db_path=path, score_override=scores
+            world.settings,
+            world.start,
+            world.start + 6 * HOUR,
+            db_path=path,
+            score_override=world.scores[~gap],
         )
     assert not path.exists()
+
+
+def test_replay_without_any_perpetual_price_stops(world, tmp_path):
+    """No price for any scored symbol is missing data, not a market without signals."""
+    world.settings.archives.perp_1h.clear()
+    with pytest.raises(DataNotReady, match="no perpetual price"):
+        run_replay(
+            world.settings,
+            world.start,
+            world.start + 6 * HOUR,
+            db_path=tmp_path / "no-prices.sqlite3",
+            score_override=world.scores,
+        )

@@ -86,6 +86,18 @@ def test_transaction_rolls_back_and_readonly_cannot_write(tmp_path):
         )
 
 
+@pytest.mark.parametrize("name", ["plain", "run#1", "run%201", "żółw 1"])
+def test_readonly_opens_exactly_the_named_file(tmp_path, name):
+    path = tmp_path / f"{name}.sqlite3"
+    Database(path).migrate()
+    before = set(tmp_path.iterdir())
+    ro = Database(path, readonly=True)
+    assert ro.version() > 0
+    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+        ro.connect().execute("CREATE TABLE t (x)")
+    assert set(tmp_path.iterdir()) == before
+
+
 def test_writer_lock_is_exclusive(tmp_path):
     first = WriterLock(tmp_path / "a.sqlite3").acquire()
     with pytest.raises(RuntimeError, match="already writing"):

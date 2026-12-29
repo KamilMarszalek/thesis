@@ -316,6 +316,8 @@ class Orchestrator:
         end = stamp + HOUR
         acq = self.acquisition
         reports = [acq.sync_klines("spot_1d", sorted(self._daily_symbols(acq)), end.floor("D"))]
+        if reports[0].added_rows:
+            self.pipeline.reload_daily()
         members = self.pipeline.membership(stamp.floor("D"))
         span = feature_span((stamp,) if start_stamp is None else (start_stamp, stamp))
         # Sync all active USDT spot pairs so live cross-sectional volatility medians match the
@@ -576,9 +578,10 @@ class Orchestrator:
             )
             if origin >= self.current.start:
                 names = list(self.signals.scores.frame().columns)
-                decision = self.signals.decide(
-                    origin, self.reader.perp_closes(names, [origin, stamp])
-                )
+                closes = self.reader.perp_closes(names, [origin, stamp])
+                if names and not (closes.loc[stamp] > 0).any():
+                    raise DataNotReady(f"no perpetual price at {iso(stamp)} for any scored symbol")
+                decision = self.signals.decide(origin, closes)
             else:
                 decision = StampDecision(origin, None, pd.Series(dtype=float), "BEFORE_SESSION")
             applied = not halted and origin >= self.current.start

@@ -323,11 +323,17 @@ def compare_blended(mine: pd.DataFrame, theirs: pd.DataFrame) -> dict[str, Any]:
     )
 
 
+def _same_stamps(a: pd.Index, b: pd.Index) -> bool:
+    """Both hold the same UTC instants, each once and at least one, whatever their time unit."""
+    a, b = (pd.DatetimeIndex(pd.to_datetime(i, utc=True)).as_unit("ns") for i in (a, b))
+    return len(a) > 0 and a.is_unique and a.equals(b)
+
+
 def compare_ledgers(
     mine: pd.DataFrame, theirs: pd.DataFrame, columns: Sequence[str] | None = None
 ) -> dict[str, dict[str, Any]]:
-    if not mine.index.equals(theirs.index):
-        raise ValueError("The compared ledgers do not cover the same hours")
+    if not _same_stamps(mine.index, theirs.index):
+        raise ValueError("The compared ledgers do not cover the same hours, each once")
     columns = list(columns or theirs.columns)
     missing = [c for c in columns if c not in mine.columns or c not in theirs.columns]
     if missing:
@@ -336,6 +342,8 @@ def compare_ledgers(
     for column in columns:
         a, b = mine[column].to_numpy(dtype=float), theirs[column].to_numpy(dtype=float)
         worst, nan_mismatch = _max(a, b)
+        if column != "net_return_complete":  # NaN while funding is incomplete; a fault elsewhere
+            nan_mismatch = int((~(np.isfinite(a) & np.isfinite(b))).sum())
         differing = int((~np.isclose(a, b, rtol=0, atol=TOL["P4"], equal_nan=True)).sum())
         out[column] = dict(
             max_abs=worst,
@@ -622,25 +630,29 @@ def stage_p6_p7(ref: ModuleType) -> dict[str, dict[str, Any]]:
     recorded = pd.read_parquet(ref.EQUITY / "_work/daily_returns.parquet")
     recorded = recorded.set_index("date") if "date" in recorded else recorded
     p6_max, p6_nan = _max(trend.daily.net, recorded.B_trend)
+    p6_days = _same_stamps(trend.daily.index, recorded.index)
     equity = pd.read_csv(ref.V1 / "daily_equity.csv", index_col=0, parse_dates=True)
     days = pd.DatetimeIndex(equity.index)
     days = days.tz_localize("UTC") if days.tz is None else days
     a = qmetrics.hourly_to_daily(ref.v1("ledger").net_return, days)
     product = qmetrics.product_daily(a, trend.daily.net.reindex(days), 0.669608, 0.330392)
     p7_max, p7_nan = _max(product, equity.causal_tcn_product_observed)
+    p7_days = _same_stamps(trend.daily.index, days)
     m = qmetrics.summary_metrics(product, 10_000.0)
     return {
         "P6": dict(
-            status="PASS" if p6_max <= TOL["P6"] and not p6_nan else "FAIL",
+            status="PASS" if p6_days and p6_max <= TOL["P6"] and not p6_nan else "FAIL",
             tolerance=TOL["P6"],
             days=int(len(trend.daily)),
+            same_days=p6_days,
             max_abs=p6_max,
             nan_mismatch=p6_nan,
         ),
         "P7": dict(
-            status="PASS" if p7_max <= TOL["P7"] and not p7_nan else "FAIL",
+            status="PASS" if p7_days and p7_max <= TOL["P7"] and not p7_nan else "FAIL",
             tolerance=TOL["P7"],
             days=int(len(product)),
+            same_days=p7_days,
             max_abs=p7_max,
             nan_mismatch=p7_nan,
             sleeve_a_max_abs=_max(a, equity.causal_tcn_sleeve_observed)[0],
