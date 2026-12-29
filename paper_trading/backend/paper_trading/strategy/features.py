@@ -80,6 +80,11 @@ class FeaturePipeline:
         self._daily_cache = {}
 
     # ------------------------------------------------------------------ universe
+    def reload_daily(self) -> None:
+        """Forget the cached daily bars and membership, because more daily candles were stored."""
+        self._daily_cache = {}
+        self._membership_cache = {}
+
     def daily(self, end_day: pd.Timestamp) -> pd.DataFrame:
         """Daily spot bars (all symbols) with `date < end_day`."""
         end_day = not_nat(pd.Timestamp(end_day)).floor("D")

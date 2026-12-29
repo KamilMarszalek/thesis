@@ -21,7 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from paper_trading.clock import ReplayClock, utc
-from paper_trading.engine.orchestrator import HOUR, Orchestrator
+from paper_trading.engine.orchestrator import CHAIN_WARMUP_HOURS, HOUR, Orchestrator
 from paper_trading.market.sources import DirectoryMarketData
 from paper_trading.settings import Settings
 from paper_trading.states import SessionMode
@@ -53,10 +53,14 @@ def run_replay(
         raise ValueError(
             f"Replay end {end} is after the end of the archives (complete_until = {archive_end})"
         )
-    if score_override is not None and score_override.index.max() < end - HOUR:
-        raise ValueError(
-            f"The supplied scores end at {iso(score_override.index.max())}, before {end}"
-        )
+    if score_override is not None:
+        needed = pd.date_range(start - CHAIN_WARMUP_HOURS * HOUR, end, freq="h", inclusive="left")
+        missing = needed.difference(score_override.index)
+        if len(missing):
+            raise ValueError(
+                f"The supplied scores miss {len(missing)} of {len(needed)} hours, "
+                f"warm-up included; the first is {iso(missing[0])}"
+            )
     clock = ReplayClock(start)
     if Path(db_path).is_file():  # resuming: the replay clock continues where the session stopped
         row = (
