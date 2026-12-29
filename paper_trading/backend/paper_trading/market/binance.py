@@ -28,6 +28,7 @@ import pandas as pd
 import requests
 
 from paper_trading.clock import Clock
+from paper_trading.market.sources import METRIC_FIELDS
 from paper_trading.settings import BinanceSettings
 from quant.nat import not_nat
 
@@ -286,6 +287,9 @@ class BinanceClient:
                     content = response.content
                     with zipfile.ZipFile(io.BytesIO(content)) as archive:
                         frame = pd.read_csv(archive.open(archive.namelist()[0]))
+                    missing = [c for c in METRIC_FIELDS if c not in frame.columns]
+                    if missing or frame.empty:
+                        raise SchemaError(f"{url}: {len(frame)} rows, missing columns {missing}")
                     return content, frame
                 reason = f"HTTP {response.status_code}"
             attempt += 1
